@@ -244,8 +244,11 @@ namespace ClassicUO.Game.Map
             {
                 water = true;
                 if (IsClearWaterStatic(topWaterStatic.Graphic, ref topWaterStatic.ItemData))
-                    clearWater = 1f;
+                    clearWater = 1.0f; // Categoría 1: Clear water (Minoc / ríos cristalinos)
+                else
+                    clearWater = 0.5f; // Categoría 2: Statics de agua tradicional (puertos, lagos, bahías)
             }
+            // Categoría 3: Agua de mapa base (Land.TileData.IsWet) queda con clearWater = 0.0f (mar / océano)
 
             return water;
         }

@@ -98,42 +98,62 @@ float4 PixelShaderFunction(PS_INPUT IN) : COLOR0
 	float fresnel = 0.04f + 0.35f * pow(1.0f - NdotV, 3.0f);
 	float diffuse = 0.82f + 0.30f * dot(N, L);
 
-	// --- 1. AGUA OCEÁNICA (Gradiente armónico: orilla clara -> mar cobalto -> corazón abierto) ---
-	const float3 oceanAzure  = float3(0.045f, 0.320f, 0.480f); // orilla oceánica / bajío
-	const float3 oceanCobalt = float3(0.040f, 0.240f, 0.420f); // mar abierto medio
-	const float3 oceanAbyss  = float3(0.032f, 0.170f, 0.340f); // corazón de alta mar (aclarado)
+	// --- 1. AGUA MAPA (Océano abierto / Mar profundo, Land.TileData.IsWet: clearWater = 0.0) ---
+	const float3 oceanAzure  = float3(0.040f, 0.280f, 0.440f); // orilla oceánica
+	const float3 oceanCobalt = float3(0.030f, 0.180f, 0.340f); // mar abierto medio
+	const float3 oceanAbyss  = float3(0.018f, 0.095f, 0.220f); // corazón de alta mar profundo
 
 	float depth01 = smoothstep(0.0f, 1.0f, shore);
-	float3 oceanColor = lerp(oceanAzure, oceanCobalt, saturate(depth01 * 1.6f));
-	oceanColor = lerp(oceanColor, oceanAbyss, saturate(depth01 * 1.6f - 0.7f));
-	oceanColor *= diffuse;
+	float3 mapColor = lerp(oceanAzure, oceanCobalt, saturate(depth01 * 1.5f));
+	mapColor = lerp(mapColor, oceanAbyss, saturate(depth01 * 1.5f - 0.5f));
+	mapColor *= diffuse;
+	float mapAlpha = lerp(0.82f, 0.98f, smoothstep(0.04f, 0.35f, shore));
 
-	// Alpha oceánico: traslúcido en la orilla (permite ver lecho costero e ítems sumergidos), 0.78 en alta mar
-	float oceanAlpha = lerp(0.48f, 0.78f, smoothstep(0.0f, 0.75f, shore));
+	// --- 2. STATICS AGUA TRADICIONAL (Puertos, bahías, lagos costeros: clearWater = 0.5) ---
+	// Tono intermedio armónico: azul marino / zafiro mediterráneo
+	const float3 staticTradShallow = float3(0.042f, 0.300f, 0.450f);
+	const float3 staticTradDeep    = float3(0.025f, 0.190f, 0.330f);
 
-	// --- 2. AGUA CLARA (Ríos cristalinos / canales, Minoc) ---
-	// Tonos turquesa/aguamarina profundos, menos brillantes y con cuerpo
-	const float3 clearShallow = float3(0.040f, 0.360f, 0.440f); // turquesa bosque / río medio
-	const float3 clearDeep    = float3(0.025f, 0.280f, 0.380f); // cian turquesa profundo
+	float3 staticTradColor = lerp(staticTradShallow, staticTradDeep, smoothstep(0.0f, 0.75f, shore));
+	staticTradColor *= diffuse;
+	float staticTradAlpha = lerp(0.72f, 0.88f, smoothstep(0.04f, 0.40f, shore));
 
-	float3 clearColor = lerp(clearShallow, clearDeep, smoothstep(0.0f, 0.85f, shore));
+	// --- 3. STATICS CLEAR WATER (Ríos de Britain, Minoc, canales cristalinos: clearWater = 1.0) ---
+	// Tono turquesa brillante / aguamarina cristalino y fresco
+	const float3 clearShallow = float3(0.055f, 0.400f, 0.470f); // aguamarina luminoso
+	const float3 clearDeep    = float3(0.035f, 0.280f, 0.390f); // cian turquesa bosque
+
+	float3 clearColor = lerp(clearShallow, clearDeep, smoothstep(0.0f, 0.70f, shore));
 	clearColor *= diffuse;
+	float clearAlpha = lerp(0.68f, 0.86f, smoothstep(0.04f, 0.40f, shore));
 
-	// Alpha para agua clara: mayor densidad para evitar lavado y permitir ver el fondo con riqueza
-	float clearAlpha = lerp(0.48f, 0.68f, saturate(shore * 1.2f));
+	// --- 4. MEZCLA CONTINUA ENTRE LAS 3 CATEGORÍAS SEGÚN clearWater (0.0 -> 0.5 -> 1.0) ---
+	float cwWarp = (sin(p.x * 1.6f + Time * 0.40f) * cos(p.y * 1.6f - Time * 0.30f)) * 0.08f;
+	float cwVal = saturate(clearWater + cwWarp);
 
-	// --- 3. TRANSICIÓN CONTINUA Y ARMÓNICA ENTRE AGUAS ---
-	// Difuminado orgánico: modulación fluida para que la frontera entre mar y agua clara sea natural y sin cortes rectos
-	float cwWarp = (sin(p.x * 1.6f + Time * 0.40f) * cos(p.y * 1.6f - Time * 0.30f)) * 0.10f;
-	float blendCW = smoothstep(0.0f, 1.0f, saturate(clearWater + cwWarp));
-	float3 color = lerp(oceanColor, clearColor, blendCW);
-	float alpha = lerp(oceanAlpha, clearAlpha, blendCW);
+	float3 color;
+	float alpha;
 
-	// Cáusticas luminosas suaves (solo en aguas claras / bajíos)
-	float causticMask = saturate(blendCW * 0.9f + (1.0f - depth01) * 0.6f);
+	if (cwVal < 0.5f)
+	{
+		// Transición entre Agua Mapa (0.0) y Static Tradicional (0.5)
+		float t = cwVal * 2.0f;
+		color = lerp(mapColor, staticTradColor, smoothstep(0.0f, 1.0f, t));
+		alpha = lerp(mapAlpha, staticTradAlpha, smoothstep(0.0f, 1.0f, t));
+	}
+	else
+	{
+		// Transición entre Static Tradicional (0.5) y Clear Water (1.0)
+		float t = (cwVal - 0.5f) * 2.0f;
+		color = lerp(staticTradColor, clearColor, smoothstep(0.0f, 1.0f, t));
+		alpha = lerp(staticTradAlpha, clearAlpha, smoothstep(0.0f, 1.0f, t));
+	}
+
+	// Cáusticas luminosas suaves (más visibles en aguas claras y estáticas tradicionales)
+	float causticMask = saturate(cwVal * 0.85f + (1.0f - depth01) * 0.5f);
 	float caustic = Caustic(p) * causticMask;
-	float3 causticTint = lerp(float3(0.50f, 0.80f, 0.95f), float3(0.65f, 0.98f, 0.92f), blendCW);
-	color += caustic * 0.08f * causticTint;
+	float3 causticTint = lerp(float3(0.50f, 0.80f, 0.95f), float3(0.70f, 0.99f, 0.95f), cwVal);
+	color += caustic * 0.09f * causticTint;
 
 	// Sombras arrojadas por objetos (árboles, muros, puentes)
 	color *= (1.0f - 0.70f * shadow);
@@ -153,8 +173,8 @@ float4 PixelShaderFunction(PS_INPUT IN) : COLOR0
 	float shoreFoam = exp(-shore * 7.5f) * 0.14f * saturate(foamNoise * 0.5f + 0.6f);
 	color = lerp(color, float3(0.92f, 0.96f, 0.98f), shoreFoam * (1.0f - 0.5f * shadow));
 
-	// Fundido suave en la orilla de tierra firme (elimina por completo los bordes dentados / aserrados)
-	float shoreEdge = smoothstep(0.0f, 0.28f, shore);
+	// Transición suave y orgánica de la orilla (evita los bordes duros / dentados)
+	float shoreEdge = smoothstep(0.0f, 0.12f, shore);
 	alpha *= shoreEdge;
 
 	// Premultiplied alpha output
