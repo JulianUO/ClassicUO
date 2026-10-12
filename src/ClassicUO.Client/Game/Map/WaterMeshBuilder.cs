@@ -22,7 +22,7 @@ namespace ClassicUO.Game.Map
     internal static class WaterMeshBuilder
     {
         /// <summary>Radius (in tiles) of the shore distance field. Must match SHORE_RADIUS_TILES in Water.fx.</summary>
-        private const int R = 4;
+        private const int R = 8;
         private const int N = 8 + 2 * R;
 
         // Shadow direction: light comes from the upper-left of the screen, shadow falls towards +x (+ a bit of +y).
@@ -162,6 +162,13 @@ namespace ClassicUO.Game.Map
                         continue;
 
                     int waterZ = surface.Z;
+                    if (surface is Land && !hasFloor && waterZ >= -5)
+                    {
+                        // En oceano abierto de mapa (Land wet sin estaticas arriba), simular fondo a -15
+                        // para evitar el corte abrupto con el lecho marino de las estaticas
+                        waterZ = -15;
+                    }
+
                     int boxX = (tx - ty) * 22 - 22;
                     int boxY = (tx + ty) * 22 - (waterZ << 2) - 22;
                     float depth = (tx + ty) + (127 + waterZ) * 0.01f + 0.5f;
@@ -365,15 +372,17 @@ namespace ClassicUO.Game.Map
             return minDist / R;
         }
 
-        /// <summary>Clear water factor at a corner: smooth distance blend over 5.5 tiles for seamless water type transition.</summary>
+        /// <summary>Clear water factor at a corner: smooth distance blend over 8.0 tiles for seamless water type transition.</summary>
         private static float ClearWaterAtCorner(int cx, int cy, int originX, int originY)
         {
             float weightedSum = 0f;
             float totalWeight = 0f;
+            const float maxDist = 8.0f;
+            const float maxDistSq = maxDist * maxDist;
 
-            for (int oy = -5; oy <= 4; oy++)
+            for (int oy = -8; oy <= 7; oy++)
             {
-                for (int ox = -5; ox <= 4; ox++)
+                for (int ox = -8; ox <= 7; ox++)
                 {
                     int mx = cx + ox - originX;
                     int my = cy + oy - originY;
@@ -382,10 +391,10 @@ namespace ClassicUO.Game.Map
                         float fx = ox + 0.5f;
                         float fy = oy + 0.5f;
                         float distSq = fx * fx + fy * fy;
-                        if (distSq <= 30.25f) // 5.5^2
+                        if (distSq <= maxDistSq)
                         {
                             float d = MathF.Sqrt(distSq);
-                            float w = 1f - (d / 5.5f);
+                            float w = 1f - (d / maxDist);
                             float weight = w * w * (3f - 2f * w); // smoothstep
                             weightedSum += _clearWater[my * N + mx] * weight;
                             totalWeight += weight;

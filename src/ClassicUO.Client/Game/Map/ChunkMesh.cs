@@ -628,12 +628,8 @@ namespace ClassicUO.Game.Map
             if (GetTileWaterSurfaceZ(chunk, lx, ly, out sbyte waterZ))
             {
                 int topZ = staticObj.Z + itemData.Height;
-                // An object is only submerged if its top is strictly beneath the water surface
-                if (topZ < waterZ)
-                    return true;
-
-                // Small seabed decorations (shells, sea plants, sunken rocks) that rest strictly under water
-                if (topZ <= waterZ && itemData.Height <= 2)
+                // An object is submerged if it starts beneath the water surface and does not extend above it (<= waterZ)
+                if (staticObj.Z < waterZ && topZ <= waterZ)
                     return true;
             }
 

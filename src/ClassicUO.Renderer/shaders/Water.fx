@@ -128,25 +128,29 @@ float4 PixelShaderFunction(PS_INPUT IN) : COLOR0
 	float clearAlpha = lerp(0.68f, 0.86f, smoothstep(0.04f, 0.40f, shore));
 
 	// --- 4. MEZCLA CONTINUA ENTRE LAS 3 CATEGORÍAS SEGÚN clearWater (0.0 -> 0.5 -> 1.0) ---
-	float cwWarp = (sin(p.x * 1.6f + Time * 0.40f) * cos(p.y * 1.6f - Time * 0.30f)) * 0.08f;
-	float cwVal = saturate(clearWater + cwWarp);
+	// Turbulencia orgánica de múltiples frecuencias para disolver las fronteras de tiles
+	float2 uvNoise = float2(
+		sin(p.x * 1.5f + p.y * 1.1f + Time * 0.40f) * 0.18f + sin(p.y * 3.2f - Time * 0.60f) * 0.06f,
+		cos(p.x * 0.9f - p.y * 1.6f - Time * 0.30f) * 0.18f + cos(p.x * 2.8f + Time * 0.50f) * 0.06f
+	);
+	float cwVal = saturate(clearWater + uvNoise.x + uvNoise.y);
 
+	// Pesos continuos lineales / senoidales que abarcan un gradiente mucho más ancho y sutil:
+	// Transición muy gradual a lo largo de varios tiles
 	float3 color;
 	float alpha;
 
 	if (cwVal < 0.5f)
 	{
-		// Transición entre Agua Mapa (0.0) y Static Tradicional (0.5)
-		float t = cwVal * 2.0f;
-		color = lerp(mapColor, staticTradColor, smoothstep(0.0f, 1.0f, t));
-		alpha = lerp(mapAlpha, staticTradAlpha, smoothstep(0.0f, 1.0f, t));
+		float t = smoothstep(0.0f, 1.0f, cwVal * 2.0f);
+		color = lerp(mapColor, staticTradColor, t);
+		alpha = lerp(mapAlpha, staticTradAlpha, t);
 	}
 	else
 	{
-		// Transición entre Static Tradicional (0.5) y Clear Water (1.0)
-		float t = (cwVal - 0.5f) * 2.0f;
-		color = lerp(staticTradColor, clearColor, smoothstep(0.0f, 1.0f, t));
-		alpha = lerp(staticTradAlpha, clearAlpha, smoothstep(0.0f, 1.0f, t));
+		float t = smoothstep(0.0f, 1.0f, (cwVal - 0.5f) * 2.0f);
+		color = lerp(staticTradColor, clearColor, t);
+		alpha = lerp(staticTradAlpha, clearAlpha, t);
 	}
 
 	// Cáusticas luminosas suaves (más visibles en aguas claras y estáticas tradicionales)
