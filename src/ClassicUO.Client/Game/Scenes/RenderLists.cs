@@ -210,6 +210,8 @@ namespace ClassicUO.Game.Scenes
                     mesh.Land.BuildVisibleIndices();
                 if (mesh.LandBlends.Count > 0)
                     mesh.LandBlends.BuildVisibleIndices();
+                if (mesh.SubmergedStatics.Count > 0)
+                    mesh.SubmergedStatics.BuildVisibleIndices();
                 if (mesh.Statics.Count > 0)
                     mesh.Statics.BuildVisibleIndices();
             }
@@ -229,6 +231,19 @@ namespace ClassicUO.Game.Scenes
                 result += DrawMeshLayer(batcher, chunk.Mesh.LandBlends);
             batcher.SetStencil(DepthStencilState.Default);
             batcher.ResetWorldOffset();
+
+            // Submerged statics (seabed items, underwater post bases) drawn BEFORE water
+            batcher.SetWorldOffset(offsetX, offsetY);
+            foreach (var chunk in visibleChunks)
+                result += DrawMeshLayer(batcher, chunk.Mesh.SubmergedStatics);
+            batcher.ResetWorldOffset();
+
+            // Realistic water layer (custom shader). Sits above submerged statics and terrain, below above-ground statics/mobiles.
+            if (ClassicUO.Renderer.Water.WaterRenderer.IsAvailable)
+            {
+                result += DrawWaterLayer(batcher, visibleChunks, offsetX, offsetY);
+                batcher.SetStencil(DepthStencilState.Default);
+            }
 
             // Draw excluded land tiles (animated water, etc.)
             result += DrawRenderList(batcher, _tiles, maxGroundZ);
@@ -258,6 +273,23 @@ namespace ClassicUO.Game.Scenes
             }
 
             return result;
+        }
+
+        private static int DrawWaterLayer(UltimaBatcher2D batcher, List<Chunk> visibleChunks, int offsetX, int offsetY)
+        {
+            var device = batcher.GraphicsDevice;
+            float seconds = (Time.Ticks % 3_600_000u) / 1000f;
+            int drawn = 0;
+
+            Microsoft.Xna.Framework.Matrix transform = batcher.GetViewProjection();
+            ClassicUO.Renderer.Water.WaterRenderer.Begin(device, transform, offsetX, offsetY, seconds);
+
+            foreach (var chunk in visibleChunks)
+                drawn += ClassicUO.Renderer.Water.WaterRenderer.Draw(device, chunk.Mesh.Water);
+
+            ClassicUO.Renderer.Water.WaterRenderer.End(device);
+
+            return drawn;
         }
 
         private static int DrawMeshLayer(UltimaBatcher2D batcher, MeshLayer layer)

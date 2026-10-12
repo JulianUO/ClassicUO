@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: BSD-2-Clause
 
 using ClassicUO.Renderer.Effects;
 using Microsoft.Xna.Framework;
@@ -380,19 +380,25 @@ namespace ClassicUO.Renderer
             Vector3 mod,
             Vector3 hue,
             bool flip,
-            float depth
+            float depth,
+            Vector2 scale = default
         )
         {
             EnsureSize();
 
-            float h03 = sourceRect.Height * mod.X;
-            float h06 = sourceRect.Height * mod.Y;
-            float h09 = sourceRect.Height * mod.Z;
+            if (scale == default)
+            {
+                scale = Vector2.One;
+            }
 
-            float sittingOffset = flip ? -8.0f : 8.0f;
+            float h03 = sourceRect.Height * mod.X * scale.Y;
+            float h06 = sourceRect.Height * mod.Y * scale.Y;
+            float h09 = sourceRect.Height * mod.Z * scale.Y;
 
-            float width = sourceRect.Width;
-            float widthOffset = sourceRect.Width + sittingOffset;
+            float sittingOffset = (flip ? -8.0f : 8.0f) * scale.X;
+
+            float width = sourceRect.Width * scale.X;
+            float widthOffset = (sourceRect.Width * scale.X) + sittingOffset;
 
             if (mod.X != 0.0f)
             {
@@ -1226,6 +1232,26 @@ namespace ClassicUO.Renderer
             }
         }
 
+        /// <summary>
+        /// Returns the same camera transform * orthographic projection the batcher applies to sprites,
+        /// so custom-shader layers (e.g. water) line up exactly with the sprite world.
+        /// </summary>
+        public Matrix GetViewProjection()
+        {
+            Matrix.CreateOrthographicOffCenter
+            (
+                0f,
+                GraphicsDevice.Viewport.Width,
+                GraphicsDevice.Viewport.Height,
+                0,
+                short.MinValue,
+                short.MaxValue,
+                out Matrix matrix
+            );
+            Matrix.Multiply(ref _transformMatrix, ref matrix, out matrix);
+            return matrix;
+        }
+
         public void SetWorldOffset(int offsetX, int offsetY)
         {
             Flush();
@@ -1561,7 +1587,13 @@ namespace ClassicUO.Renderer
         [FileEmbed.FileEmbed("shaders/xBR.fxc")]
         public static partial ReadOnlySpan<byte> GetXBRShader();
 
+        [FileEmbed.FileEmbed("shaders/Water.fxc")]
+        public static partial ReadOnlySpan<byte> GetWaterShader();
+
         [FileEmbed.FileEmbed("shaders/CRT.fxc")]
         public static partial ReadOnlySpan<byte> GetCRTShader();
+
+        [FileEmbed.FileEmbed("shaders/FidelityFX_CAS.fxc")]
+        public static partial ReadOnlySpan<byte> GetCASShader();
     }
 }

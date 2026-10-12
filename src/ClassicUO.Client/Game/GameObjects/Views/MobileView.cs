@@ -253,7 +253,7 @@ namespace ClassicUO.Game.GameObjects
                         charSitting
                     );
 
-                    drawY += mountOffsetY;
+                    drawY += (int)Math.Round(mountOffsetY * VisualScale.Y);
                 }
             }
             else
@@ -699,6 +699,9 @@ namespace ClassicUO.Game.GameObjects
 
             ref var spriteInfo = ref frames[frameIndex % frames.Length];
 
+            float scaleX = owner.VisualScale.X;
+            float scaleY = owner.VisualScale.Y;
+
             if (spriteInfo.Texture == null)
             {
                 if (!(charIsSitting && entity == null && !hasShadow))
@@ -709,27 +712,27 @@ namespace ClassicUO.Game.GameObjects
                 goto SKIP;
             }
 
-            if (mirror)
-            {
-                x -= spriteInfo.UV.Width - spriteInfo.Center.X;
-            }
-            else
-            {
-                x -= spriteInfo.Center.X;
-            }
+            int unscaledOffsetX = mirror ? -(spriteInfo.UV.Width - spriteInfo.Center.X) : -spriteInfo.Center.X;
+            int unscaledOffsetY = -(spriteInfo.UV.Height + spriteInfo.Center.Y);
 
-            y -= spriteInfo.UV.Height + spriteInfo.Center.Y;
+            x = (int)Math.Round(x + (unscaledOffsetX * scaleX));
+            y = (int)Math.Round(y + (unscaledOffsetY * scaleY));
 
             SKIP:
 
             if (hasShadow)
             {
+                int shadowWidth = (int)Math.Round(spriteInfo.UV.Width * scaleX);
+                int shadowHeight = (int)Math.Round(spriteInfo.UV.Height * scaleY);
+
                 batcher.DrawShadow(
                     spriteInfo.Texture,
                     new Vector2(x, y),
                     spriteInfo.UV,
                     mirror,
-                    depth
+                    depth,
+                    shadowWidth,
+                    shadowHeight
                 );
             }
             else
@@ -779,7 +782,8 @@ namespace ClassicUO.Game.GameObjects
                             mod,
                             hueVec,
                             mirror,
-                            depth + 1f
+                            depth + 1f,
+                            new Vector2(scaleX, scaleY)
                         );
                     }
                     else
@@ -793,6 +797,7 @@ namespace ClassicUO.Game.GameObjects
                         int remains = spriteInfo.UV.Height - rect.Height;
 
                         int tiles = (byte)owner.Direction % 2 == 0 ? 2 : 2;
+                        Vector2 scaleVec = new Vector2(scaleX, scaleY);
 
                         for (int i = 0; i < count; ++i)
                         {
@@ -803,24 +808,26 @@ namespace ClassicUO.Game.GameObjects
                                 hueVec,
                                 0f,
                                 Vector2.Zero,
-                                1f,
+                                scaleVec,
                                 mirror ? SpriteEffects.FlipHorizontally : SpriteEffects.None,
                                 depth + 1f + (i * tiles)
                             );
 
-                            pos.Y += rect.Height;
+                            pos.Y += rect.Height * scaleY;
                             rect.Y += rect.Height;
                             rect.Height = remains;
                             remains -= rect.Height;
                         }
                     }
 
-                    int xx = -spriteInfo.Center.X;
-                    int yy = -(spriteInfo.UV.Height + spriteInfo.Center.Y + 3);
+                    int xx = (int)Math.Round(-spriteInfo.Center.X * scaleX);
+                    int yy = (int)Math.Round(-(spriteInfo.UV.Height + spriteInfo.Center.Y + 3) * scaleY);
+                    int scaledW = (int)Math.Round(spriteInfo.UV.Width * scaleX);
+                    int scaledH = (int)Math.Round(spriteInfo.UV.Height * scaleY);
 
                     if (mirror)
                     {
-                        xx = -(spriteInfo.UV.Width - spriteInfo.Center.X);
+                        xx = (int)Math.Round(-(spriteInfo.UV.Width - spriteInfo.Center.X) * scaleX);
                     }
 
                     if (xx < owner.FrameInfo.X)
@@ -833,14 +840,14 @@ namespace ClassicUO.Game.GameObjects
                         owner.FrameInfo.Y = yy;
                     }
 
-                    if (owner.FrameInfo.Width < xx + spriteInfo.UV.Width)
+                    if (owner.FrameInfo.Width < xx + scaledW)
                     {
-                        owner.FrameInfo.Width = xx + spriteInfo.UV.Width;
+                        owner.FrameInfo.Width = xx + scaledW;
                     }
 
-                    if (owner.FrameInfo.Height < yy + spriteInfo.UV.Height)
+                    if (owner.FrameInfo.Height < yy + scaledH)
                     {
-                        owner.FrameInfo.Height = yy + spriteInfo.UV.Height;
+                        owner.FrameInfo.Height = yy + scaledH;
                     }
                 }
 
@@ -1009,6 +1016,9 @@ namespace ClassicUO.Game.GameObjects
             SpriteInfo spriteInfo;
             bool isUop;
 
+            float scaleX = VisualScale.X;
+            float scaleY = VisualScale.Y;
+
             if (isHuman)
             {
                 Item mount = FindItemByLayer(Layer.Mount);
@@ -1031,14 +1041,21 @@ namespace ClassicUO.Game.GameObjects
                             )
                         )
                         {
-                            int x =
-                                position.X
-                                - (
-                                    isFlipped
-                                        ? spriteInfo.UV.Width - spriteInfo.Center.X
-                                        : spriteInfo.Center.X
-                                );
-                            int y = position.Y - (spriteInfo.UV.Height + spriteInfo.Center.Y);
+                            int unscaledOffsetX = isFlipped
+                                ? -(spriteInfo.UV.Width - spriteInfo.Center.X)
+                                : -spriteInfo.Center.X;
+                            int unscaledOffsetY = -(spriteInfo.UV.Height + spriteInfo.Center.Y);
+
+                            int x = (int)Math.Round(position.X + (unscaledOffsetX * scaleX));
+                            int y = (int)Math.Round(position.Y + (unscaledOffsetY * scaleY));
+
+                            int mouseRelX = isFlipped
+                                ? x + (int)Math.Round(spriteInfo.UV.Width * scaleX) - SelectedObject.TranslatedMousePositionByViewport.X
+                                : SelectedObject.TranslatedMousePositionByViewport.X - x;
+                            int mouseRelY = SelectedObject.TranslatedMousePositionByViewport.Y - y;
+
+                            int checkX = (int)Math.Round(mouseRelX / scaleX);
+                            int checkY = (int)Math.Round(mouseRelY / scaleY);
 
                             if (
                                 animations.PixelCheck(
@@ -1047,12 +1064,8 @@ namespace ClassicUO.Game.GameObjects
                                     dir,
                                     isUop,
                                     animIndex,
-                                    isFlipped
-                                        ? x
-                                            + spriteInfo.UV.Width
-                                            - SelectedObject.TranslatedMousePositionByViewport.X
-                                        : SelectedObject.TranslatedMousePositionByViewport.X - x,
-                                    SelectedObject.TranslatedMousePositionByViewport.Y - y
+                                    checkX,
+                                    checkY
                                 )
                             )
                             {
@@ -1061,7 +1074,7 @@ namespace ClassicUO.Game.GameObjects
 
                             if (Mounts.TryGet(mount.Graphic, out var moutInfo))
                             {
-                                position.Y += moutInfo.OffsetY;
+                                position.Y += (int)Math.Round(moutInfo.OffsetY * scaleY);
                             }
                         }
                     }
@@ -1070,10 +1083,21 @@ namespace ClassicUO.Game.GameObjects
 
             if (GetTexture(graphic, animGroup, ref animIndex, dir, out spriteInfo, out isUop))
             {
-                int x =
-                    position.X
-                    - (isFlipped ? spriteInfo.UV.Width - spriteInfo.Center.X : spriteInfo.Center.X);
-                int y = position.Y - (spriteInfo.UV.Height + spriteInfo.Center.Y);
+                int unscaledOffsetX = isFlipped
+                    ? -(spriteInfo.UV.Width - spriteInfo.Center.X)
+                    : -spriteInfo.Center.X;
+                int unscaledOffsetY = -(spriteInfo.UV.Height + spriteInfo.Center.Y);
+
+                int x = (int)Math.Round(position.X + (unscaledOffsetX * scaleX));
+                int y = (int)Math.Round(position.Y + (unscaledOffsetY * scaleY));
+
+                int mouseRelX = isFlipped
+                    ? x + (int)Math.Round(spriteInfo.UV.Width * scaleX) - SelectedObject.TranslatedMousePositionByViewport.X
+                    : SelectedObject.TranslatedMousePositionByViewport.X - x;
+                int mouseRelY = SelectedObject.TranslatedMousePositionByViewport.Y - y;
+
+                int checkX = (int)Math.Round(mouseRelX / scaleX);
+                int checkY = (int)Math.Round(mouseRelY / scaleY);
 
                 if (
                     animations.PixelCheck(
@@ -1082,12 +1106,8 @@ namespace ClassicUO.Game.GameObjects
                         dir,
                         isUop,
                         animIndex,
-                        isFlipped
-                            ? x
-                                + spriteInfo.UV.Width
-                                - SelectedObject.TranslatedMousePositionByViewport.X
-                            : SelectedObject.TranslatedMousePositionByViewport.X - x,
-                        SelectedObject.TranslatedMousePositionByViewport.Y - y
+                        checkX,
+                        checkY
                     )
                 )
                 {
@@ -1128,14 +1148,21 @@ namespace ClassicUO.Game.GameObjects
                             )
                         )
                         {
-                            int x =
-                                position.X
-                                - (
-                                    isFlipped
-                                        ? spriteInfo.UV.Width - spriteInfo.Center.X
-                                        : spriteInfo.Center.X
-                                );
-                            int y = position.Y - (spriteInfo.UV.Height + spriteInfo.Center.Y);
+                            int unscaledOffsetX = isFlipped
+                                ? -(spriteInfo.UV.Width - spriteInfo.Center.X)
+                                : -spriteInfo.Center.X;
+                            int unscaledOffsetY = -(spriteInfo.UV.Height + spriteInfo.Center.Y);
+
+                            int x = (int)Math.Round(position.X + (unscaledOffsetX * scaleX));
+                            int y = (int)Math.Round(position.Y + (unscaledOffsetY * scaleY));
+
+                            int mouseRelX = isFlipped
+                                ? x + (int)Math.Round(spriteInfo.UV.Width * scaleX) - SelectedObject.TranslatedMousePositionByViewport.X
+                                : SelectedObject.TranslatedMousePositionByViewport.X - x;
+                            int mouseRelY = SelectedObject.TranslatedMousePositionByViewport.Y - y;
+
+                            int checkX = (int)Math.Round(mouseRelX / scaleX);
+                            int checkY = (int)Math.Round(mouseRelY / scaleY);
 
                             if (
                                 animations.PixelCheck(
@@ -1144,12 +1171,8 @@ namespace ClassicUO.Game.GameObjects
                                     dir,
                                     isUop,
                                     animIndex,
-                                    isFlipped
-                                        ? x
-                                            + spriteInfo.UV.Width
-                                            - SelectedObject.TranslatedMousePositionByViewport.X
-                                        : SelectedObject.TranslatedMousePositionByViewport.X - x,
-                                    SelectedObject.TranslatedMousePositionByViewport.Y - y
+                                    checkX,
+                                    checkY
                                 )
                             )
                             {

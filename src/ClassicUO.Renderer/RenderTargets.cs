@@ -1,4 +1,4 @@
-﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System;
 
@@ -23,6 +23,7 @@ namespace ClassicUO.Renderer
         private SamplerState _defaultSamplerState;
         private XBREffect _xbrEffect;
         private CRTEffect _crtEffect;
+        private CASEffect _casEffect;
         private int _worldFilterType;
 
         public RenderTarget2D UiRenderTarget { get => _uiRenderTarget; }
@@ -52,8 +53,8 @@ namespace ClassicUO.Renderer
             EnsureSize(graphicsDevice, ref _lightRenderTarget, worldWidth, worldHeight);
             EnsureSize(graphicsDevice, ref _worldRenderTarget, worldWidth, worldHeight);
 
-            // CRT and Linear present softly; Point stays crisp; SSAA downsample uses Linear.
-            if (worldFilterType == 1 || worldFilterType == 3 || WorldRenderScale > 1f)
+            // CRT, CAS, and Linear present softly; Point stays crisp; SSAA downsample uses Linear.
+            if (worldFilterType == 1 || worldFilterType == 3 || worldFilterType == 4 || WorldRenderScale > 1f)
             {
                 _defaultSamplerState = SamplerState.LinearClamp;
             }
@@ -144,6 +145,14 @@ namespace ClassicUO.Renderer
                     _crtEffect.ScanlineIntensity?.SetValue(0.65f);
                     _crtEffect.Softness?.SetValue(1f);
                     worldEffect = _crtEffect;
+                    worldSampler = SamplerState.LinearClamp;
+                }
+                else if (_worldFilterType == 4)
+                {
+                    _casEffect ??= new CASEffect(batcher.GraphicsDevice);
+                    _casEffect.TextureSize.SetValue(new Vector2(WorldRenderTarget.Width, WorldRenderTarget.Height));
+                    _casEffect.Sharpness?.SetValue(0.8f);
+                    worldEffect = _casEffect;
                     worldSampler = SamplerState.LinearClamp;
                 }
             }

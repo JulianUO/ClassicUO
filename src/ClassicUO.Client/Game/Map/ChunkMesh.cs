@@ -104,15 +104,23 @@ namespace ClassicUO.Game.Map
     {
         public readonly MeshLayer Land = new();
         public readonly MeshLayer LandBlends = new();
+        public readonly MeshLayer SubmergedStatics = new();
         public readonly MeshLayer Statics = new();
+        public readonly ClassicUO.Renderer.Terrain3D.TerrainChunkMesh Terrain3D = new();
+        public readonly ClassicUO.Renderer.Water.WaterChunkMesh Water = new();
 
         public bool IsDirty = true;
         public bool BuiltWithSmoothTerrain;
+        public bool BuiltWithWater3D;
+        public bool BuiltWithTerrain3D;
 
         private bool _animatedWaterEffect;
         private bool _smoothTerrain;
+        private bool _water3D;
+        private bool _terrain3D;
         private TextureBucketTracker _landBuckets = new(16);
         private TextureBucketTracker _blendBuckets = new(16);
+        private TextureBucketTracker _submergedBuckets = new(16);
         private TextureBucketTracker _staticsBuckets = new(32);
         private readonly LandNeighborBlend[] _blendScratch = new LandNeighborBlend[4];
 
@@ -137,10 +145,16 @@ namespace ClassicUO.Game.Map
             _animatedWaterEffect = profile.AnimatedWaterEffect;
             _smoothTerrain = profile.SmoothTerrain;
             BuiltWithSmoothTerrain = _smoothTerrain;
+            _water3D = profile.Water3D && ClassicUO.Renderer.Water.WaterRenderer.EnsureInitialized(graphicsDevice);
+            BuiltWithWater3D = _water3D;
+            _terrain3D = profile.Terrain3D;
+            BuiltWithTerrain3D = _terrain3D;
+            Water.Reset();
 
             // Pass 1: count sprites per texture
             _landBuckets.Clear();
             _blendBuckets.Clear();
+            _submergedBuckets.Clear();
             _staticsBuckets.Clear();
 
             for (int x = 0; x < 8; x++)
@@ -150,6 +164,7 @@ namespace ClassicUO.Game.Map
                     for (var obj = chunk.GetHeadObject(x, y); obj != null; obj = obj.TNext)
                     {
                         obj.InChunkMesh = false;
+                        obj.InSubmergedMesh = false;
                         obj.MeshSpriteIndex = -1;
 
                         switch (obj)
@@ -160,7 +175,7 @@ namespace ClassicUO.Game.Map
                                 break;
 
                             case Static staticObj:
-                                CountStatic(staticObj);
+                                CountStatic(staticObj, chunk, x, y);
                                 break;
 
                             case Multi multi:
@@ -173,12 +188,15 @@ namespace ClassicUO.Game.Map
 
             int landTotal = _landBuckets.ComputeOffsets();
             int blendTotal = _blendBuckets.ComputeOffsets();
+            int submergedTotal = _submergedBuckets.ComputeOffsets();
             int staticsTotal = _staticsBuckets.ComputeOffsets();
 
             Land.EnsureCapacity(landTotal);
             Land.Count = landTotal;
             LandBlends.EnsureCapacity(blendTotal);
             LandBlends.Count = blendTotal;
+            SubmergedStatics.EnsureCapacity(submergedTotal);
+            SubmergedStatics.Count = submergedTotal;
             Statics.EnsureCapacity(staticsTotal);
             Statics.Count = staticsTotal;
 
@@ -196,7 +214,7 @@ namespace ClassicUO.Game.Map
                                 break;
 
                             case Static staticObj:
-                                TryAddStatic(staticObj);
+                                TryAddStatic(staticObj, chunk, x, y);
                                 break;
 
                             case Multi multi:
@@ -209,7 +227,13 @@ namespace ClassicUO.Game.Map
 
             Land.UploadVertexBuffer(graphicsDevice);
             LandBlends.UploadVertexBuffer(graphicsDevice);
+            SubmergedStatics.UploadVertexBuffer(graphicsDevice);
             Statics.UploadVertexBuffer(graphicsDevice);
+
+            if (_water3D)
+                WaterMeshBuilder.Build(Water, chunk, world, graphicsDevice);
+
+            Terrain3D.Build(graphicsDevice, chunk.X, chunk.Y, (x, y) => world.Map.GetTileZ(x, y));
         }
 
         public void Clear()
@@ -218,8 +242,12 @@ namespace ClassicUO.Game.Map
             Land.Dispose();
             LandBlends.Reset();
             LandBlends.Dispose();
+            SubmergedStatics.Reset();
+            SubmergedStatics.Dispose();
             Statics.Reset();
             Statics.Dispose();
+            Terrain3D.Dispose();
+            Water.Dispose();
             IsDirty = true;
         }
 
@@ -230,10 +258,13 @@ namespace ClassicUO.Game.Map
         {
             Land.SoftReset();
             LandBlends.SoftReset();
+            SubmergedStatics.SoftReset();
             Statics.SoftReset();
             _landBuckets.Clear();
             _blendBuckets.Clear();
+            _submergedBuckets.Clear();
             _staticsBuckets.Clear();
+            Water.Reset();
             IsDirty = true;
         }
 
@@ -244,11 +275,11 @@ namespace ClassicUO.Game.Map
             if (!land.AllowedToDraw || land.IsDestroyed)
                 return;
 
-            if (_animatedWaterEffect && land.TileData.IsWet)
+            if ((_animatedWaterEffect || _water3D) && land.TileData.IsWet)
                 return;
 
             Texture2D texture;
-            if (land.ShouldDrawTexmap(_smoothTerrain))
+            if (land.ShouldDrawTexmap(_smoothTerrain, _terrain3D))
             {
                 ref readonly var texmapInfo = ref Client.Game.UO.Texmaps.GetTexmap(
                     Client.Game.UO.FileManager.TileData.LandData[land.Graphic].TexID
@@ -279,12 +310,19 @@ namespace ClassicUO.Game.Map
                 _blendBuckets.Count(_blendScratch[i].Texture);
         }
 
-        private void CountStatic(Static staticObj)
+        private void CountStatic(Static staticObj, Chunk chunk, int lx, int ly)
         {
             if (!staticObj.AllowedToDraw || staticObj.IsDestroyed)
                 return;
 
-            CountStaticLike(ref staticObj.ItemData, staticObj.Graphic);
+            if (_water3D && WaterMeshBuilder.IsWaterStatic(staticObj.Graphic, ref staticObj.ItemData))
+            {
+                staticObj.InChunkMesh = true;
+                return;
+            }
+
+            bool submerged = _water3D && IsSubmergedStatic(staticObj, chunk, lx, ly);
+            CountStaticLike(ref staticObj.ItemData, staticObj.Graphic, submerged);
         }
 
         private void CountMulti(Multi multi)
@@ -295,19 +333,24 @@ namespace ClassicUO.Game.Map
             if (multi.State != 0)
                 return;
 
-            CountStaticLike(ref multi.ItemData, multi.Graphic);
+            CountStaticLike(ref multi.ItemData, multi.Graphic, false);
         }
 
-        private void CountStaticLike(ref StaticTiles itemData, ushort graphic)
+        private void CountStaticLike(ref StaticTiles itemData, ushort graphic, bool submerged)
         {
-            if (IsStaticExcludedFromMesh(graphic, ref itemData))
+            if (!submerged && IsStaticExcludedFromMesh(graphic, ref itemData))
+                return;
+            if (submerged && (itemData.IsInternal || itemData.IsAnimated))
                 return;
 
             ref readonly var artInfo = ref Client.Game.UO.Arts.GetArt(graphic);
             if (artInfo.Texture == null)
                 return;
 
-            _staticsBuckets.Count(artInfo.Texture);
+            if (submerged)
+                _submergedBuckets.Count(artInfo.Texture);
+            else
+                _staticsBuckets.Count(artInfo.Texture);
         }
 
         #endregion
@@ -319,10 +362,19 @@ namespace ClassicUO.Game.Map
             if (!land.AllowedToDraw || land.IsDestroyed)
                 return;
 
+            if (_water3D && land.TileData.IsWet)
+            {
+                land.InChunkMesh = true;
+                return;
+            }
+
             if (_animatedWaterEffect && land.TileData.IsWet)
                 return;
 
-            bool useTexmap = land.ShouldDrawTexmap(_smoothTerrain);
+            bool useTexmap = land.ShouldDrawTexmap(_smoothTerrain, _terrain3D);
+
+            byte landShader = _terrain3D ? ShaderHueTranslator.SHADER_TERRAIN_3D : ShaderHueTranslator.SHADER_LAND;
+            byte landHuedShader = _terrain3D ? ShaderHueTranslator.SHADER_TERRAIN_3D_HUED : ShaderHueTranslator.SHADER_LAND_HUED;
 
             ushort hue = land.Hue;
             Vector3 hueVec;
@@ -330,15 +382,15 @@ namespace ClassicUO.Game.Map
             {
                 hueVec.X = hue - 1;
                 hueVec.Y = useTexmap
-                    ? ShaderHueTranslator.SHADER_LAND_HUED
+                    ? landHuedShader
                     : ShaderHueTranslator.SHADER_HUED;
             }
             else
             {
                 hueVec.X = 0;
                 hueVec.Y = useTexmap
-                    ? ShaderHueTranslator.SHADER_LAND
-                    : ShaderHueTranslator.SHADER_NONE;
+                    ? landShader
+                    : (_terrain3D ? ShaderHueTranslator.SHADER_TERRAIN_3D : ShaderHueTranslator.SHADER_NONE);
             }
             hueVec.Z = 1f;
 
@@ -368,7 +420,11 @@ namespace ClassicUO.Game.Map
                         ref land.NormalLeft,
                         ref land.NormalBottom,
                         hueVec,
-                        depth
+                        depth,
+                        land.AOTop,
+                        land.AORight,
+                        land.AOLeft,
+                        land.AOBottom
                     );
                     land.InChunkMesh = true;
                     AddLandBlends(land, hueVec, baseX, baseY + (land.Z << 2), depth);
@@ -471,12 +527,19 @@ namespace ClassicUO.Game.Map
             return false;
         }
 
-        private void TryAddStatic(Static staticObj)
+        private void TryAddStatic(Static staticObj, Chunk chunk, int lx, int ly)
         {
             if (!staticObj.AllowedToDraw || staticObj.IsDestroyed)
                 return;
 
-            TryAddStaticLike(staticObj, ref staticObj.ItemData, staticObj.Graphic, staticObj.Hue);
+            if (_water3D && WaterMeshBuilder.IsWaterStatic(staticObj.Graphic, ref staticObj.ItemData))
+            {
+                staticObj.InChunkMesh = true;
+                return;
+            }
+
+            bool submerged = _water3D && IsSubmergedStatic(staticObj, chunk, lx, ly);
+            TryAddStaticLike(staticObj, ref staticObj.ItemData, staticObj.Graphic, staticObj.Hue, submerged);
         }
 
         private void TryAddMulti(Multi multi)
@@ -487,12 +550,14 @@ namespace ClassicUO.Game.Map
             if (multi.State != 0)
                 return;
 
-            TryAddStaticLike(multi, ref multi.ItemData, multi.Graphic, multi.Hue);
+            TryAddStaticLike(multi, ref multi.ItemData, multi.Graphic, multi.Hue, false);
         }
 
-        private void TryAddStaticLike(GameObject obj, ref StaticTiles itemData, ushort graphic, ushort hue)
+        private void TryAddStaticLike(GameObject obj, ref StaticTiles itemData, ushort graphic, ushort hue, bool submerged)
         {
-            if (IsStaticExcludedFromMesh(graphic, ref itemData))
+            if (!submerged && IsStaticExcludedFromMesh(graphic, ref itemData))
+                return;
+            if (submerged && (itemData.IsInternal || itemData.IsAnimated))
                 return;
 
             Vector3 hueVec = ShaderHueTranslator.GetHueVector(hue, itemData.IsPartialHue, 1f);
@@ -512,21 +577,109 @@ namespace ClassicUO.Game.Map
             int posX = baseX - artIndex.Width;
             int posY = baseY - artIndex.Height;
 
-            int idx = _staticsBuckets.GetNextIndex(artInfo.Texture);
-            obj.MeshSpriteIndex = idx;
-            Statics.WriteQuadAt(
-                idx,
-                artInfo.Texture,
-                artInfo.UV,
-                posX,
-                posY,
-                hueVec,
-                depth,
-                0f,
-                artInfo.DrawWidth,
-                artInfo.DrawHeight
-            );
-            obj.InChunkMesh = true;
+            if (submerged)
+            {
+                int idx = _submergedBuckets.GetNextIndex(artInfo.Texture);
+                obj.MeshSpriteIndex = idx;
+                SubmergedStatics.WriteQuadAt(
+                    idx,
+                    artInfo.Texture,
+                    artInfo.UV,
+                    posX,
+                    posY,
+                    hueVec,
+                    depth,
+                    0f,
+                    artInfo.DrawWidth,
+                    artInfo.DrawHeight
+                );
+                obj.InChunkMesh = true;
+                obj.InSubmergedMesh = true;
+            }
+            else
+            {
+                int idx = _staticsBuckets.GetNextIndex(artInfo.Texture);
+                obj.MeshSpriteIndex = idx;
+                Statics.WriteQuadAt(
+                    idx,
+                    artInfo.Texture,
+                    artInfo.UV,
+                    posX,
+                    posY,
+                    hueVec,
+                    depth,
+                    0f,
+                    artInfo.DrawWidth,
+                    artInfo.DrawHeight
+                );
+                obj.InChunkMesh = true;
+                obj.InSubmergedMesh = false;
+            }
+        }
+
+        private static bool IsSubmergedStatic(Static staticObj, Chunk chunk, int lx, int ly)
+        {
+            ref var itemData = ref staticObj.ItemData;
+
+            // Never treat walkable surfaces, bridges, roofs, doors, or walls as submerged
+            if (itemData.IsBridge || itemData.IsSurface || itemData.IsRoof || itemData.IsDoor || itemData.IsWall)
+                return false;
+
+            if (GetTileWaterSurfaceZ(chunk, lx, ly, out sbyte waterZ))
+            {
+                int topZ = staticObj.Z + itemData.Height;
+                // An object is only submerged if its top is strictly beneath the water surface
+                if (topZ < waterZ)
+                    return true;
+
+                // Small seabed decorations (shells, sea plants, sunken rocks) that rest strictly under water
+                if (topZ <= waterZ && itemData.Height <= 2)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private static bool GetTileWaterSurfaceZ(Chunk chunk, int lx, int ly, out sbyte waterZ)
+        {
+            waterZ = 0;
+            sbyte topWaterZ = sbyte.MinValue;
+            bool found = false;
+
+            for (var obj = chunk.GetHeadObject(lx, ly); obj != null; obj = obj.TNext)
+            {
+                if (obj.IsDestroyed)
+                    continue;
+
+                switch (obj)
+                {
+                    case GameObjects.Land land:
+                        if (land.TileData.IsWet)
+                        {
+                            if (land.Z > topWaterZ)
+                                topWaterZ = (sbyte)land.Z;
+                            found = true;
+                        }
+                        break;
+
+                    case Static st:
+                        if (st.AllowedToDraw && WaterMeshBuilder.IsWaterStatic(st.Graphic, ref st.ItemData))
+                        {
+                            if (st.Z > topWaterZ)
+                                topWaterZ = (sbyte)st.Z;
+                            found = true;
+                        }
+                        break;
+                }
+            }
+
+            if (found)
+            {
+                waterZ = topWaterZ;
+                return true;
+            }
+
+            return false;
         }
 
         private void WriteStretchedLand(
@@ -536,7 +689,9 @@ namespace ClassicUO.Game.Map
             ref YOffsets yOffsets,
             ref Vector3 normalTop, ref Vector3 normalRight,
             ref Vector3 normalLeft, ref Vector3 normalBottom,
-            Vector3 hue, float depth, float alphaTop = 1f, float alphaRight = 1f, float alphaLeft = 1f, float alphaBottom = 1f)
+            Vector3 hue, float depth,
+            float aoTop = 1f, float aoRight = 1f, float aoLeft = 1f, float aoBottom = 1f,
+            float alphaTop = 1f, float alphaRight = 1f, float alphaLeft = 1f, float alphaBottom = 1f)
         {
             WriteStretchedLandTo(
                 Land,
@@ -552,6 +707,10 @@ namespace ClassicUO.Game.Map
                 ref normalBottom,
                 hue,
                 depth,
+                aoTop,
+                aoRight,
+                aoLeft,
+                aoBottom,
                 alphaTop,
                 alphaRight,
                 alphaLeft,
@@ -597,7 +756,9 @@ namespace ClassicUO.Game.Map
             ref YOffsets yOffsets,
             ref Vector3 normalTop, ref Vector3 normalRight,
             ref Vector3 normalLeft, ref Vector3 normalBottom,
-            Vector3 hue, float depth, float alphaTop, float alphaRight, float alphaLeft, float alphaBottom)
+            Vector3 hue, float depth,
+            float aoTop = 1f, float aoRight = 1f, float aoLeft = 1f, float aoBottom = 1f,
+            float alphaTop = 1f, float alphaRight = 1f, float alphaLeft = 1f, float alphaBottom = 1f)
         {
             ref var vertex = ref layer.Vertices[index];
 
@@ -609,16 +770,16 @@ namespace ClassicUO.Game.Map
 
             vertex.TextureCoordinate0.X = sourceX;
             vertex.TextureCoordinate0.Y = sourceY;
-            vertex.TextureCoordinate0.Z = 0;
+            vertex.TextureCoordinate0.Z = aoTop;
             vertex.TextureCoordinate1.X = sourceW + sourceX;
             vertex.TextureCoordinate1.Y = sourceY;
-            vertex.TextureCoordinate1.Z = 0;
+            vertex.TextureCoordinate1.Z = aoRight;
             vertex.TextureCoordinate2.X = sourceX;
             vertex.TextureCoordinate2.Y = sourceH + sourceY;
-            vertex.TextureCoordinate2.Z = 0;
+            vertex.TextureCoordinate2.Z = aoLeft;
             vertex.TextureCoordinate3.X = sourceW + sourceX;
             vertex.TextureCoordinate3.Y = sourceH + sourceY;
-            vertex.TextureCoordinate3.Z = 0;
+            vertex.TextureCoordinate3.Z = aoBottom;
 
             vertex.Normal0 = normalTop;
             vertex.Normal1 = normalRight;

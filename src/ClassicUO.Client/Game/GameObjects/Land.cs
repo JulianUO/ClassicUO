@@ -35,6 +35,7 @@ namespace ClassicUO.Game.GameObjects
         public bool IsStretched;
         public sbyte MinZ;
         public Vector3 NormalTop, NormalRight, NormalLeft, NormalBottom;
+        public float AOTop = 1f, AORight = 1f, AOLeft = 1f, AOBottom = 1f;
         public ushort OriginalGraphic;
         public UltimaBatcher2D.YOffsets YOffsets;
         public int MeshBlend0 = -1, MeshBlend1 = -1, MeshBlend2 = -1, MeshBlend3 = -1;
@@ -173,6 +174,18 @@ namespace ClassicUO.Game.GameObjects
             IsStretched |= CalculateNormal(t21, t20, t31, t22, z, out NormalRight);
             IsStretched |= CalculateNormal(t22, t21, t32, t23, t12, out NormalBottom);
             IsStretched |= CalculateNormal(t12, z, t22, t13, t02, out NormalLeft);
+
+            AOTop = CalculateAO(z, t10, t21, t12, t01);
+            AORight = CalculateAO(t21, t20, t31, t22, z);
+            AOBottom = CalculateAO(t22, t21, t32, t23, t12);
+            AOLeft = CalculateAO(t12, z, t22, t13, t02);
+        }
+
+        private static float CalculateAO(sbyte tile, sbyte top, sbyte right, sbyte bottom, sbyte left)
+        {
+            float avg = (top + right + bottom + left) * 0.25f;
+            float concavity = avg - tile;
+            return concavity > 0f ? Math.Clamp(1.0f - concavity * 0.08f, 0.45f, 1.0f) : 1.0f;
         }
 
         private static bool CalculateNormal(sbyte tile, sbyte top, sbyte right, sbyte bottom, sbyte left, out Vector3 normal)
@@ -251,7 +264,7 @@ namespace ClassicUO.Game.GameObjects
             return true;
         }
 
-        public bool ShouldDrawTexmap(bool smoothTerrain)
+        public bool ShouldDrawTexmap(bool smoothTerrain, bool terrain3D = false)
         {
             if (TileData.TexID == 0)
                 return false;
@@ -263,7 +276,7 @@ namespace ClassicUO.Game.GameObjects
             if (IsStretched)
                 return true;
 
-            return smoothTerrain && Client.Game.UO.Texmaps.GetTexmap(TileData.TexID).Texture != null;
+            return (smoothTerrain || terrain3D) && Client.Game.UO.Texmaps.GetTexmap(TileData.TexID).Texture != null;
         }
 
         public void ResetMeshBlends()

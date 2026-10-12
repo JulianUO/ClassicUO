@@ -241,6 +241,8 @@ namespace ClassicUO.Configuration
         public int AuraUnderFeetType { get; set; } // 0 = NO, 1 = in warmode, 2 = ctrl+shift, 3 = always
         public bool AuraOnMouse { get; set; } = true;
         public bool AnimatedWaterEffect { get; set; } = false;
+        public bool Water3D { get; set; } = true;
+        public bool Terrain3D { get; set; } = true;
 
         // fog of war (UltimaLive only)
         /// <summary>
@@ -275,7 +277,7 @@ namespace ClassicUO.Configuration
         public bool UseSsaa { get; set; }
 
         /// <summary>
-        /// How the world render target is presented: 0 = Point, 1 = Linear, 2 = xBR.
+        /// How the world render target is presented: 0 = Point, 1 = Linear, 2 = xBR, 3 = CRT, 4 = AMD FidelityFX CAS.
         /// </summary>
         public int WorldFilterType { get; set; }
 

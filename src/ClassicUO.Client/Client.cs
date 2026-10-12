@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: BSD-2-Clause
 
 using ClassicUO.Assets;
 using ClassicUO.Configuration;
@@ -82,6 +82,18 @@ namespace ClassicUO
             game.GraphicsDevice.Textures[2] = hueSamplers[1];
 
             ClassicUO.Renderer.CustomArtOverride.Initialize(
+                game.GraphicsDevice,
+                Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client", "CustomArt"),
+                Path.Combine(ClientPath ?? string.Empty, "CustomArt")
+            );
+
+            ClassicUO.Renderer.Models3D.Model3DManager.Initialize(
+                game.GraphicsDevice,
+                Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client", "CustomArt"),
+                Path.Combine(ClientPath ?? string.Empty, "CustomArt")
+            );
+
+            ClassicUO.Renderer.Terrain3D.TerrainMaterialManager.Initialize(
                 game.GraphicsDevice,
                 Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client", "CustomArt"),
                 Path.Combine(ClientPath ?? string.Empty, "CustomArt")

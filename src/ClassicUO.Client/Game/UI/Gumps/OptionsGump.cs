@@ -101,7 +101,7 @@ namespace ClassicUO.Game.UI.Gumps
                           _enableCaveBorder,
                           _enableFogOfWar,
                           _enableFogMistEffect;
-        private Checkbox _holdShiftForContext, _holdShiftToSplitStack, _reduceFPSWhenInactive, _sallosEasyGrab, _partyInviteGump, _objectsFading, _textFading, _holdAltToMoveGumps;
+        private Checkbox _holdShiftForContext, _holdShiftToSplitStack, _reduceFPSWhenInactive, _vsyncCheckBox, _sallosEasyGrab, _partyInviteGump, _objectsFading, _textFading, _holdAltToMoveGumps;
         private Combobox _hpComboBox, _healtbarType, _fieldsType, _hpComboBoxShowWhen;
 
         // infobar
@@ -146,7 +146,7 @@ namespace ClassicUO.Game.UI.Gumps
         private NiceButton _setAsNewDefault;
 
         // video
-        private Checkbox _use_old_status_gump, _statusGumpBarMutuallyExclusive, _windowBorderless, _enableDeathScreen, _enableBlackWhiteEffect, _altLights, _enableLight, _enableShadows, _enableShadowsStatics, _auraMouse, _runMouseInSeparateThread, _useColoredLights, _darkNights, _partyAura, _hideChatGradient, _animatedWaterEffect;
+        private Checkbox _use_old_status_gump, _statusGumpBarMutuallyExclusive, _windowBorderless, _enableDeathScreen, _enableBlackWhiteEffect, _altLights, _enableLight, _enableShadows, _enableShadowsStatics, _auraMouse, _runMouseInSeparateThread, _useColoredLights, _darkNights, _partyAura, _hideChatGradient, _animatedWaterEffect, _water3D, _terrain3D;
         private Combobox _lightLevelType;
         private Checkbox _use_smooth_boat_movement;
         private HSliderBar _terrainShadowLevel;
@@ -1575,6 +1575,17 @@ namespace ClassicUO.Game.UI.Gumps
 
             startY += _reduceFPSWhenInactive.Height + 2;
 
+            _vsyncCheckBox = AddCheckBox
+            (
+                rightArea,
+                "VSync (Vertical Sync)",
+                Settings.GlobalSettings.VSync,
+                startX,
+                startY
+            );
+
+            startY += _vsyncCheckBox.Height + 2;
+
             startX = 5;
             startY += 20;
 
@@ -1907,6 +1918,30 @@ namespace ClassicUO.Game.UI.Gumps
 
             section4.Add
             (
+                _water3D = AddCheckBox
+                (
+                    null,
+                    "Realistic 3D water (shore blending, depth, shadows)",
+                    _currentProfile.Water3D,
+                    startX,
+                    startY
+                )
+            );
+
+            section4.Add
+            (
+                _terrain3D = AddCheckBox
+                (
+                    null,
+                    "Realistic 3D terrain (Normal relief, AO & lighting)",
+                    _currentProfile.Terrain3D,
+                    startX,
+                    startY
+                )
+            );
+
+            section4.Add
+            (
                 _enableFogOfWar = AddCheckBox
                 (
                     null,
@@ -1981,12 +2016,12 @@ namespace ClassicUO.Game.UI.Gumps
 
             section6.Add(AddLabel(null, "World filter", startX, startY));
             int filterIndex = _currentProfile.WorldFilterType;
-            if (filterIndex < 0 || filterIndex > 3)
+            if (filterIndex < 0 || filterIndex > 4)
                 filterIndex = 0;
             section6.AddRight(
                 _worldFilter = AddCombobox(
                     null,
-                    new[] { "Point", ResGumps.LinearClamp, ResGumps.UseXBREffectBETA, "CRT (1998)" },
+                    new[] { "Point", ResGumps.LinearClamp, ResGumps.UseXBREffectBETA, "CRT (1998)", "AMD FidelityFX CAS" },
                     filterIndex,
                     startX,
                     startY,
@@ -3623,6 +3658,7 @@ namespace ClassicUO.Game.UI.Gumps
                 case 1: // general
                     _sliderFPS.Value = 60;
                     _reduceFPSWhenInactive.IsChecked = true;
+                    _vsyncCheckBox.IsChecked = true;
                     _highlightObjects.IsChecked = true;
                     _enableTopbar.IsChecked = false;
                     _newTargetSystem.IsChecked = true;
@@ -3739,6 +3775,8 @@ namespace ClassicUO.Game.UI.Gumps
                     _auraMouse.IsChecked = true;
                     _partyAura.IsChecked = true;
                     _animatedWaterEffect.IsChecked = false;
+                    _water3D.IsChecked = true;
+                    _terrain3D.IsChecked = true;
                     _partyAuraColorPickerBox.Hue = 0x0044;
 
                     break;
@@ -3861,6 +3899,11 @@ namespace ClassicUO.Game.UI.Gumps
             if (Settings.GlobalSettings.FPS != _sliderFPS.Value)
             {
                 Client.Game.SetRefreshRate(_sliderFPS.Value);
+            }
+
+            if (_vsyncCheckBox != null && Settings.GlobalSettings.VSync != _vsyncCheckBox.IsChecked)
+            {
+                Client.Game.SetVSync(_vsyncCheckBox.IsChecked);
             }
 
             _currentProfile.HighlightGameObjects = _highlightObjects.IsChecked;
@@ -4184,6 +4227,8 @@ namespace ClassicUO.Game.UI.Gumps
 
             _currentProfile.AuraOnMouse = _auraMouse.IsChecked;
             _currentProfile.AnimatedWaterEffect = _animatedWaterEffect.IsChecked;
+            _currentProfile.Water3D = _water3D.IsChecked;
+            _currentProfile.Terrain3D = _terrain3D.IsChecked;
             _currentProfile.EnableFogOfWar = _enableFogOfWar.IsChecked;
             _currentProfile.EnableFogMistEffect = _enableFogMistEffect.IsChecked;
             _currentProfile.PartyAura = _partyAura.IsChecked;

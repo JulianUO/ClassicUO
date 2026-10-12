@@ -4702,5 +4702,43 @@ namespace ClassicUO.Network
             Plugin.ProcessRecvPacket(writer.AllocatedBuffer, ref len);
             writer.Dispose();
         }
+
+        public static void Send_UniversalIdleReport(this NetClient socket, byte status, ushort waypointIndex, ushort x, ushort y, sbyte z, ushort hp, ushort maxHp)
+        {
+            const byte ID = 0xFE;
+
+            int length = socket.PacketsTable.GetPacketLength(ID);
+
+            var writer = new StackDataWriter(length < 0 ? 64 : length);
+
+            writer.WriteUInt8(ID);
+
+            if (length < 0)
+            {
+                writer.WriteZero(2);
+            }
+
+            writer.WriteUInt16BE(0x10); // Subcommand: IDLE_REPORT_STATUS
+            writer.WriteUInt8(status);
+            writer.WriteUInt16BE(waypointIndex);
+            writer.WriteUInt16BE(x);
+            writer.WriteUInt16BE(y);
+            writer.WriteInt8(z);
+            writer.WriteUInt16BE(hp);
+            writer.WriteUInt16BE(maxHp);
+
+            if (length < 0)
+            {
+                writer.Seek(1, SeekOrigin.Begin);
+                writer.WriteUInt16BE((ushort)writer.BytesWritten);
+            }
+            else
+            {
+                writer.WriteZero(length - writer.BytesWritten);
+            }
+
+            socket.Send(writer.BufferWritten);
+            writer.Dispose();
+        }
     }
 }

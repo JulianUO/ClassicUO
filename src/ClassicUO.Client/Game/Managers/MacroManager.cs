@@ -466,6 +466,11 @@ namespace ClassicUO.Game.Managers
                         }
                     }
 
+                    if (_world.IdleManager.IsActive)
+                    {
+                        _world.IdleManager.Stop((byte)IdleStatus.CancelledByUser);
+                    }
+
                     if (!_world.Player.Pathfinder.AutoWalking)
                     {
                         _world.Player.Walk((Direction) dt, false);

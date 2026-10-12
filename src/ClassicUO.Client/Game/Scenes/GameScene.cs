@@ -652,9 +652,11 @@ namespace ClassicUO.Game.Scenes
                     if (chunk == null || chunk.IsDestroyed)
                         continue;
 
-                    // Build chunk mesh if dirty or terrain smoothing changed
+                    // Build chunk mesh if dirty or terrain smoothing/3D changed
                     bool smoothTerrain = ProfileManager.CurrentProfile?.SmoothTerrain == true;
-                    if (chunk.Mesh.IsDirty || chunk.Mesh.BuiltWithSmoothTerrain != smoothTerrain)
+                    bool water3D = ProfileManager.CurrentProfile?.Water3D == true;
+                    bool terrain3D = ProfileManager.CurrentProfile?.Terrain3D == true;
+                    if (chunk.Mesh.IsDirty || chunk.Mesh.BuiltWithSmoothTerrain != smoothTerrain || chunk.Mesh.BuiltWithWater3D != water3D || chunk.Mesh.BuiltWithTerrain3D != terrain3D)
                     {
                         chunk.Mesh.Build(chunk, _world, Client.Game.GraphicsDevice);
                     }
@@ -664,6 +666,8 @@ namespace ClassicUO.Game.Scenes
                     chunk.Mesh.Land.ResetAlpha();
                     chunk.Mesh.LandBlends.ResetVisibility();
                     chunk.Mesh.LandBlends.ResetAlpha();
+                    chunk.Mesh.SubmergedStatics.ResetVisibility();
+                    chunk.Mesh.SubmergedStatics.ResetAlpha();
                     chunk.Mesh.Statics.ResetVisibility();
                     chunk.Mesh.Statics.ResetAlpha();
 
@@ -767,6 +771,7 @@ namespace ClassicUO.Game.Scenes
             _animatedStaticsManager.Process();
             _world.BoatMovingManager.Update();
             _world.Player.Pathfinder.ProcessAutoWalk();
+            _world.IdleManager.Update();
 
             int curScreenW = Camera.Bounds.Width > 0 ? Camera.Bounds.Width : Client.Game.ClientBounds.Width;
             int curScreenH = Camera.Bounds.Height > 0 ? Camera.Bounds.Height : Client.Game.ClientBounds.Height;
@@ -799,9 +804,17 @@ namespace ClassicUO.Game.Scenes
                     _flags[3]
                 );
 
-                if (_world.InGame && !_world.Player.Pathfinder.AutoWalking && dir != Direction.NONE)
+                if (_world.InGame && dir != Direction.NONE)
                 {
-                    _world.Player.Walk(dir, currentProfile.AlwaysRun);
+                    if (_world.IdleManager.IsActive)
+                    {
+                        _world.IdleManager.Stop((byte)IdleStatus.CancelledByUser);
+                    }
+
+                    if (!_world.Player.Pathfinder.AutoWalking)
+                    {
+                        _world.Player.Walk(dir, currentProfile.AlwaysRun);
+                    }
                 }
             }
 
@@ -1016,7 +1029,7 @@ namespace ClassicUO.Game.Scenes
                 var prevChunk = _world.Map.GetChunk(_prevMeshHighlight.X, _prevMeshHighlight.Y);
                 if (prevChunk?.Mesh != null)
                 {
-                    var prevLayer = _prevMeshHighlight is Land ? prevChunk.Mesh.Land : prevChunk.Mesh.Statics;
+                    var prevLayer = _prevMeshHighlight is Land ? prevChunk.Mesh.Land : (_prevMeshHighlight.InSubmergedMesh ? prevChunk.Mesh.SubmergedStatics : prevChunk.Mesh.Statics);
                     ApplyMeshHue(_prevMeshHighlight, prevLayer);
                 }
             }
@@ -1031,10 +1044,10 @@ namespace ClassicUO.Game.Scenes
                 var chunk = _world.Map.GetChunk(selObj.X, selObj.Y);
                 if (chunk?.Mesh != null)
                 {
-                    var layer = selObj is Land ? chunk.Mesh.Land : chunk.Mesh.Statics;
+                    var layer = selObj is Land ? chunk.Mesh.Land : (selObj.InSubmergedMesh ? chunk.Mesh.SubmergedStatics : chunk.Mesh.Statics);
                     float shaderType = selObj is Land land
-                        && land.ShouldDrawTexmap(ProfileManager.CurrentProfile?.SmoothTerrain == true)
-                        ? ShaderHueTranslator.SHADER_LAND_HUED
+                        && land.ShouldDrawTexmap(ProfileManager.CurrentProfile?.SmoothTerrain == true, ProfileManager.CurrentProfile?.Terrain3D == true)
+                        ? (ProfileManager.CurrentProfile?.Terrain3D == true ? ShaderHueTranslator.SHADER_TERRAIN_3D_HUED : ShaderHueTranslator.SHADER_LAND_HUED)
                         : ShaderHueTranslator.SHADER_HUED;
                     layer.SetHue(
                         selObj.MeshSpriteIndex,

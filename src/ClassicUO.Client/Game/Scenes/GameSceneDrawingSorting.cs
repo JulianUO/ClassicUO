@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: BSD-2-Clause
 
 using System.Collections.Generic;
 using ClassicUO.Assets;
@@ -590,8 +590,9 @@ namespace ClassicUO.Game.Scenes
                     return 0;
                 }
 
-                mesh.Statics.SetVisible(obj.MeshSpriteIndex, obj.AlphaHue, cot);
-                ApplyMeshHue(obj, mesh.Statics);
+                var targetLayer = obj.InSubmergedMesh ? mesh.SubmergedStatics : mesh.Statics;
+                targetLayer.SetVisible(obj.MeshSpriteIndex, obj.AlphaHue, cot);
+                ApplyMeshHue(obj, targetLayer);
 
                 if (itemData.IsLight)
                 {
@@ -894,8 +895,9 @@ namespace ClassicUO.Game.Scenes
                         continue;
                     }
 
-                    mesh.Statics.SetVisible(obj.MeshSpriteIndex, obj.AlphaHue, meshCot);
-                    ApplyMeshHue(obj, mesh.Statics);
+                    var targetLayer = obj.InSubmergedMesh ? mesh.SubmergedStatics : mesh.Statics;
+                    targetLayer.SetVisible(obj.MeshSpriteIndex, obj.AlphaHue, meshCot);
+                    ApplyMeshHue(obj, targetLayer);
 
                     if (meshItemData.IsLight)
                     {

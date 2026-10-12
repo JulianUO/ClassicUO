@@ -81,6 +81,9 @@ namespace ClassicUO.Renderer
         /// </summary>
         public void SetVisible(int index, byte alphaHue, bool circletrans = false)
         {
+            if ((uint)index >= (uint)Count)
+                return;
+
             Visible[index] = true;
 
             float alpha;
@@ -139,6 +142,9 @@ namespace ClassicUO.Renderer
         /// </summary>
         public void SetHue(int index, float hueX, float hueY)
         {
+            if ((uint)index >= (uint)Count)
+                return;
+
             ref var v = ref Vertices[index];
             if (v.Hue0.X == hueX && v.Hue0.Y == hueY)
                 return;
@@ -156,6 +162,9 @@ namespace ClassicUO.Renderer
         /// </summary>
         public void SetVisibleCorners(int index, byte alphaHue, float a0, float a1, float a2, float a3)
         {
+            if ((uint)index >= (uint)Count)
+                return;
+
             Visible[index] = true;
 
             float fade = alphaHue == 0 ? 0f : alphaHue / 255f;

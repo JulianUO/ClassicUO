@@ -113,4 +113,11 @@
 
   </Target>
 
+  <ItemGroup>
+    <None Include="..\ClassicUO.Renderer\shaders\Water.fxc">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <TargetPath>shaders\Water.fxc</TargetPath>
+    </None>
+  </ItemGroup>
+
 </Project>
