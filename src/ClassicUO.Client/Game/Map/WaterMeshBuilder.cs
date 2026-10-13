@@ -162,13 +162,6 @@ namespace ClassicUO.Game.Map
                         continue;
 
                     int waterZ = surface.Z;
-                    if (surface is Land && !hasFloor && waterZ >= -5)
-                    {
-                        // En oceano abierto de mapa (Land wet sin estaticas arriba), simular fondo a -15
-                        // para evitar el corte abrupto con el lecho marino de las estaticas
-                        waterZ = -15;
-                    }
-
                     int boxX = (tx - ty) * 22 - 22;
                     int boxY = (tx + ty) * 22 - (waterZ << 2) - 22;
                     float depth = (tx + ty) + (127 + waterZ) * 0.01f + 0.5f;
