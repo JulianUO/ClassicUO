@@ -100,44 +100,41 @@ float4 PixelShaderFunction(PS_INPUT IN) : COLOR0
 
 	// --- 1. AGUA MAPA (Océano abierto / Mar profundo, Land.TileData.IsWet: clearWater = 0.0) ---
 	const float3 oceanAzure  = float3(0.040f, 0.280f, 0.440f); // orilla oceánica
-	const float3 oceanCobalt = float3(0.030f, 0.180f, 0.340f); // mar abierto medio
-	const float3 oceanAbyss  = float3(0.018f, 0.095f, 0.220f); // corazón de alta mar profundo
+	const float3 oceanCobalt = float3(0.032f, 0.210f, 0.360f); // mar abierto medio (armónico con estáticas)
+	const float3 oceanAbyss  = float3(0.024f, 0.145f, 0.280f); // alta mar profundo equilibrado
 
 	float depth01 = smoothstep(0.0f, 1.0f, shore);
-	float3 mapColor = lerp(oceanAzure, oceanCobalt, saturate(depth01 * 1.5f));
-	mapColor = lerp(mapColor, oceanAbyss, saturate(depth01 * 1.5f - 0.5f));
+	float3 mapColor = lerp(oceanAzure, oceanCobalt, saturate(depth01 * 1.4f));
+	mapColor = lerp(mapColor, oceanAbyss, saturate(depth01 * 1.4f - 0.4f));
 	mapColor *= diffuse;
-	float mapAlpha = lerp(0.82f, 0.98f, smoothstep(0.04f, 0.35f, shore));
+	float mapAlpha = lerp(0.88f, 0.98f, smoothstep(0.04f, 0.35f, shore));
 
 	// --- 2. STATICS AGUA TRADICIONAL (Puertos, bahías, lagos costeros: clearWater = 0.5) ---
-	// Tono intermedio armónico: azul marino / zafiro mediterráneo
-	const float3 staticTradShallow = float3(0.042f, 0.300f, 0.450f);
-	const float3 staticTradDeep    = float3(0.025f, 0.190f, 0.330f);
+	// Tono intermedio armónico: azul marino zafiro suave
+	const float3 staticTradShallow = float3(0.045f, 0.310f, 0.460f);
+	const float3 staticTradDeep    = float3(0.030f, 0.220f, 0.360f);
 
 	float3 staticTradColor = lerp(staticTradShallow, staticTradDeep, smoothstep(0.0f, 0.75f, shore));
 	staticTradColor *= diffuse;
-	// El lecho marino submarino debe verse difuminado/apenas perceptible para evitar límites de tiles marcados
 	float staticTradAlpha = lerp(0.88f, 0.96f, smoothstep(0.04f, 0.40f, shore));
 
 	// --- 3. STATICS CLEAR WATER (Ríos de Britain, Minoc, canales cristalinos: clearWater = 1.0) ---
-	// Tono turquesa brillante / aguamarina cristalino y fresco
-	const float3 clearShallow = float3(0.055f, 0.400f, 0.470f); // aguamarina luminoso
-	const float3 clearDeep    = float3(0.035f, 0.280f, 0.390f); // cian turquesa bosque
+	// Tono turquesa brillante / aguamarina cristalino
+	const float3 clearShallow = float3(0.055f, 0.380f, 0.480f);
+	const float3 clearDeep    = float3(0.036f, 0.270f, 0.400f);
 
 	float3 clearColor = lerp(clearShallow, clearDeep, smoothstep(0.0f, 0.70f, shore));
 	clearColor *= diffuse;
-	float clearAlpha = lerp(0.75f, 0.90f, smoothstep(0.04f, 0.40f, shore));
+	float clearAlpha = lerp(0.80f, 0.92f, smoothstep(0.04f, 0.40f, shore));
 
 	// --- 4. MEZCLA CONTINUA ENTRE LAS 3 CATEGORÍAS SEGÚN clearWater (0.0 -> 0.5 -> 1.0) ---
-	// Turbulencia orgánica de múltiples frecuencias para disolver las fronteras de tiles
+	// Turbulencia suave y amplia para difuminar bordes sin crear manchas o parches de color
 	float2 uvNoise = float2(
-		sin(p.x * 1.5f + p.y * 1.1f + Time * 0.40f) * 0.18f + sin(p.y * 3.2f - Time * 0.60f) * 0.06f,
-		cos(p.x * 0.9f - p.y * 1.6f - Time * 0.30f) * 0.18f + cos(p.x * 2.8f + Time * 0.50f) * 0.06f
+		sin(p.x * 0.45f + p.y * 0.35f + Time * 0.25f) * 0.08f + sin(p.y * 0.9f - Time * 0.35f) * 0.03f,
+		cos(p.x * 0.35f - p.y * 0.45f - Time * 0.20f) * 0.08f + cos(p.x * 0.8f + Time * 0.30f) * 0.03f
 	);
 	float cwVal = saturate(clearWater + uvNoise.x + uvNoise.y);
 
-	// Pesos continuos lineales / senoidales que abarcan un gradiente mucho más ancho y sutil:
-	// Transición muy gradual a lo largo de varios tiles
 	float3 color;
 	float alpha;
 
