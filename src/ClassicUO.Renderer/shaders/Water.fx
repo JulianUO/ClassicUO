@@ -116,7 +116,8 @@ float4 PixelShaderFunction(PS_INPUT IN) : COLOR0
 
 	float3 staticTradColor = lerp(staticTradShallow, staticTradDeep, smoothstep(0.0f, 0.75f, shore));
 	staticTradColor *= diffuse;
-	float staticTradAlpha = lerp(0.72f, 0.88f, smoothstep(0.04f, 0.40f, shore));
+	// El lecho marino submarino debe verse difuminado/apenas perceptible para evitar límites de tiles marcados
+	float staticTradAlpha = lerp(0.88f, 0.96f, smoothstep(0.04f, 0.40f, shore));
 
 	// --- 3. STATICS CLEAR WATER (Ríos de Britain, Minoc, canales cristalinos: clearWater = 1.0) ---
 	// Tono turquesa brillante / aguamarina cristalino y fresco
@@ -125,7 +126,7 @@ float4 PixelShaderFunction(PS_INPUT IN) : COLOR0
 
 	float3 clearColor = lerp(clearShallow, clearDeep, smoothstep(0.0f, 0.70f, shore));
 	clearColor *= diffuse;
-	float clearAlpha = lerp(0.68f, 0.86f, smoothstep(0.04f, 0.40f, shore));
+	float clearAlpha = lerp(0.75f, 0.90f, smoothstep(0.04f, 0.40f, shore));
 
 	// --- 4. MEZCLA CONTINUA ENTRE LAS 3 CATEGORÍAS SEGÚN clearWater (0.0 -> 0.5 -> 1.0) ---
 	// Turbulencia orgánica de múltiples frecuencias para disolver las fronteras de tiles
