@@ -72,6 +72,27 @@ anchored where ChunkMesh.cs anchors them. Hues are not applied yet.
 It also writes `lights.json`: torches, sconces, braziers and fires, which light
 the ground at night.
 
+## Materials, transitions and cliffs (Modern)
+
+`fetch_materials.py` downloads the CC0 Poly Haven colour, normal and height maps listed in
+`material_sources.json`; `export_terrain.py --materials <folder>` packs them as
+`materials.jpg` (colour) and `materials_normal.png` (R, G = normal, B = height), one layer per
+terrain plus three cliff walls (earth, sand, rock). `manifest.json` lists the layers, each one's
+size, parallax and cliff wall, and a `seasons` table that says which layer a terrain uses, so a
+season or an area is a different table and no shader change.
+
+- Where two terrains meet, one overlaps the other outright. The winner is the one with the best
+  coverage, priority and surface height, so the border follows the stones, roots and grass of the
+  material on top. A lit lip and a cast shadow give the top layer thickness; water gets a foam line.
+- Photos are hex-tiled (three shifted copies blended, contrast restored), so no repeat shows.
+- Steep faces use the wall material projected sideways. Grass-like terrains hang blades of grass
+  over the top edge, measured in metres below the lip.
+- The Types view colours every sector by its terrain, hatches the cliff faces and outlines each
+  overlap. Click a terrain in its legend to isolate it.
+
+`export_catalog.py` writes the tile catalog (`catalog/index.html` is the page): every land tile
+used on the facet, its art, decoded corner terrains, and UO's texmap beside the material used.
+
 ## Lighting (Modern)
 
 Modern lights the ground in linear light: each photo's normal map
