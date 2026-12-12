@@ -324,6 +324,19 @@ async function main() {
   const parArr = layers.map(n => M.params[n].parallax);
   const typeCol = classOrder.map(c => { const h = (manifest.blend.type_colors || {})[c] || '#ff00ff'; return new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255); });
 
+  // Each tile's own four corner terrains (N, E, S, W) from the catalog. Man-made floors keep straight tile
+  // edges and the original transition tile's shape; so do sand-to-mountain borders.
+  const ARTIFICIAL = ['paved', 'wood_floor'], ROCKISH = ['rock', 'cave', 'obsidian'];
+  const artfArr = classOrder.map(c => ARTIFICIAL.includes(c) ? 1 : 0);
+  const rockArr = classOrder.map(c => ROCKISH.includes(c) ? 1 : 0);
+  const wallRock = layerOf('wall_rock');
+  const tcBytes = new Uint8Array(nSlots * 4);
+  catalog.forEach((e, i) => { if (e && e[2]) e[2].split('|').forEach((n, k) => { tcBytes[i * 4 + k] = Math.max(0, classOrder.indexOf(n)); }); });
+  const tileCornerTex = new THREE.DataTexture(tcBytes, nSlots, 1, THREE.RGBAIntegerFormat, THREE.UnsignedByteType);
+  tileCornerTex.internalFormat = 'RGBA8UI';
+  tileCornerTex.minFilter = tileCornerTex.magFilter = THREE.NearestFilter;
+  tileCornerTex.needsUpdate = true;
+
   const S = manifest.atlas.slot_px;
   const artArr = atlasToArray(artImg, nSlots, cols, S);
   const texArr = atlasToArray(texImg, nSlots, cols, S);
@@ -421,6 +434,8 @@ async function main() {
       uVClass: { value: vclassTex }, uMat: { value: matArr }, uNor: { value: norArr }, uWater: { value: waterIdx },
       uPrio: { value: prio }, uLayer: { value: layerArr }, uWallOf: { value: wallArr }, uFringe: { value: fringeArr },
       uScale: { value: scaleArr }, uPar: { value: parArr }, uTypeCol: { value: typeCol }, uHi: { value: -1 },
+      uTileCorners: { value: tileCornerTex }, uUseTiles: { value: catalog.length ? 1 : 0 },
+      uArtf: { value: artfArr }, uRock: { value: rockArr }, uWallRock: { value: wallRock },
       uMode: { value: 2 }, uGrid: { value: 0 },
       uWaterField: { value: waterFieldTex }, uWaterCells: { value: waterCellsTex }, uWaterStyle: { value: hasWater ? 1 : 0 },
     },
@@ -440,6 +455,7 @@ async function main() {
       uniform int uWater; uniform int uHi;
       uniform float uPrio[NCLASS]; uniform float uLayer[NCLASS]; uniform float uWallOf[NCLASS]; uniform float uFringe[NCLASS];
       uniform float uScale[NLAYER]; uniform float uPar[NLAYER]; uniform vec3 uTypeCol[NCLASS];
+      uniform usampler2D uTileCorners; uniform int uUseTiles; uniform float uArtf[NCLASS]; uniform float uRock[NCLASS]; uniform float uWallRock;
       uniform vec2 uSize; uniform float uCell; uniform int uMode; uniform int uGrid;
       uniform sampler2D uWaterField; uniform sampler2D uWaterCells; uniform int uWaterStyle;
       LIGHT_GLSL
@@ -508,7 +524,7 @@ async function main() {
       // corners give every terrain a coverage at this pixel. The terrain with the best coverage,
       // priority and surface height wins outright: no blending, one terrain overlaps the other and
       // the border follows the stones, roots and grass of the material that is on top.
-      int ks[8]; float ws[8]; int nk; int gFringe;
+      int ks[8]; float ws[8]; int nk; int gFringe; int gOwn; bool gStraight; bool gRockNear; float gMicro;
       void addClass(int k, float w) {
         for (int i = 0; i < 8; i++) { if (i < nk && ks[i] == k) { ws[i] += w; return; } }
         ks[nk] = k; ws[nk] = w; nk++;
@@ -516,35 +532,62 @@ async function main() {
       void addCorner(ivec2 v, float b) {
         uvec4 k = texelFetch(uVClass, clamp(v, ivec2(0), ivec2(uSize)), 0);
         float w2 = float(k.b) / 255.0;
-        addClass(int(k.r), b * (1.0 - w2));
-        if (k.g != k.r) addClass(int(k.g), b * w2);
+        int c1 = int(k.r), c2 = int(k.g);
+        // A natural tile never grows a border over its neighbour's man-made floor: it keeps its own terrain there.
+        if (uUseTiles == 1) { if (uArtf[c1] > 0.5) c1 = gOwn; if (uArtf[c2] > 0.5) c2 = gOwn; }
+        addClass(c1, b * (1.0 - w2));
+        if (k.g != k.r && w2 > 0.0) addClass(c2, b * w2);
       }
-      void surface(vec2 c, vec2 gcx, vec2 gcy, out int k1, out int k2, out float m) {
+      void surface(vec2 c, vec2 gcx, vec2 gcy, uvec4 tc, out int k1, out int k2, out float m) {
         nk = 0;
         ivec2 v0 = ivec2(floor(c));
         vec2 f = fract(c);
-        addCorner(v0, (1.0 - f.x) * (1.0 - f.y));
-        addCorner(v0 + ivec2(1, 0), f.x * (1.0 - f.y));
-        addCorner(v0 + ivec2(0, 1), (1.0 - f.x) * f.y);
-        addCorner(v0 + ivec2(1, 1), f.x * f.y);
+        bool art = false, mixedRock = false;
+        gOwn = int(tc.x);
+        if (uUseTiles == 1) {
+          art = uArtf[int(tc.x)] + uArtf[int(tc.y)] + uArtf[int(tc.z)] + uArtf[int(tc.w)] > 0.5;
+          bool rk = uRock[int(tc.x)] + uRock[int(tc.y)] + uRock[int(tc.z)] + uRock[int(tc.w)] > 0.5;
+          mixedRock = rk && !(tc.x == tc.y && tc.y == tc.z && tc.z == tc.w);
+        }
+        gStraight = art;
+        gRockNear = mixedRock;
+        if (art || mixedRock) {
+          // The original tile's own shape: its four corners, bilinear, no noise on man-made floors.
+          addClass(int(tc.x), (1.0 - f.x) * (1.0 - f.y));
+          addClass(int(tc.y), f.x * (1.0 - f.y));
+          addClass(int(tc.z), f.x * f.y);
+          addClass(int(tc.w), (1.0 - f.x) * f.y);
+        } else {
+          addCorner(v0, (1.0 - f.x) * (1.0 - f.y));
+          addCorner(v0 + ivec2(1, 0), f.x * (1.0 - f.y));
+          addCorner(v0 + ivec2(0, 1), (1.0 - f.x) * f.y);
+          addCorner(v0 + ivec2(1, 1), f.x * f.y);
+        }
         float nz = vnoise(c * 1.3) * 0.6 + vnoise(c * 4.1 + 17.0) * 0.4;
         int b1 = 0, b2 = -1; float s1 = -9.0, s2 = -9.0;
         for (int i = 0; i < 8; i++) {
           if (i >= nk) break;
           float sc = ws[i];
-          if (nk > 1) {
-            float lay = uLayer[ks[i]];
-            float scl = uScale[int(lay)];
-            float h = matHeight(lay, c / scl, gcx / scl, gcy / scl);
+          if (nk > 1 && !art) {
             float body = min(ws[i] * 4.0, 1.0);
-            sc += 0.18 * uPrio[ks[i]] + ((h - 0.5) * 0.55 + (nz - 0.5) * 0.3) * body;
+            sc += 0.18 * uPrio[ks[i]] + (nz - 0.5) * 0.3 * body;
+            if (gMicro > 0.001) {
+              // Stones, roots and blades shape the edge only when close enough to see them.
+              float lay = uLayer[ks[i]];
+              float scl = uScale[int(lay)];
+              sc += (matHeight(lay, c / scl, gcx / scl, gcy / scl) - 0.5) * 0.55 * gMicro * body;
+            }
           }
           if (sc > s1) { s2 = s1; b2 = b1; s1 = sc; b1 = i; }
           else if (sc > s2) { s2 = sc; b2 = i; }
         }
         k1 = ks[b1]; k2 = b2 >= 0 ? ks[b2] : -1;
         gFringe = -1; float fw = 0.0;
-        for (int i = 0; i < 8; i++) { if (i >= nk) break; if (uFringe[ks[i]] > 0.5 && ws[i] > fw) { fw = ws[i]; gFringe = ks[i]; } }
+        for (int i = 0; i < 8; i++) {
+          if (i >= nk) break;
+          if (uFringe[ks[i]] > 0.5 && ws[i] > fw) { fw = ws[i]; gFringe = ks[i]; }
+          if (uRock[ks[i]] > 0.5 && ws[i] > 0.15) gRockNear = true;
+        }
         m = b2 >= 0 ? s1 - s2 : 1.0;
       }
 
@@ -658,13 +701,17 @@ async function main() {
         vec3 col;
         if (uMode >= 2) {
           int k1, k2; float m;
-          surface(c, dx, dy, k1, k2, m);
+          gMicro = smoothstep(30.0, 100.0, 1.0 / max(length(dx), 1e-4));   // 0 zoomed out ... 1 close
+          uvec4 tc = uUseTiles == 1 ? texelFetch(uTileCorners, ivec2(int(slot), 0), 0) : uvec4(0u);
+          surface(c, dx, dy, tc, k1, k2, m);
+          float fwm = fwidth(m) + 1e-5;
           float slope = 1.0 - gn.y;
           float wm = smoothstep(0.13, 0.36, slope);        // 0 flat ground ... 1 sheer face
           bool isWater = k1 == uWater;
           bool hasEdge = k2 >= 0;
           bool shore = hasEdge && ((k1 == uWater) != (k2 == uWater));
-          float near = hasEdge ? 1.0 - smoothstep(0.0, 0.05, m) : 0.0;
+          float near = hasEdge ? 1.0 - smoothstep(0.0, max(0.05, 3.0 * fwm), m) : 0.0;
+          float fwWm = fwidth(wm);
           bool high = hasEdge && uPrio[k1] > uPrio[k2];
           // Direction to the border, for bevelling the edge of the terrain that lies on top.
           vec2 gm = vec2(0.0);
@@ -687,6 +734,16 @@ async function main() {
             // Slow tone drift over the ground, so even a big meadow is never one flat patch.
             alb *= 0.9 + 0.2 * (vnoise(c * 0.35) * 0.6 + vnoise(c * 0.11 + 9.0) * 0.4);
             alb = toLin(alb);
+            if (hasEdge && fwm < 0.5) {
+              // Anti-alias the border: within about a pixel of it, take half of the terrain underneath.
+              float aa = smoothstep(0.0, 1.5 * fwm, m);
+              if (aa < 1.0) {
+                float lay2 = uLayer[k2], scl2 = uScale[int(lay2)];
+                vec3 a2, n2; float h2;
+                sampleMat(lay2, c / scl2, dx / scl2, dy / scl2, 0.0, a2, n2, h2);
+                alb = mix(toLin(a2), alb, 0.5 + 0.5 * aa);
+              }
+            }
             vec3 T = normalize(vec3(1.0, 0.0, 0.0) - gn * gn.x);
             vec3 B = cross(gn, T);
             vec3 N = normalize(T * tn.x + B * tn.y + gn * tn.z);
@@ -698,15 +755,17 @@ async function main() {
             if (hasEdge && shore && !isWater) alb *= mix(0.55, 1.0, smoothstep(0.0, 0.25, m));   // wet shore
             // Cliffs: a sheer face is a wall material hanging down, with the grass fringe overhanging.
             if (wm > 0.0 && !isWater) {
-              float wl = uWallOf[k1];
+              float wl = gRockNear ? uWallRock : uWallOf[k1];
               vec3 wcol, wn; float wh;
               wallSample(wl, vPos, gn, gpx, gpy, wcol, wn, wh);
-              float edge = wm + (wh - 0.5) * 0.45 + (vnoise(c * 2.7) - 0.5) * 0.35;
-              if (edge > 0.5) {
-                float d = edge - 0.5;
-                alb = toLin(wcol) * 1.6 * (0.72 + 0.28 * smoothstep(0.0, 0.2, d));   // shadow under the overhang
-                N = wn;
-                if (gFringe >= 0) {
+              float edge = wm + (wh - 0.5) * 0.45 * gMicro + (vnoise(c * 2.7) - 0.5) * 0.35;
+              float fe = max(0.03, 1.5 * fwWm);
+              float wmix = smoothstep(0.5 - fe, 0.5 + fe, edge);
+              if (wmix > 0.0) {
+                float d = max(edge - 0.5, 0.0);
+                alb = mix(alb, toLin(wcol) * 1.6 * (0.72 + 0.28 * smoothstep(0.0, 0.2, d)), wmix);   // shadow under the overhang
+                if (wmix > 0.5) N = wn;
+                if (gFringe >= 0 && edge > 0.5) {
                   // Grass hangs over the lip: blades of varying length, measured in metres below the top edge.
                   float depth = max((g.a * 255.0 - 128.0) * uZ - vPos.y, 0.0);
                   float t = along * 4.0 + 0.7 * vnoise(vec2(along * 0.9, 3.0));

@@ -75,6 +75,10 @@ SATURATION = {"paved": 0.5, "grass": 0.9, "rock": 0.55, "wall_rock": 0.6}
 # Walls borrow the palette of the terrain they stand under, only partly, so the strata survive.
 WALL_REF = {"wall_earth": "dirt", "wall_sand": "sand", "wall_rock": "rock"}
 WALL_MATCH = 0.45
+# The wavy sand tiles UO uses on slopes read as a brown bluff, not as beach: the sand cliff wall takes
+# its palette from their art instead of from the flat sand texmap.
+BLUFF_TILES = [0x1A, 0x1B, 0x1C, 0x1E, 0x1F, 0x21, 0x22, 0x23, 0x24]
+BLUFF_MATCH = 0.85
 # Pull a material toward its own mean colour (1 = untouched). UO's paving is dull and even.
 CONTRAST = {"paved": 0.55}
 TYPE_COLORS = {"void": "#000000", "water": "#1f5fbf", "grass": "#3fa34d", "forest": "#1b6b3a",
@@ -201,13 +205,21 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
         for i, c in enumerate(LAYER_ORDER):
             ref_cls = WALL_REF.get(c, c)
             ref = class_reference(pure_of.get(ref_cls, []), land)
+            if c == "wall_sand" and _UO is not None:
+                px = []
+                for t in BLUFF_TILES:
+                    a = _UO.land_art(t)
+                    if a is not None:
+                        px.append(a[a[..., 3] > 0][:, :3])
+                if px:
+                    ref = np.concatenate(px)
             p = os.path.join(args.materials, f"{c}.jpg")
             if os.path.exists(p) and c not in UO_ONLY:
                 im = np.array(Image.open(p).convert("RGB").resize((MAT_PX, MAT_PX), Image.LANCZOS)).astype(np.float32)
                 if ref is not None and args.match_colours:
                     # Match each channel's whole distribution (brightness AND contrast) to
                     # UO's own texmaps for this terrain, so the photo takes Britannia's palette.
-                    k = args.match_colours * (WALL_MATCH if c in WALL_REF else 1.0)
+                    k = args.match_colours * (BLUFF_MATCH if c == "wall_sand" else WALL_MATCH if c in WALL_REF else 1.0)
                     if ref.astype(np.float32).std(axis=0).max() < 8:
                         # UO's texture is one flat colour (sea bed): matching its histogram would
                         # flatten the photo too, so only take its average colour.

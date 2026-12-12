@@ -40,6 +40,8 @@ def drawable(g: int, tile) -> bool:
         return not (tile.flags & S_BACKGROUND) and not (tile.flags & S_SURFACE)
     if g == 0x63D3:
         return True
+    if tile.flags & 0x80 and tile.name.lower() == "water":
+        return False  # static water: the viewer's water shader draws the water instead
     if tile.name.lower().startswith("nodraw"):
         return False
     return not (tile.flags & S_NODIAGONAL)
