@@ -16,7 +16,9 @@ Writes into --out:
   viewer_tiles.json   atlas slot -> [tile id, name, flags]
   vertex_class.png    (with --classes) per vertex: R main class, G second class, B its weight
   weights/<class>.png (with --classes) 8-bit layer weight maps, Unreal landscape layers
-  materials.png       (with --materials) one 256 px layer (4x4 tiles) per class, modern look
+  materials.jpg       (with --materials) one 512 px colour layer per terrain and cliff wall
+  materials_normal.png  the same layers as normal (R, G) and height (B)
+  viewer_catalog.json (with --classes) per slot: terrain class, kind, corner classes, confidence
 """
 
 from __future__ import annotations
@@ -47,16 +49,39 @@ CLASS_ORDER = ["void", "water", "grass", "forest", "jungle", "dirt", "furrows", 
                "rock", "cave", "snow", "swamp", "paved", "wood_floor", "obsidian", "lava", "acid", "unknown"]
 SOLID = {"void": (12, 11, 10), "water": (28, 62, 92), "lava": (200, 80, 20), "acid": (90, 160, 40),
          "unknown": (128, 128, 128)}
-MAT_TILES = 8           # one material layer covers 8 x 8 tiles, aligned to the tile grid
-MAT_PX = 64 * MAT_TILES # 64 px per tile, the density of UO's own texmaps
-# How many tiles one copy of each photo covers (1, 2, 4 or 8, so copies stay on
-# the tile grid). Picked by eye so stones, planks, blades and pebbles come out
-# the same size as on UO's own texmap for that terrain, e.g. about five
-# cobbles across a paved tile. Not the photos' real-world size: UO draws
-# ground detail bigger than life.
-TILES_PER_PHOTO = {"grass": 2, "forest": 2, "jungle": 2, "dirt": 2, "furrows": 2, "sand": 4,
-                   "seabed": 2, "rock": 4, "cave": 2, "snow": 4, "swamp": 2, "paved": 2,
-                   "wood_floor": 1, "obsidian": 2}
+MAT_TILES = 8           # UO texmaps (64 px) are tiled 8 x 8 into a colour layer for terrains with no photo
+MAT_PX = 512            # colour layers, one per terrain (JPEG)
+NOR_PX = 256            # normal + height layers (PNG): R, G = normal x, y; B = height
+WALL_LAYERS = ["wall_earth", "wall_sand", "wall_rock"]
+LAYER_ORDER = CLASS_ORDER + WALL_LAYERS
+# Per material, what the viewer needs:
+#   tiles_per_photo  cells one copy of the photo covers (stones, blades and pebbles come out
+#                    the size UO draws them; not the photo's real-world size)
+#   parallax         how far the surface relief shifts the picture (0 = flat)
+#   wall             cliff material used where this terrain gets steep
+#   fringe           1 = grass-like: hangs over the top of a cliff
+MATERIAL_PARAMS = {
+    "grass": (2, 0.012), "forest": (2, 0.014), "jungle": (2, 0.014), "dirt": (2, 0.012),
+    "furrows": (2, 0.016), "sand": (4, 0.006), "seabed": (2, 0.004), "rock": (4, 0.025),
+    "cave": (2, 0.02), "snow": (4, 0.008), "swamp": (2, 0.012), "paved": (3, 0.03),
+    "wood_floor": (1, 0.01), "obsidian": (2, 0.015),
+    "wall_earth": (2, 0), "wall_sand": (2, 0), "wall_rock": (2, 0),
+}
+WALL_OF = {"grass": "wall_earth", "forest": "wall_earth", "jungle": "wall_earth", "dirt": "wall_earth",
+           "furrows": "wall_earth", "swamp": "wall_earth", "sand": "wall_sand", "seabed": "wall_sand"}
+FRINGE = {"grass", "forest", "jungle"}
+# After matching UO's palette, how much colour to keep (1 = as matched). UO's paving is dull grey.
+SATURATION = {"paved": 0.5, "grass": 0.9, "rock": 0.55, "wall_rock": 0.6}
+# Walls borrow the palette of the terrain they stand under, only partly, so the strata survive.
+WALL_REF = {"wall_earth": "dirt", "wall_sand": "sand", "wall_rock": "rock"}
+WALL_MATCH = 0.45
+# Pull a material toward its own mean colour (1 = untouched). UO's paving is dull and even.
+CONTRAST = {"paved": 0.55}
+TYPE_COLORS = {"void": "#000000", "water": "#1f5fbf", "grass": "#3fa34d", "forest": "#1b6b3a",
+               "jungle": "#8be04a", "dirt": "#8a5a2b", "furrows": "#c58a4f", "sand": "#ecd58a",
+               "seabed": "#b59b6a", "rock": "#9a9aa2", "cave": "#4c4c5c", "snow": "#f2f6ff",
+               "swamp": "#2e9a8a", "paved": "#d060c8", "wood_floor": "#e8922a", "obsidian": "#2a1a50",
+               "lava": "#ee4a1c", "acid": "#b6ff00", "unknown": "#ff00ff"}
 # Terrains with no good photo: use UO's own texmap for them.
 UO_ONLY = {"lava", "acid", "water", "void", "unknown"}
 # Blend priority, low to high: where two terrains meet, the higher one paints over
@@ -167,40 +192,69 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
 
     info = {"vertex_class": "vertex_class.png", "vertex_class_encoding": "R=class, G=second class, B=second weight*255", "class_order": CLASS_ORDER, "weight_maps": {c: f"weights/{c}.png" for c in layers}}
     if args.materials:
-        strip = np.zeros((MAT_PX * len(CLASS_ORDER), MAT_PX, 3), dtype=np.uint8)
-        # Normal maps in the same layout, so the viewer can light the ground's
-        # surface detail (stones, ruts, roots). Flat where there is no photo.
-        nstrip = np.zeros_like(strip) + np.array([128, 128, 255], np.uint8)
-        for i, c in enumerate(CLASS_ORDER):
-            ref = class_reference(pure_of.get(c, []), land)
+        n = len(LAYER_ORDER)
+        strip = np.zeros((MAT_PX * n, MAT_PX, 3), dtype=np.uint8)
+        # Normal (R, G) and height (B) maps in the same layout, so the viewer can light
+        # the ground's surface detail (stones, ruts, roots), shape the edges between
+        # terrains with it and shift the picture by it. Flat where there is no photo.
+        nstrip = np.zeros((NOR_PX * n, NOR_PX, 3), dtype=np.uint8) + np.array([128, 128, 128], np.uint8)
+        for i, c in enumerate(LAYER_ORDER):
+            ref_cls = WALL_REF.get(c, c)
+            ref = class_reference(pure_of.get(ref_cls, []), land)
             p = os.path.join(args.materials, f"{c}.jpg")
             if os.path.exists(p) and c not in UO_ONLY:
-                n = TILES_PER_PHOTO.get(c, MAT_TILES)
-                im = np.array(Image.open(p).convert("RGB").resize((64 * n, 64 * n), Image.LANCZOS))
-                im = np.tile(im, (MAT_TILES // n, MAT_TILES // n, 1))
-                pn = os.path.join(args.materials, f"{c}_nor.jpg")
-                if os.path.exists(pn):
-                    nm = np.array(Image.open(pn).convert("RGB").resize((64 * n, 64 * n), Image.LANCZOS))
-                    nstrip[i * MAT_PX:(i + 1) * MAT_PX] = np.tile(nm, (MAT_TILES // n, MAT_TILES // n, 1))
+                im = np.array(Image.open(p).convert("RGB").resize((MAT_PX, MAT_PX), Image.LANCZOS)).astype(np.float32)
                 if ref is not None and args.match_colours:
                     # Match each channel's whole distribution (brightness AND contrast) to
                     # UO's own texmaps for this terrain, so the photo takes Britannia's palette.
-                    im = (1 - args.match_colours) * im + args.match_colours * match_histogram(im, ref)
+                    k = args.match_colours * (WALL_MATCH if c in WALL_REF else 1.0)
+                    if ref.astype(np.float32).std(axis=0).max() < 8:
+                        # UO's texture is one flat colour (sea bed): matching its histogram would
+                        # flatten the photo too, so only take its average colour.
+                        flat = im.reshape(-1, 3).mean(0) + (im - im.reshape(-1, 3).mean(0)) * 0.6
+                        im = (1 - k) * im + k * (flat - flat.reshape(-1, 3).mean(0) + ref.mean(0))
+                    else:
+                        im = (1 - k) * im + k * match_histogram(im, ref)
+                sat = SATURATION.get(c, 1.0)
+                if sat != 1.0:
+                    lum = im @ np.array([0.299, 0.587, 0.114], np.float32)
+                    im = lum[..., None] + (im - lum[..., None]) * sat
+                con = CONTRAST.get(c, 1.0)
+                if con != 1.0:
+                    mean = im.reshape(-1, 3).mean(0)
+                    im = mean + (im - mean) * con
+                pn = os.path.join(args.materials, f"{c}_nor.jpg")
+                ph = os.path.join(args.materials, f"{c}_disp.jpg")
+                if os.path.exists(pn) and os.path.exists(ph):
+                    nm = np.array(Image.open(pn).convert("RGB").resize((NOR_PX, NOR_PX), Image.LANCZOS))
+                    hm = np.array(Image.open(ph).convert("L").resize((NOR_PX, NOR_PX), Image.LANCZOS)).astype(np.float32)
+                    lo, mid, hi = np.percentile(hm, [2, 50, 98])
+                    hm = np.clip((hm - mid) / max(hi - lo, 1.0) * 0.8 * 255 + 128, 0, 255)
+                    nstrip[i * NOR_PX:(i + 1) * NOR_PX, :, 0:2] = nm[..., 0:2]
+                    nstrip[i * NOR_PX:(i + 1) * NOR_PX, :, 2] = hm.astype(np.uint8)
             elif ref is not None:
                 im = ref_tile(c, pure_of.get(c, []), land)
             else:
                 im = np.zeros((MAT_PX, MAT_PX, 3), np.uint8) + np.array(SOLID.get(c, SOLID["unknown"]), np.uint8)
-            # UO stores colour as 15-bit (5 bits a channel): quantise to the same depth.
-            im = (np.clip(np.asarray(im, np.float32), 0, 255) / 255 * 31).round() * 255 / 31
-            strip[i * MAT_PX:(i + 1) * MAT_PX] = im.astype(np.uint8)
-        Image.fromarray(strip).save(os.path.join(args.out, "materials.png"), optimize=True)
+            strip[i * MAT_PX:(i + 1) * MAT_PX] = np.clip(np.asarray(im, np.float32), 0, 255).astype(np.uint8)
+        Image.fromarray(strip).save(os.path.join(args.out, "materials.jpg"), quality=92, subsampling=0)
         Image.fromarray(nstrip).save(os.path.join(args.out, "materials_normal.png"), optimize=True)
-        info["materials"] = {"file": "materials.png", "layer_px": MAT_PX, "tiles_per_layer": MAT_TILES, "normals": "materials_normal.png",
-                             "tiles_per_photo": {c: TILES_PER_PHOTO[c] for c in CLASS_ORDER if c in TILES_PER_PHOTO},
-                             "priority": PRIORITY}
+        params = {}
+        for c in LAYER_ORDER:
+            tpp, par = MATERIAL_PARAMS.get(c, (2, 0.0))
+            params[c] = {"tiles_per_photo": tpp, "parallax": par}
+            if c in CLASS_ORDER:
+                params[c]["wall"] = WALL_OF.get(c, "wall_rock")
+                params[c]["fringe"] = int(c in FRINGE)
+        # One layer per material; a season later swaps entries here (and nothing else).
+        seasons = {"summer": {c: c for c in LAYER_ORDER}}
+        info["materials"] = {"file": "materials.jpg", "normals": "materials_normal.png",
+                             "layer_px": MAT_PX, "normal_px": NOR_PX, "layers": LAYER_ORDER,
+                             "params": params, "seasons": seasons, "priority": PRIORITY}
         src = os.path.join(args.materials, "sources.json")
         if os.path.exists(src):
             info["materials"]["sources"] = json.load(open(src))
+        info["type_colors"] = TYPE_COLORS
     return info
 
 
@@ -313,6 +367,18 @@ def main() -> None:
     blend = None
     if args.classes:
         blend = export_blend(args, rid, land)
+        # Per slot (same order as viewer_tiles.json): terrain class, kind, corner classes, confidence.
+        rows = {int(r["tile_id"]): r for r in csv.DictReader(open(args.classes))}
+        cat = []
+        for t in used:
+            r = rows.get(int(t))
+            if r is None:
+                cat.append(["unknown", "", "", ""])
+            else:
+                corners = "|".join(r[k] or r["class"] for k in ("corner_N", "corner_E", "corner_S", "corner_W"))
+                cat.append([r["class"], r["kind"], corners, r["confidence"]])
+        with open(os.path.join(args.out, "viewer_catalog.json"), "w") as f:
+            json.dump(cat, f)
 
     manifest = {
         "facet": args.facet,

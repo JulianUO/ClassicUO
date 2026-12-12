@@ -1,0 +1,171 @@
+<title>Terrain catalog</title>
+<meta name="claude:search" content="Catalog of every Ultima Online land tile in Felucca against the terrain type it was assigned. Shows each original tile's art, its decoded corner terrains, and next to each terrain UO's own texture beside the replacement material. Filter by terrain, kind or confidence, or search by tile id.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+  /* Layout: sticky filter bar over a terrain strip and a dense grid of original tile art; the chosen tile opens in a drawer. One dark look, same as the viewer. */
+  :root {
+    --ground: #12100d; --panel: #1b1813; --panel2: #231f18; --line: #3a332a;
+    --ink: #ece4d4; --muted: #a99d88; --gold: #d2a54b;
+    --display: "Cinzel", Georgia, serif; --body: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--ground); color: var(--ink); font: 14px/1.45 var(--body); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 120px; }
+  .wrap { max-width: 1280px; margin: 0 auto; display: grid; gap: 22px; }
+  h1 { margin: 0; font: 600 24px var(--display); letter-spacing: 0.04em; color: var(--gold); text-wrap: balance; }
+  h2 { margin: 0; font: 500 11px var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .lede { margin: 6px 0 0; color: var(--muted); max-width: 70ch; }
+  .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; }
+  .tc { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; text-align: left; color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
+  .tc:hover { border-color: #6a5a3a; }
+  .tc[aria-pressed="true"] { border-color: var(--gold); background: var(--panel2); }
+  .sw { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .sw div { aspect-ratio: 1; background-repeat: no-repeat; border-radius: 4px; position: relative; }
+  .sw small { position: absolute; left: 4px; bottom: 3px; font: 10px var(--mono); background: rgba(0,0,0,.6); padding: 0 4px; border-radius: 3px; }
+  .tc header { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .tc header i { width: 12px; height: 12px; border-radius: 3px; flex: none; border: 1px solid rgba(255,255,255,.3); }
+  .tc header b { font-weight: 500; text-transform: capitalize; }
+  .tc header span { margin-left: auto; font: 12px var(--mono); color: var(--muted); }
+  .tc .src { font: 11.5px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+  .bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 10px 12px; background: rgba(27,24,19,.94); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 10px; }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--ground); }
+  .bar input[type=search] { flex: 1 1 200px; min-width: 0; background: var(--ground); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: 13px var(--mono); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg button { padding: 6px 10px; background: transparent; color: var(--ink); border: 0; font: 500 12.5px var(--body); cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--gold); color: #1b150c; }
+  .count { font: 12px var(--mono); color: var(--muted); margin-left: auto; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+  .t { display: grid; justify-items: center; gap: 2px; padding: 6px 4px 5px; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; color: var(--ink); font: 11px var(--mono); cursor: pointer; }
+  .t:hover { background: var(--panel2); }
+  .t[aria-pressed="true"] { outline: 2px solid var(--gold); }
+  .t .art { width: 88px; height: 88px; image-rendering: pixelated; background-repeat: no-repeat; }
+  .t span { color: var(--muted); }
+  .t.tr .art { opacity: 1; }
+  .drawer { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: var(--panel); border-top: 1px solid var(--gold); }
+  .dr { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: auto 1fr auto; gap: 8px 18px; align-items: start; }
+  .dr .big { width: 176px; height: 176px; image-rendering: pixelated; background-repeat: no-repeat; background-color: var(--ground); border-radius: 6px; }
+  .dr h3 { margin: 0 0 4px; font: 600 17px var(--display); letter-spacing: .03em; color: var(--gold); }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; font-size: 13px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .chips { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .chip { padding: 1px 7px; border-radius: 10px; font: 12px var(--mono); color: #111; text-transform: capitalize; }
+  .x { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 7px; padding: 5px 10px; cursor: pointer; font: 13px var(--body); }
+  .walls { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 12px var(--mono); color: var(--muted); }
+  a { color: var(--gold); }
+  @media (max-width: 640px) { .dr { grid-template-columns: 1fr auto; } .dr .big { width: 96px; height: 96px; } .dr .info { grid-column: 1 / -1; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Terrain catalog</h1>
+    <p class="lede" id="lede">Loading the catalog…</p>
+  </header>
+
+  <section aria-labelledby="hTer">
+    <h2 id="hTer" style="margin-bottom:10px">Terrains · UO's own texture beside the material used instead</h2>
+    <div class="strip" id="strip"></div>
+    <p class="walls" id="walls" style="margin:10px 0 0"></p>
+  </section>
+
+  <section aria-labelledby="hTiles" style="display:grid;gap:10px">
+    <h2 id="hTiles">Original tiles</h2>
+    <div class="bar" role="search">
+      <input id="q" type="search" placeholder="Tile id or name, e.g. 0x03EA or grass" aria-label="Search tiles">
+      <div class="seg" id="kind" role="group" aria-label="Kind">
+        <button data-v="" aria-pressed="true">All</button><button data-v="pure" aria-pressed="false">Pure</button><button data-v="transition" aria-pressed="false">Transition</button><button data-v="low" aria-pressed="false">Low confidence</button>
+      </div>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+</div>
+
+<aside class="drawer" id="drawer" hidden aria-live="polite">
+  <div class="dr">
+    <div class="big" id="dBig"></div>
+    <div class="info">
+      <h3 id="dTitle"></h3>
+      <dl class="kv" id="dKv"></dl>
+    </div>
+    <button class="x" id="dClose">Close</button>
+  </div>
+</aside>
+
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  const cat = await fetch('catalog.json').then(r => r.json());
+  const T = cat.atlas.tile_px, COLS = cat.atlas.cols, SWP = cat.swatch_px;
+  const color = Object.fromEntries(cat.classes.map(c => [c.name, c.color]));
+  const hex = (n) => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
+  const nice = (s) => s.replace(/_/g, ' ');
+  $('lede').textContent = `${cat.tiles.length.toLocaleString()} land tiles used on Felucca, each mapped to one of ${cat.classes.filter(c => c.tiles).length} terrains. A pure tile is one terrain; a transition tile carries a different terrain at each corner, which the 3D map uses to draw hard borders. Click a terrain to filter, a tile for its decoded corners.`;
+
+  let cls = '', kind = '', text = '', sel = -1;
+  const strip = $('strip');
+  cat.classes.filter(c => c.tiles).forEach((c, ci) => {
+    const row = cat.classes.indexOf(c);
+    const b = document.createElement('button');
+    b.className = 'tc'; b.setAttribute('aria-pressed', 'false'); b.dataset.c = c.name;
+    const sw = (x) => `background-image:url(catalog_swatches.png);background-size:${(SWP * 2 + 8) / SWP * 100}% ${cat.classes.length * 100}%;background-position:${x}% ${row * 100 / (cat.classes.length - 1)}%`;
+    b.innerHTML = `<header><i style="background:${c.color}"></i><b>${nice(c.name)}</b><span>${c.tiles} tiles</span></header>
+      <div class="sw"><div style="${sw(0)}"><small>${c.uo_tile ? 'UO ' + c.uo_tile : 'UO art only'}</small></div>
+      <div style="${sw(100)}"><small>${c.asset ? nice(c.asset) : 'UO texmap'}</small></div></div>
+      <div class="src">${c.cells.toLocaleString()} cells${c.wall ? ' · cliff: ' + c.wall.replace('wall_', '') : ''}</div>`;
+    b.onclick = () => { cls = cls === c.name ? '' : c.name; render(); };
+    strip.appendChild(b);
+  });
+  $('walls').innerHTML = '<span>Cliff walls:</span>' + cat.walls.map(w => `<span>${w.name.replace('wall_', '')} · ${w.page ? `<a href="${w.page}" target="_blank" rel="noopener">${w.asset}</a>` : '–'}</span>`).join('');
+
+  const grid = $('grid');
+  const els = cat.tiles.map((t, i) => {
+    const b = document.createElement('button');
+    b.className = 't' + (t[3].startsWith('transition') ? ' tr' : ''); b.style.borderBottomColor = color[t[2]]; b.setAttribute('aria-pressed', 'false');
+    const col = i % COLS, row = Math.floor(i / COLS), k = 88 / T;
+    b.innerHTML = `<div class="art" style="background-image:url(catalog_atlas.png);background-size:${COLS * T * k}px auto;background-position:-${col * 88}px -${row * 88}px"></div>${hex(t[0])}<span>${nice(t[2])}</span>`;
+    b.onclick = () => { sel = sel === i ? -1 : i; drawer(); };
+    grid.appendChild(b);
+    return b;
+  });
+
+  function drawer() {
+    els.forEach((e, i) => e.setAttribute('aria-pressed', String(i === sel)));
+    $('drawer').hidden = sel < 0;
+    if (sel < 0) return;
+    const t = cat.tiles[sel], col = sel % COLS, row = Math.floor(sel / COLS), k = 176 / T;
+    const big = $('dBig');
+    big.style.backgroundImage = 'url(catalog_atlas.png)'; big.style.backgroundSize = `${COLS * T * k}px auto`; big.style.backgroundPosition = `-${col * 176}px -${row * 176}px`;
+    $('dTitle').textContent = `${hex(t[0])} · ${t[1] || 'unnamed'}`;
+    const corners = t[4].split('|');
+    const chip = (c) => `<span class="chip" style="background:${color[c] || '#888'}">${nice(c)}</span>`;
+    $('dKv').innerHTML = `<dt>Terrain</dt><dd>${chip(t[2])}</dd><dt>Kind</dt><dd>${t[3]}</dd>
+      <dt>Corners N E S W</dt><dd><span class="chips">${corners.map(chip).join('')}</span></dd>
+      <dt>Neighbours</dt><dd>${t[6].split(';').filter(Boolean).map(nice).join(', ') || '–'}</dd>
+      <dt>Confidence</dt><dd>${t[7]}</dd><dt>Cells on Felucca</dt><dd>${t[8].toLocaleString()}</dd>`;
+  }
+  $('dClose').onclick = () => { sel = -1; drawer(); };
+
+  function render() {
+    strip.querySelectorAll('.tc').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === cls)));
+    const q = text.trim().toLowerCase();
+    let n = 0;
+    cat.tiles.forEach((t, i) => {
+      const ok = (!cls || t[2] === cls)
+        && (!kind || (kind === 'low' ? t[7] !== 'high' : t[3].startsWith(kind)))
+        && (!q || hex(t[0]).toLowerCase().includes(q.replace(/^0x/, '0x')) || String(t[0]) === q || t[1].toLowerCase().includes(q));
+      els[i].hidden = !ok; if (ok) n++;
+    });
+    $('count').textContent = `${n.toLocaleString()} of ${cat.tiles.length.toLocaleString()} tiles`;
+  }
+  $('q').oninput = (e) => { text = e.target.value; render(); };
+  $('kind').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    kind = b.dataset.v; [...$('kind').children].forEach(x => x.setAttribute('aria-pressed', String(x === b))); render();
+  };
+  render();
+})().catch((e) => { document.getElementById('lede').textContent = 'Could not load the catalog: ' + e.message; });
+</script>

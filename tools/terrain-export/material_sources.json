@@ -77,11 +77,9 @@
   "normal_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mud_forest/mud_forest_nor_gl_1k.jpg"
  },
  "paved": {
-  "asset": "cobblestone_floor_01",
-  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_01/cobblestone_floor_01_diff_1k.jpg",
+  "asset": "cobblestone_square",
   "license": "CC0",
-  "page": "https://polyhaven.com/a/cobblestone_floor_01",
-  "normal_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_01/cobblestone_floor_01_nor_gl_1k.jpg"
+  "page": "https://polyhaven.com/a/cobblestone_square"
  },
  "wood_floor": {
   "asset": "wood_floor_worn",
@@ -96,5 +94,20 @@
   "license": "CC0",
   "page": "https://polyhaven.com/a/dark_rock_02",
   "normal_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dark_rock_02/dark_rock_02_nor_gl_1k.jpg"
+ },
+ "wall_earth": {
+  "asset": "rock_face",
+  "license": "CC0",
+  "page": "https://polyhaven.com/a/rock_face"
+ },
+ "wall_sand": {
+  "asset": "cliff_side",
+  "license": "CC0",
+  "page": "https://polyhaven.com/a/cliff_side"
+ },
+ "wall_rock": {
+  "asset": "rock_face_03",
+  "license": "CC0",
+  "page": "https://polyhaven.com/a/rock_face_03"
  }
 }
