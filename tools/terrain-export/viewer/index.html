@@ -326,7 +326,7 @@ async function main() {
 
   // Each tile's own four corner terrains (N, E, S, W) from the catalog. Man-made floors keep straight tile
   // edges and the original transition tile's shape; so do sand-to-mountain borders.
-  const ARTIFICIAL = ['paved', 'wood_floor'], ROCKISH = ['rock', 'cave', 'obsidian'];
+  const ARTIFICIAL = ['paved', 'wood_floor', 'cliff'], ROCKISH = ['rock', 'cave', 'obsidian'];
   const artfArr = classOrder.map(c => ARTIFICIAL.includes(c) ? 1 : 0);
   const rockArr = classOrder.map(c => ROCKISH.includes(c) ? 1 : 0);
   const wallRock = layerOf('wall_rock');

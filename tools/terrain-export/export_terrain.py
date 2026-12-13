@@ -46,7 +46,7 @@ def save_r16(path: str, arr: np.ndarray) -> None:
 
 # Fixed class order: index = value in vertex_class.png and layer in materials.
 CLASS_ORDER = ["void", "water", "grass", "forest", "jungle", "dirt", "furrows", "sand", "seabed",
-               "rock", "cave", "snow", "swamp", "paved", "wood_floor", "obsidian", "lava", "acid", "unknown"]
+               "rock", "cave", "snow", "swamp", "paved", "wood_floor", "obsidian", "lava", "acid", "unknown", "cliff"]
 SOLID = {"void": (12, 11, 10), "water": (28, 62, 92), "lava": (200, 80, 20), "acid": (90, 160, 40),
          "unknown": (128, 128, 128)}
 MAT_TILES = 8           # UO texmaps (64 px) are tiled 8 x 8 into a colour layer for terrains with no photo
@@ -64,11 +64,11 @@ MATERIAL_PARAMS = {
     "grass": (2, 0.012), "forest": (2, 0.014), "jungle": (2, 0.014), "dirt": (2, 0.012),
     "furrows": (2, 0.016), "sand": (4, 0.006), "seabed": (2, 0.004), "rock": (4, 0.025),
     "cave": (2, 0.02), "snow": (4, 0.008), "swamp": (2, 0.012), "paved": (3, 0.03),
-    "wood_floor": (1, 0.01), "obsidian": (2, 0.015),
+    "wood_floor": (1, 0.01), "obsidian": (2, 0.015), "cliff": (3, 0.03),
     "wall_earth": (2, 0), "wall_sand": (2, 0), "wall_rock": (2, 0),
 }
 WALL_OF = {"grass": "wall_earth", "forest": "wall_earth", "jungle": "wall_earth", "dirt": "wall_earth",
-           "furrows": "wall_earth", "swamp": "wall_earth", "sand": "wall_sand", "seabed": "wall_sand"}
+           "furrows": "wall_earth", "swamp": "wall_earth", "sand": "wall_sand", "seabed": "wall_sand", "cliff": "wall_sand"}
 FRINGE = {"grass", "forest", "jungle"}
 # After matching UO's palette, how much colour to keep (1 = as matched). UO's paving is dull grey.
 SATURATION = {"paved": 0.5, "grass": 0.9, "rock": 0.55, "wall_rock": 0.6}
@@ -85,12 +85,12 @@ TYPE_COLORS = {"void": "#000000", "water": "#1f5fbf", "grass": "#3fa34d", "fores
                "jungle": "#8be04a", "dirt": "#8a5a2b", "furrows": "#c58a4f", "sand": "#ecd58a",
                "seabed": "#b59b6a", "rock": "#9a9aa2", "cave": "#4c4c5c", "snow": "#f2f6ff",
                "swamp": "#2e9a8a", "paved": "#d060c8", "wood_floor": "#e8922a", "obsidian": "#2a1a50",
-               "lava": "#ee4a1c", "acid": "#b6ff00", "unknown": "#ff00ff"}
+               "lava": "#ee4a1c", "acid": "#b6ff00", "unknown": "#ff00ff", "cliff": "#b5651d"}
 # Terrains with no good photo: use UO's own texmap for them.
 UO_ONLY = {"lava", "acid", "water", "void", "unknown"}
 # Blend priority, low to high: where two terrains meet, the higher one paints over
 # the lower one with a ragged edge instead of the two being averaged.
-PRIORITY = ["void", "unknown", "water", "seabed", "sand", "dirt", "furrows", "grass", "jungle",
+PRIORITY = ["void", "unknown", "water", "seabed", "sand", "cliff", "dirt", "furrows", "grass", "jungle",
             "forest", "swamp", "snow", "rock", "cave", "obsidian", "lava", "acid", "paved", "wood_floor"]
 
 
@@ -205,7 +205,7 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
         for i, c in enumerate(LAYER_ORDER):
             ref_cls = WALL_REF.get(c, c)
             ref = class_reference(pure_of.get(ref_cls, []), land)
-            if c == "wall_sand" and _UO is not None:
+            if c in ("wall_sand", "cliff") and _UO is not None:
                 px = []
                 for t in BLUFF_TILES:
                     a = _UO.land_art(t)
@@ -219,7 +219,7 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
                 if ref is not None and args.match_colours:
                     # Match each channel's whole distribution (brightness AND contrast) to
                     # UO's own texmaps for this terrain, so the photo takes Britannia's palette.
-                    k = args.match_colours * (BLUFF_MATCH if c == "wall_sand" else WALL_MATCH if c in WALL_REF else 1.0)
+                    k = args.match_colours * (BLUFF_MATCH if c in ("wall_sand", "cliff") else WALL_MATCH if c in WALL_REF else 1.0)
                     if ref.astype(np.float32).std(axis=0).max() < 8:
                         # UO's texture is one flat colour (sea bed): matching its histogram would
                         # flatten the photo too, so only take its average colour.
