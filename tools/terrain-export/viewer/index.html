@@ -94,7 +94,11 @@
   </div>
   <div class="row">
     <div class="rangehead"><span class="label">Time of day</span><span class="val" id="tval">16:30</span></div>
-    <input id="tod" type="range" min="0" max="24" step="0.25" value="16.5" aria-label="Time of day">
+    <input id="tod" type="range" min="0" max="24" step="0.25" value="13" aria-label="Time of day">
+  </div>
+  <div class="row">
+    <div class="rangehead"><span class="label">Light level (UO 0-30)</span><span class="val" id="lval">30</span></div>
+    <input id="lvl" type="range" min="0" max="30" step="1" value="30" aria-label="Light level">
   </div>
   <div class="row">
     <div class="rangehead"><span class="label">Height scale</span><span class="val" id="hval">1.0×</span></div>
@@ -318,7 +322,8 @@ async function main() {
   const prio = classOrder.map(c => Math.max(0, prioList.indexOf(c)) / (prioList.length - 1));
   const waterIdx = classOrder.indexOf('water');
   const layerArr = classOrder.map(layerOf);
-  const wallArr = classOrder.map(c => layerOf(M.params[c].wall));
+  const WALL_SRC = { wall_earth: 'dirt', wall_sand: 'sand', wall_rock: 'rock', wall_bluff: 'cliff' };
+  const wallArr = classOrder.map(c => layerOf(WALL_SRC[M.params[c].wall] || M.params[c].wall));
   const fringeArr = classOrder.map(c => M.params[c].fringe || 0);
   const scaleArr = layers.map(n => M.params[n].tiles_per_photo);
   const parArr = layers.map(n => M.params[n].parallax);
@@ -329,8 +334,8 @@ async function main() {
   const ARTIFICIAL = ['wood_floor'], ROCKISH = ['rock', 'cave', 'obsidian'];
   const artfArr = classOrder.map(c => ARTIFICIAL.includes(c) ? 1 : 0);
   const rockArr = classOrder.map(c => ROCKISH.includes(c) ? 1 : 0);
-  const wallRock = layerOf('wall_rock');
-  const wallSand = layerOf('wall_bluff');
+  const wallRock = layerOf('rock');
+  const wallSand = layerOf('cliff');
   const clfArr = classOrder.map(c => c === 'cliff' ? 1 : 0);
   const tcBytes = new Uint8Array(nSlots * 4);
   catalog.forEach((e, i) => { if (e && e[2]) e[2].split('|').forEach((n, k) => { tcBytes[i * 4 + k] = Math.max(0, classOrder.indexOf(n)); }); });
@@ -418,7 +423,8 @@ async function main() {
     uniform sampler2D uGround; uniform vec2 uVSize; uniform float uTime; uniform float uZ;
     vec3 toLin(vec3 c) { return pow(c, vec3(2.2)); }
     vec3 toSrgb(vec3 c) { return pow(c, vec3(1.0 / 2.2)); }
-    vec3 aces(vec3 x) { x *= uExposure; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+    // Identity up to the shoulder: at full light a texture shows its own colour; only highlights roll off.
+    vec3 aces(vec3 x) { x *= uExposure; vec3 hi = max(x - 0.85, 0.0); return min(x, vec3(0.85)) + 0.15 * (1.0 - exp(-hi / 0.15)); }
     vec4 groundAt(vec2 v) { return texture(uGround, (v + 0.5) / uVSize); }
     vec3 lightAt(vec3 n, vec4 g) {
       vec3 amb = mix(uAmbGround, uAmbSky, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
@@ -779,7 +785,7 @@ async function main() {
               float wmix = smoothstep(0.5 - fe, 0.5 + fe, edge);
               if (wmix > 0.0) {
                 float d = max(edge - 0.5, 0.0);
-                alb = mix(alb, toLin(wcol) * 1.6 * (0.72 + 0.28 * smoothstep(0.0, 0.2, d)), wmix);   // shadow under the overhang
+                alb = mix(alb, toLin(wcol) * (0.74 + 0.1 * smoothstep(0.0, 0.2, d)), wmix);   // shadow under the overhang
                 if (wmix > 0.5) N = wn;
                 if (gFringe >= 0 && edge > 0.5) {
                   // Grass hangs over the lip: blades of varying length, measured in metres below the top edge.
@@ -874,12 +880,15 @@ async function main() {
   }
   const flatLight = (l) => l.sky.map((v, i) => v + l.sunCol[i] * Math.max(l.dir.y, 0));
   const noonFlat = flatLight(lightFor(12));
-  let shadowTimer = 0;
+  let shadowTimer = 0, lastTime = 13;
   function setTime(h) {
     const l = lightFor(h);
     L.uSunDir.value.copy(l.dir);
     L.uSunCol.value.set(...l.sunCol); L.uAmbSky.value.set(...l.sky); L.uAmbGround.value.set(...l.gnd);
     L.uLamp.value = l.lamp;
+    const lvl = +$('lvl').value; $('lval').textContent = lvl;
+    L.uExposure.value = (1 / Math.max(...noonFlat)) * Math.pow(lvl / 30, 1.6);
+    lastTime = h;
     const fl = flatLight(l);
     L.uTint.value.set(...fl.map((v, i) => Math.min(1.05, Math.pow(v / noonFlat[i], 1 / 2.2))));
     const hh = Math.floor(h) % 24, mm = Math.round((h % 1) * 60);
@@ -887,7 +896,7 @@ async function main() {
     clearTimeout(shadowTimer);
     shadowTimer = setTimeout(() => castShadows(l.dir), 30);
   }
-  setTime(16.5);
+  setTime(13);
 
   const canvas = $('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -1011,6 +1020,7 @@ async function main() {
   $('hscale').oninput = (e) => { hScale = +e.target.value; $('hval').textContent = hScale.toFixed(1) + '×'; L.uZ.value = zM * hScale; applyHeights(); placeStatics(); setTime(+$('tod').value); };
   $('smooth').onchange = (e) => { useSmooth = e.target.checked; applyHeights(); };
   $('tod').oninput = (e) => setTime(+e.target.value);
+  $('lvl').oninput = () => setTime(lastTime);
   $('waterStyle').onchange = (e) => { mat.uniforms.uWaterStyle.value = e.target.checked ? 1 : 0; };
   $('grid').onchange = (e) => { mat.uniforms.uGrid.value = e.target.checked ? 1 : 0; };
 
@@ -1122,6 +1132,7 @@ async function main() {
   const q = new URLSearchParams(location.search);
   if (q.has('x') && q.has('y')) window.__uo.goto(+q.get('x'), +q.get('y'), +(q.get('zoom') || 1));
   if (q.has('mode')) setMode(+q.get('mode'));
+  if (q.has('lvl')) $('lvl').value = q.get('lvl');
   if (q.has('t')) { $('tod').value = q.get('t'); setTime(+q.get('t')); }
   $('statics').onchange = async (e) => {
     if (e.target.checked && !staticsMesh) {

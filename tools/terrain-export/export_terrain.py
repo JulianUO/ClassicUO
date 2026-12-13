@@ -83,8 +83,8 @@ BLUFF_MATCH = 0.85
 CONTRAST = {"paved": 0.55, "grass": 1.1, "forest": 1.05, "jungle": 1.2}
 # Game look: bright, defined grass and an unsharp pass on every photo, like UO's slightly oversized,
 # crisp pixel art. Features are also drawn bigger (BIG): fewer cells per photo.
-TINT = {"grass": (1.07, 0.97, 0.88), "forest": (1.05, 0.98, 0.9)}   # toward olive / meadow green, away from neon
-BRIGHT = {"grass": 1.12, "forest": 1.0, "jungle": 1.2, "dirt": 1.6, "sand": 1.05}
+TINT = {"grass": (1.07, 0.97, 0.88), "forest": (0.8, 0.93, 0.78)}   # toward olive / meadow green, away from neon
+BRIGHT = {"grass": 1.12, "forest": 0.92, "jungle": 1.2, "dirt": 1.6, "sand": 1.05}
 SHARPEN = (2.2, 170, 2)   # radius px, percent, threshold
 BIG = 0.65
 TYPE_COLORS = {"void": "#000000", "water": "#1f5fbf", "grass": "#3fa34d", "forest": "#1b6b3a",
@@ -264,7 +264,9 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
                         g = np.array(Image.open(gp).convert("RGB").resize((MAT_PX, MAT_PX), Image.LANCZOS)).astype(np.float32)
                         lg = g @ np.array([0.299, 0.587, 0.114], np.float32)
                         g = lg[..., None] + (g - lg[..., None]) * 0.7
-                        im = 0.7 * np.roll(g, (97, 53), (0, 1)) + 0.3 * im
+                        g2 = np.array(Image.fromarray(np.roll(g, (211, 131), (0, 1)).astype(np.uint8)).crop((0, 0, MAT_PX // 2, MAT_PX // 2)).resize((MAT_PX, MAT_PX), Image.LANCZOS)).astype(np.float32)
+                        # long, untrimmed grass: two scales of the same blades, a darker green, only a little leaf litter
+                        im = 0.88 * (0.5 * np.roll(g, (97, 53), (0, 1)) + 0.5 * g2) + 0.12 * im
                 if c in TINT:
                     im = im * np.array(TINT[c], np.float32)
                 br = BRIGHT.get(c, 1.0)
