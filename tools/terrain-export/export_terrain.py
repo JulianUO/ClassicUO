@@ -64,7 +64,7 @@ MATERIAL_PARAMS = {
     "grass": (2, 0.012), "forest": (2, 0.014), "jungle": (2, 0.014), "dirt": (2, 0.012),
     "furrows": (2, 0.016), "sand": (4, 0.006), "seabed": (2, 0.004), "rock": (4, 0.025),
     "cave": (2, 0.02), "snow": (4, 0.008), "swamp": (2, 0.012), "paved": (3, 0.03),
-    "wood_floor": (1, 0.01), "obsidian": (2, 0.015), "cliff": (3, 0.03),
+    "wood_floor": (1, 0.01), "obsidian": (2, 0.015), "cliff": (8, 0.0),
     "wall_earth": (2, 0), "wall_sand": (2, 0), "wall_rock": (2, 0),
 }
 WALL_OF = {"grass": "wall_earth", "forest": "wall_earth", "jungle": "wall_earth", "dirt": "wall_earth",
@@ -219,6 +219,22 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
                 if px:
                     ref = np.concatenate(px)
             p = os.path.join(args.materials, f"{c}.jpg")
+            if c == "cliff" and _UO is not None:
+                # The original striped bluff art itself, tile by tile (UO's own look), not a photo.
+                from uofiles import diamond_to_square
+                sq = []
+                for t in (0x1A, 0x1B, 0x1C):
+                    a = _UO.land_art(t)
+                    if a is not None:
+                        sq.append(np.array(Image.fromarray(np.asarray(diamond_to_square(a))[..., :3].astype(np.uint8)).resize((MAT_PX // 8, MAT_PX // 8), Image.LANCZOS)))
+                if sq:
+                    rng = np.random.RandomState(7)
+                    im = np.zeros((MAT_PX, MAT_PX, 3), np.float32)
+                    for ty in range(8):
+                        for tx in range(8):
+                            im[ty * 64:(ty + 1) * 64, tx * 64:(tx + 1) * 64] = sq[rng.randint(len(sq))]
+                    strip[i * MAT_PX:(i + 1) * MAT_PX] = im.astype(np.uint8)
+                    continue
             if os.path.exists(p) and c not in UO_ONLY:
                 im = np.array(Image.open(p).convert("RGB").resize((MAT_PX, MAT_PX), Image.LANCZOS)).astype(np.float32)
                 if ref is not None and args.match_colours:
@@ -266,7 +282,7 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
         params = {}
         for c in LAYER_ORDER:
             tpp, par = MATERIAL_PARAMS.get(c, (2, 0.0))
-            if c not in ("paved", "wood_floor"):
+            if c not in ("paved", "wood_floor", "cliff"):
                 tpp = round(tpp * BIG, 2)
             params[c] = {"tiles_per_photo": tpp, "parallax": par}
             if c in CLASS_ORDER:
