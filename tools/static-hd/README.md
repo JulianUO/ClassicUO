@@ -88,3 +88,15 @@ Runs on a 4-core CPU in about 1 min (anime) / 3 min (x4plus) for the bank. Trade
 the classic pipeline: richer, more illustrated detail, but colours drift (browner), each
 sprite is hallucinated on its own so wall pieces and floor tiles do not tile seamlessly,
 and there are no height/normal maps.
+
+## Style D "grim" (`grim_hybrid.py`)
+
+Gritty, dark hand-painted look (Diablo 3 mood). Takes colour and structure from the
+`relief` sprites, the fine grit from the high frequencies of the AI x4plus result, then
+grades it (desaturate, S-curve, dirty shadows, edge wear). Keeps UO's colours and tiling,
+and avoids the cartoon look of the raw AI output.
+
+```
+python grim_hybrid.py --base out/bank/relief --detail out/bank/ai_plus --out out/bank/grim
+python export_statics.py ... --hd out/bank/grim
+```
