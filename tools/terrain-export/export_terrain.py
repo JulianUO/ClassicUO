@@ -71,7 +71,7 @@ WALL_OF = {"grass": "wall_earth", "forest": "wall_earth", "jungle": "wall_earth"
            "furrows": "wall_earth", "swamp": "wall_earth", "sand": "wall_sand", "seabed": "wall_sand", "cliff": "wall_sand"}
 FRINGE = {"grass", "forest", "jungle"}
 # After matching UO's palette, how much colour to keep (1 = as matched). UO's paving is dull grey.
-SATURATION = {"paved": 0.5, "grass": 0.9, "rock": 0.55, "wall_rock": 0.6}
+SATURATION = {"paved": 0.5, "grass": 1.15, "rock": 0.55, "wall_rock": 0.6}
 # Walls borrow the palette of the terrain they stand under, only partly, so the strata survive.
 WALL_REF = {"wall_earth": "dirt", "wall_sand": "sand", "wall_rock": "rock"}
 WALL_MATCH = 0.45
@@ -80,7 +80,12 @@ WALL_MATCH = 0.45
 BLUFF_TILES = [0x1A, 0x1B, 0x1C, 0x1E, 0x1F, 0x21, 0x22, 0x23, 0x24]
 BLUFF_MATCH = 0.85
 # Pull a material toward its own mean colour (1 = untouched). UO's paving is dull and even.
-CONTRAST = {"paved": 0.55}
+CONTRAST = {"paved": 0.55, "grass": 1.25, "forest": 1.15, "jungle": 1.2}
+# Game look: bright, defined grass and an unsharp pass on every photo, like UO's slightly oversized,
+# crisp pixel art. Features are also drawn bigger (BIG): fewer cells per photo.
+BRIGHT = {"grass": 1.3, "forest": 1.12, "jungle": 1.2, "dirt": 1.6, "sand": 1.05}
+SHARPEN = (2.2, 170, 2)   # radius px, percent, threshold
+BIG = 0.65
 TYPE_COLORS = {"void": "#000000", "water": "#1f5fbf", "grass": "#3fa34d", "forest": "#1b6b3a",
                "jungle": "#8be04a", "dirt": "#8a5a2b", "furrows": "#c58a4f", "sand": "#ecd58a",
                "seabed": "#b59b6a", "rock": "#9a9aa2", "cave": "#4c4c5c", "snow": "#f2f6ff",
@@ -231,6 +236,9 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
                 if sat != 1.0:
                     lum = im @ np.array([0.299, 0.587, 0.114], np.float32)
                     im = lum[..., None] + (im - lum[..., None]) * sat
+                br = BRIGHT.get(c, 1.0)
+                if br != 1.0:
+                    im = im * br
                 con = CONTRAST.get(c, 1.0)
                 if con != 1.0:
                     mean = im.reshape(-1, 3).mean(0)
@@ -248,12 +256,18 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
                 im = ref_tile(c, pure_of.get(c, []), land)
             else:
                 im = np.zeros((MAT_PX, MAT_PX, 3), np.uint8) + np.array(SOLID.get(c, SOLID["unknown"]), np.uint8)
-            strip[i * MAT_PX:(i + 1) * MAT_PX] = np.clip(np.asarray(im, np.float32), 0, 255).astype(np.uint8)
+            im8 = Image.fromarray(np.clip(np.asarray(im, np.float32), 0, 255).astype(np.uint8))
+            if c not in UO_ONLY and c not in SOLID:
+                from PIL import ImageFilter
+                im8 = im8.filter(ImageFilter.UnsharpMask(*SHARPEN))
+            strip[i * MAT_PX:(i + 1) * MAT_PX] = np.asarray(im8)
         Image.fromarray(strip).save(os.path.join(args.out, "materials.jpg"), quality=92, subsampling=0)
         Image.fromarray(nstrip).save(os.path.join(args.out, "materials_normal.png"), optimize=True)
         params = {}
         for c in LAYER_ORDER:
             tpp, par = MATERIAL_PARAMS.get(c, (2, 0.0))
+            if c not in ("paved", "wood_floor"):
+                tpp = round(tpp * BIG, 2)
             params[c] = {"tiles_per_photo": tpp, "parallax": par}
             if c in CLASS_ORDER:
                 params[c]["wall"] = WALL_OF.get(c, "wall_rock")
