@@ -326,7 +326,7 @@ async function main() {
 
   // Each tile's own four corner terrains (N, E, S, W) from the catalog. Man-made floors keep straight tile
   // edges and the original transition tile's shape; so do sand-to-mountain borders.
-  const ARTIFICIAL = ['paved', 'wood_floor'], ROCKISH = ['rock', 'cave', 'obsidian'];
+  const ARTIFICIAL = ['wood_floor'], ROCKISH = ['rock', 'cave', 'obsidian'];
   const artfArr = classOrder.map(c => ARTIFICIAL.includes(c) ? 1 : 0);
   const rockArr = classOrder.map(c => ROCKISH.includes(c) ? 1 : 0);
   const wallRock = layerOf('wall_rock');
@@ -524,7 +524,7 @@ async function main() {
       // corners give every terrain a coverage at this pixel. The terrain with the best coverage,
       // priority and surface height wins outright: no blending, one terrain overlaps the other and
       // the border follows the stones, roots and grass of the material that is on top.
-      int ks[8]; float ws[8]; int nk; int gFringe; int gOwn; bool gStraight; bool gRockNear; float gMicro;
+      int ks[8]; float ws[8]; int nk; int gFringe; int gOwn; bool gStraight; bool gRockNear; float gMicro; float gWarp = 1.0;
       void addClass(int k, float w) {
         for (int i = 0; i < 8; i++) { if (i < nk && ks[i] == k) { ws[i] += w; return; } }
         ks[nk] = k; ws[nk] = w; nk++;
@@ -558,6 +558,9 @@ async function main() {
           addClass(int(tc.z), f.x * f.y);
           addClass(int(tc.w), (1.0 - f.x) * f.y);
         } else {
+          // Wobble the sampling point so a long border between two terrains wanders like a real edge.
+          vec2 cw = c + ((vec2(vnoise(c * 2.1), vnoise(c * 2.1 + 31.0)) - 0.5) * 0.45 + (vec2(vnoise(c * 5.3 + 7.0), vnoise(c * 5.3 + 53.0)) - 0.5) * 0.18) * gWarp;
+          v0 = ivec2(floor(cw)); f = fract(cw);
           addCorner(v0, (1.0 - f.x) * (1.0 - f.y));
           addCorner(v0 + ivec2(1, 0), f.x * (1.0 - f.y));
           addCorner(v0 + ivec2(0, 1), (1.0 - f.x) * f.y);
@@ -570,7 +573,7 @@ async function main() {
           float sc = ws[i];
           if (nk > 1 && !art) {
             float body = min(ws[i] * 4.0, 1.0);
-            sc += 0.18 * uPrio[ks[i]] + (nz - 0.5) * 0.3 * body;
+            sc += 0.18 * uPrio[ks[i]] + (nz - 0.5) * 0.6 * body;
             if (gMicro > 0.001) {
               // Stones, roots and blades shape the edge only when close enough to see them.
               float lay = uLayer[ks[i]];
@@ -703,6 +706,7 @@ async function main() {
           int k1, k2; float m;
           gMicro = smoothstep(30.0, 100.0, 1.0 / max(length(dx), 1e-4));   // 0 zoomed out ... 1 close
           uvec4 tc = uUseTiles == 1 ? texelFetch(uTileCorners, ivec2(int(slot), 0), 0) : uvec4(0u);
+          gWarp = 1.0 - smoothstep(0.04, 0.16, 1.0 - gn.y);   // no wobble on slopes: cliff lips stay clean
           surface(c, dx, dy, tc, k1, k2, m);
           float fwm = fwidth(m) + 1e-5;
           float slope = 1.0 - gn.y;
