@@ -69,6 +69,12 @@ python3 export_statics.py --uo "C:/Games/Ascension UO" --facet 0 \
 Packs each static's original art into 2048 px pages and writes positions.
 The viewer's "Draw statics" checkbox draws them as screen-facing sprites,
 anchored where ChunkMesh.cs anchors them. Hues are not applied yet.
+
+HD statics: add `--hd <folder> --hd-scale 8` with the sprites written by
+`tools/static-hd` (e.g. `out/bank/relief`). Graphics that have an HD sprite use it;
+the rest keep the original art. The viewer draws HD sprites at their original size
+with smooth filtering and mipmaps, the others stay crisp. The normal/height maps
+from the `relief` style are not used by the viewer yet.
 It also writes `lights.json`: torches, sconces, braziers and fires, which light
 the ground at night.
 
