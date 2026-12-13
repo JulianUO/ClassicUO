@@ -98,27 +98,36 @@ def ai_pass_tiled(net, tex: np.ndarray) -> np.ndarray:
 
 
 def floor_ai(net, src: np.ndarray, n: int, grout: float) -> np.ndarray:
-    """Top-down fill for a floor/roof diamond: seamless AI-detailed texture over the whole tile + thin grout."""
+    """Clean paver for a floor/roof diamond: one seamless, matte AI-detailed stone texture over the
+    whole tile, a soft bevel (light on the upper-left edges, dark on the lower-right) and thin grout.
+    No specular glints: highlights are clamped and the contrast stays at the original's."""
     opaque = src[..., 3] > 0
     filled = E.bleed_colors(src[..., :3].astype(np.float32), opaque)
     sq = E.square_from_diamond(filled)
     inner = sq[3:-3, 3:-3]
+    inner = E.bilateral(inner.astype(np.float32), 2, 1.4, 22.0, 2)        # the source dither becomes hatching in the net otherwise
     tex = seamless(inner).clip(0, 255).astype(np.uint8)
-    t1 = ai_pass_tiled(net, tex)                  # 38 -> 152
-    t2 = ai_pass_tiled(net, t1)                   # 152 -> 608
-    side = inner.shape[0] * n                     # 304 at n = 8
-    fine = np.asarray(Image.fromarray(t2).resize((side, side), Image.LANCZOS)).astype(np.float32)
-    # keep UO's colour: match the original's mean and (a little more than) its contrast
+    t1 = ai_pass_tiled(net, tex)                                    # 38 -> 152, one pass: no hallucinated streaks
+    side = inner.shape[0] * n
+    fine = np.asarray(Image.fromarray(t1).resize((side, side), Image.BICUBIC)).astype(np.float32)
+    fine = E.gblur(fine, 0.12 * n)                                   # matte, no glittery micro-contrast
     mu, sd = inner.reshape(-1, 3).mean(0), inner.reshape(-1, 3).std(0)
     mf, sf = fine.reshape(-1, 3).mean(0), fine.reshape(-1, 3).std(0)
-    fine = (fine - mf) * np.clip(sd / np.maximum(sf, 1e-3) * 1.35, 0.4, 2.2) + mu
+    fine = (fine - mf) * np.clip(sd / np.maximum(sf, 1e-3) * 0.95, 0.3, 1.5) + mu
+    hi = (mu + 1.5 * sd).mean()                                      # clamp bright flecks
+    lum = E.luma(fine)[..., None]
+    fine = np.where(lum > hi, fine * (hi + (lum - hi) * 0.25) / np.maximum(lum, 1), fine)
     size = 44 * n
-    full = np.tile(fine, (2, 2, 1))[:size, :size]                      # seamless, so tiling is invisible
+    full = np.tile(fine, (2, 2, 1))[:size, :size]
+    d = (E.border_dist(size) + 0.5) / n                              # source px to the tile border
     prof = np.clip(E.rim_profile(sq), 0.2, 1.1) ** 1.6
     prof = 1.0 - (1.0 - prof) * grout
-    ring = (E.border_dist(size) + 0.5) / n
-    f = np.interp(ring, np.concatenate([[0.0], np.arange(len(prof)) + 0.5, [len(prof) + 1.0]]), np.concatenate([[prof[0]], prof, [1.0]]))
-    full = full * f[..., None]
+    f = np.interp(d * 1.7, np.concatenate([[0.0], np.arange(len(prof)) + 0.5, [len(prof) + 1.0]]), np.concatenate([[prof[0]], prof, [1.0]]))  # narrower, crisper grout
+    # bevel: the band just inside the grout is lit on the upper-left sides, shaded on the lower-right
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    band = np.exp(-((d - 1.5) / 0.8) ** 2)
+    top_left = np.minimum(yy, xx) < np.minimum(size - 1 - yy, size - 1 - xx)
+    full = full * f[..., None] * (1.0 + band[..., None] * np.where(top_left, 0.07, -0.10)[..., None])
     xs = (np.arange(size) + 0.5) / n
     X, Y = np.meshgrid(xs, xs)
     u = np.clip((Y + (X - 22)) / 44.0, 0, 1) * size - 0.5
