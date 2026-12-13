@@ -62,7 +62,7 @@ LAYER_ORDER = CLASS_ORDER + WALL_LAYERS
 #   fringe           1 = grass-like: hangs over the top of a cliff
 MATERIAL_PARAMS = {
     "grass": (2, 0.012), "forest": (2, 0.014), "jungle": (2, 0.014), "dirt": (2, 0.012),
-    "furrows": (2, 0.016), "sand": (4, 0.006), "seabed": (2, 0.004), "rock": (4, 0.025),
+    "furrows": (2, 0.016), "sand": (4, 0.006), "seabed": (2, 0.004), "rock": (8, 0.02),
     "cave": (2, 0.02), "snow": (4, 0.008), "swamp": (2, 0.012), "paved": (3, 0.03),
     "wood_floor": (1, 0.01), "obsidian": (2, 0.015), "cliff": (8, 0.0),
     "wall_earth": (2, 0), "wall_sand": (2, 0), "wall_rock": (2, 0), "wall_bluff": (2, 0),
@@ -83,8 +83,8 @@ BLUFF_MATCH = 0.85
 CONTRAST = {"paved": 0.55, "grass": 1.1, "forest": 1.05, "jungle": 1.2}
 # Game look: bright, defined grass and an unsharp pass on every photo, like UO's slightly oversized,
 # crisp pixel art. Features are also drawn bigger (BIG): fewer cells per photo.
-TINT = {"grass": (1.07, 0.97, 0.88), "forest": (0.8, 0.93, 0.78)}   # toward olive / meadow green, away from neon
-BRIGHT = {"grass": 1.12, "forest": 0.92, "jungle": 1.2, "dirt": 1.6, "sand": 1.05}
+TINT = {"grass": (1.07, 0.97, 0.88), "forest": (0.78, 1.0, 0.72)}   # toward olive / meadow green, away from neon
+BRIGHT = {"grass": 1.12, "forest": 0.8, "jungle": 1.2, "dirt": 1.6, "sand": 1.05}
 SHARPEN = (2.2, 170, 2)   # radius px, percent, threshold
 BIG = 0.65
 TYPE_COLORS = {"void": "#000000", "water": "#1f5fbf", "grass": "#3fa34d", "forest": "#1b6b3a",
@@ -263,10 +263,10 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
                     if os.path.exists(gp):
                         g = np.array(Image.open(gp).convert("RGB").resize((MAT_PX, MAT_PX), Image.LANCZOS)).astype(np.float32)
                         lg = g @ np.array([0.299, 0.587, 0.114], np.float32)
-                        g = lg[..., None] + (g - lg[..., None]) * 0.7
+                        g = lg[..., None] + (g - lg[..., None]) * 1.0
                         g2 = np.array(Image.fromarray(np.roll(g, (211, 131), (0, 1)).astype(np.uint8)).crop((0, 0, MAT_PX // 2, MAT_PX // 2)).resize((MAT_PX, MAT_PX), Image.LANCZOS)).astype(np.float32)
                         # long, untrimmed grass: two scales of the same blades, a darker green, only a little leaf litter
-                        im = 0.88 * (0.5 * np.roll(g, (97, 53), (0, 1)) + 0.5 * g2) + 0.12 * im
+                        im = 0.9 * np.roll(g, (97, 53), (0, 1)) + 0.1 * im
                 if c in TINT:
                     im = im * np.array(TINT[c], np.float32)
                 br = BRIGHT.get(c, 1.0)
@@ -289,6 +289,31 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
                 im = ref_tile(c, pure_of.get(c, []), land)
             else:
                 im = np.zeros((MAT_PX, MAT_PX, 3), np.uint8) + np.array(SOLID.get(c, SOLID["unknown"]), np.uint8)
+            if c == "rock" and _UO is not None and pure_of.get("rock"):
+                # Mountains are UO's own grey stone art, tile by tile, not a photo of a mossy cliff.
+                from uofiles import diamond_to_square
+                def _grey(t):
+                    a = _UO.land_art(t)
+                    if a is None:
+                        return False
+                    px = a[a[..., 3] > 0][:, :3].astype(float)
+                    mx, mn = px.max(-1), px.min(-1)
+                    return ((mx - mn) / np.maximum(mx, 1)).mean() < 0.22 and mx.mean() > 90
+                best = [t for t, _ in sorted(pure_of["rock"], key=lambda e: -e[1]) if _grey(t)][:12]
+                sq = []
+                for t in best:
+                    a = _UO.land_art(t)
+                    if a is not None:
+                        sq.append(np.array(Image.fromarray(np.asarray(diamond_to_square(a))[..., :3].astype(np.uint8)).resize((MAT_PX // 8, MAT_PX // 8), Image.LANCZOS)))
+                if sq:
+                    rng = np.random.RandomState(11)
+                    mo = np.zeros((MAT_PX, MAT_PX, 3), np.float32)
+                    for ty in range(8):
+                        for tx in range(8):
+                            tile = sq[rng.randint(len(sq))]
+                            mo[ty * 64:(ty + 1) * 64, tx * 64:(tx + 1) * 64] = tile
+                    from PIL import ImageFilter as _IF
+                    im = np.array(Image.fromarray(mo.astype(np.uint8)).filter(_IF.GaussianBlur(1.2))).astype(np.float32)
             im8 = Image.fromarray(np.clip(np.asarray(im, np.float32), 0, 255).astype(np.uint8))
             if c not in UO_ONLY and c not in SOLID:
                 from PIL import ImageFilter
@@ -299,7 +324,7 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
         params = {}
         for c in LAYER_ORDER:
             tpp, par = MATERIAL_PARAMS.get(c, (2, 0.0))
-            if c not in ("paved", "wood_floor", "cliff"):
+            if c not in ("paved", "wood_floor", "cliff", "rock"):
                 tpp = round(tpp * BIG, 2)
             params[c] = {"tiles_per_photo": tpp, "parallax": par}
             if c in CLASS_ORDER:

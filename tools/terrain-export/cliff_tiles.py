@@ -79,6 +79,51 @@ def main():
             for k in ("corner_N", "corner_E", "corner_S", "corner_W"):
                 if r[k] == "obsidian":
                     r[k] = "paved"
+    # Forest/jungle tiles that are really forest-to-stone: judged per corner from how grey the art is there.
+    yy, xx = np.mgrid[0:P, 0:P]
+    dx, dy = xx - 21.5, yy - 21.5
+    quad = {"N": (dy < 0) & (abs(dx) < -dy), "E": (dx > 0) & (abs(dy) < dx),
+            "S": (dy > 0) & (abs(dx) < dy), "W": (dx < 0) & (abs(dy) < -dx)}
+    for r in rows:
+        t = int(r["tile_id"])
+        if not 0xEC <= t <= 0x107:
+            continue
+        a = uo.land_art(t)
+        if a is None:
+            continue
+        m = a[..., 3] > 0
+        rgb = a[..., :3].astype(float)
+        changed = False
+        for k, q in quad.items():
+            px = rgb[q & m]
+            if len(px) == 0:
+                continue
+            mx, mn = px.max(-1), px.min(-1)
+            sat = ((mx - mn) / np.maximum(mx, 1)).mean()
+            if sat < 0.55 and r["corner_" + k] in ("forest", "jungle", "grass"):
+                r["corner_" + k] = "rock"
+                changed = True
+        # Stone usually fills a whole half (two corners): find the greyest half and take both its corners.
+        hp = halves(m.shape)
+        best = None
+        for corners, h in hp.items():
+            a1, a2 = rgb[h & m], rgb[~h & m]
+            if len(a1) == 0 or len(a2) == 0:
+                continue
+            s1 = ((a1.max(-1) - a1.min(-1)) / np.maximum(a1.max(-1), 1)).mean()
+            s2 = ((a2.max(-1) - a2.min(-1)) / np.maximum(a2.max(-1), 1)).mean()
+            if s2 - s1 > 0.22 and s1 < 0.62 and (best is None or s2 - s1 > best[0]):
+                best = (s2 - s1, corners)
+        if best:
+            for k in best[1]:
+                if r["corner_" + k] in ("forest", "jungle", "grass"):
+                    r["corner_" + k] = "rock"
+                    changed = True
+        if changed:
+            cs = {r["corner_" + k] for k in "NESW"}
+            if cs != {r["class"]}:
+                r["kind"] = "transition"
+            print(f"{t:#05x} forest-to-stone corners: {[r['corner_' + k] for k in 'NESW']}")
     with open(args.classes, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
