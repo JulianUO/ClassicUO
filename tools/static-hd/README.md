@@ -72,3 +72,19 @@ A new style is a `Style(...)` entry; the knobs are documented on the dataclass.
   segments (the 5 px wall end) get less detail.
 * Nothing here restyles land tiles; the preview styles them on demand only to have
   something under the statics.
+
+## AI variant (`ai_upscale.py`)
+
+Same inputs and outputs, but the upscaling is a neural net (Real-ESRGAN, two 4x passes
+resampled to 8x) instead of `hd_engine`. Needs `torch` and the weights from the
+Real-ESRGAN releases (`RealESRGAN_x4plus_anime_6B.pth`, `RealESRGAN_x4plus.pth`).
+
+```
+python ai_upscale.py --src out/bank/src --weights RealESRGAN_x4plus_anime_6B.pth --blocks 6 --out out/bank/ai_anime
+python ai_upscale.py --src out/bank/src --weights RealESRGAN_x4plus.pth --blocks 23 --out out/bank/ai_plus
+```
+
+Runs on a 4-core CPU in about 1 min (anime) / 3 min (x4plus) for the bank. Trade-offs vs
+the classic pipeline: richer, more illustrated detail, but colours drift (browner), each
+sprite is hallucinated on its own so wall pieces and floor tiles do not tile seamlessly,
+and there are no height/normal maps.
