@@ -824,6 +824,10 @@ async function main() {
               if (shore) land += (uAmbSky + uSunCol * 0.4) * near * (0.55 + 0.45 * sin(c.x * 9.0 + c.y * 7.0 + uTime * 1.5)) * 0.5;   // foam on the waterline
             }
             col = toSrgb(aces(land));
+            // Grade: a little more colour and an S-curve, so the day reads vivid and punchy, not flat.
+            float lumG = dot(col, vec3(0.299, 0.587, 0.114));
+            col = mix(vec3(lumG), col, 1.35);
+            col = clamp((col - 0.5) * 1.18 + 0.5 - 0.02, 0.0, 1.0);
             float lum = dot(col, vec3(0.299, 0.587, 0.114));
             col = mix(vec3(lum), col, 0.75);
           }
