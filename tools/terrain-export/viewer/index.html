@@ -87,6 +87,10 @@
       <button id="modeTyp" aria-pressed="false" title="Debug view: each sector coloured by the terrain type it is mapped to, no textures">Types</button>
     </div>
   </div>
+  <div class="row">
+    <span class="label">Rock texture</span>
+    <select id="rockSel" aria-label="Rock texture"><option value="rock">Default</option><option value="rock_a">A · boulder</option><option value="rock_b">B · gravel</option><option value="rock_c">C · weathered</option></select>
+  </div>
   <div class="row" id="legend" hidden>
     <span class="label">Terrain type · click to isolate</span>
     <div id="legendRows"></div>
@@ -341,6 +345,7 @@ async function main() {
   const prio = classOrder.map(c => Math.max(0, prioList.indexOf(c)) / (prioList.length - 1));
   const waterIdx = classOrder.indexOf('water');
   const layerArr = classOrder.map(layerOf);
+  const rockAlts = ['rock', 'rock_a', 'rock_b', 'rock_c'].filter(n => layers.includes(n));
   const WALL_SRC = { wall_earth: 'dirt', wall_sand: 'sand', wall_rock: 'rock', wall_bluff: 'cliff' };
   const wallArr = classOrder.map(c => layerOf(WALL_SRC[M.params[c].wall] || M.params[c].wall));
   const fringeArr = classOrder.map(c => M.params[c].fringe || 0);
@@ -1044,6 +1049,11 @@ async function main() {
   $('smooth').onchange = (e) => { useSmooth = e.target.checked; applyHeights(); };
   $('tod').oninput = (e) => setTime(+e.target.value);
   $('lvl').oninput = () => setTime(lastTime);
+  $('rockSel').onchange = (e) => {
+    const li = layers.indexOf(e.target.value); if (li < 0) return;
+    ['rock'].forEach(n => { const ci = classOrder.indexOf(n); if (ci >= 0) mat.uniforms.uLayer.value[ci] = li; });
+    mat.uniforms.uWallRock.value = li;
+  };
   $('waterStyle').onchange = (e) => { mat.uniforms.uWaterStyle.value = e.target.checked ? 1 : 0; };
   $('grid').onchange = (e) => { mat.uniforms.uGrid.value = e.target.checked ? 1 : 0; };
 

@@ -53,7 +53,8 @@ MAT_TILES = 8           # UO texmaps (64 px) are tiled 8 x 8 into a colour layer
 MAT_PX = 512            # colour layers, one per terrain (JPEG)
 NOR_PX = 256            # normal + height layers (PNG): R, G = normal x, y; B = height
 WALL_LAYERS = ["wall_earth", "wall_sand", "wall_rock", "wall_bluff"]
-LAYER_ORDER = CLASS_ORDER + WALL_LAYERS
+ROCK_ALTS = ["rock_a", "rock_b", "rock_c"]   # alternative mountain stones, picked in the viewer
+LAYER_ORDER = CLASS_ORDER + WALL_LAYERS + ROCK_ALTS
 # Per material, what the viewer needs:
 #   tiles_per_photo  cells one copy of the photo covers (stones, blades and pebbles come out
 #                    the size UO draws them; not the photo's real-world size)
@@ -66,12 +67,13 @@ MATERIAL_PARAMS = {
     "cave": (2, 0.02), "snow": (4, 0.008), "swamp": (2, 0.012), "paved": (3, 0.03),
     "wood_floor": (1, 0.01), "obsidian": (2, 0.015), "cliff": (8, 0.0),
     "wall_earth": (2, 0), "wall_sand": (2, 0), "wall_rock": (2, 0), "wall_bluff": (2, 0),
+    "rock_a": (8, 0.02), "rock_b": (8, 0.02), "rock_c": (8, 0.02),
 }
 WALL_OF = {"grass": "wall_earth", "forest": "wall_earth", "jungle": "wall_earth", "dirt": "wall_earth",
            "furrows": "wall_earth", "swamp": "wall_earth", "sand": "wall_sand", "seabed": "wall_sand", "cliff": "wall_bluff"}
 FRINGE = {"grass", "forest", "jungle"}
 # After matching UO's palette, how much colour to keep (1 = as matched). UO's paving is dull grey.
-SATURATION = {"paved": 0.5, "grass": 0.92, "forest": 0.9, "wall_sand": 0.7, "wall_earth": 0.75, "rock": 0.8, "wall_rock": 0.6}
+SATURATION = {"rock_a": 0.9, "rock_b": 0.9, "rock_c": 0.9, "paved": 0.5, "grass": 0.92, "forest": 0.9, "wall_sand": 0.7, "wall_earth": 0.75, "rock": 0.9, "wall_rock": 0.6}
 # Walls borrow the palette of the terrain they stand under, only partly, so the strata survive.
 WALL_REF = {"wall_earth": "dirt", "wall_sand": "sand", "wall_rock": "rock", "wall_bluff": "cliff"}
 WALL_MATCH = 0.85   # cliffs are made of the ground they stand under: same palette as its surface
@@ -211,6 +213,18 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
         for i, c in enumerate(LAYER_ORDER):
             ref_cls = WALL_REF.get(c, c)
             ref = class_reference(pure_of.get(ref_cls, []), land)
+            if c == "rock" or c in ROCK_ALTS:
+                # Mountains are grey stone: take the palette only from UO's grey stone tiles, not the mossy ones.
+                gp = []
+                for t, _ in pure_of.get("rock", []):
+                    a = _UO.land_art(t) if _UO is not None else None
+                    if a is None:
+                        continue
+                    px = a[a[..., 3] > 0][:, :3].astype(float)
+                    if ((px.max(-1) - px.min(-1)) / np.maximum(px.max(-1), 1)).mean() < 0.2 and px.max(-1).mean() > 90:
+                        gp.append(px)
+                if gp:
+                    ref = np.concatenate(gp)
             if c in ("wall_bluff", "cliff") and _UO is not None:
                 px = []
                 for t in BLUFF_TILES:
