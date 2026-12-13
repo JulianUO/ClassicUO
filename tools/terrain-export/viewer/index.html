@@ -1052,8 +1052,17 @@ async function main() {
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.generateMipmaps = true;
     tex.needsUpdate = true;
+    // Same pages with smooth filtering, for HD sprites (scale > 1); the originals stay crisp.
+    const texHD = new THREE.DataArrayTexture(all, P, P, spr.pages);
+    texHD.colorSpace = THREE.NoColorSpace;
+    texHD.magFilter = THREE.LinearFilter;
+    texHD.minFilter = THREE.LinearMipmapLinearFilter;
+    texHD.generateMipmaps = true;
+    texHD.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    texHD.needsUpdate = true;
     const bytes = Uint8Array.from(atob(data.base64), c => c.charCodeAt(0));
     staticsData = { dv: new DataView(bytes.buffer), n: data.count, spr: spr.sprites, P, tex };
+    const nHD = spr.sprites.filter(s => (s[6] || 1) > 1).length;
     const n = data.count;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3));
@@ -1069,6 +1078,12 @@ async function main() {
       idx.set([b, b + 1, b + 2, b, b + 2, b + 3], i * 6);
     }
     geo.setAttribute('uvp', new THREE.BufferAttribute(uvp, 3));
+    const hdA = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const sc = staticsData.spr[staticsData.dv.getUint16(i * 10, true)][6] || 1;
+      hdA.set([sc > 1 ? 1 : 0, sc > 1 ? 1 : 0, sc > 1 ? 1 : 0, sc > 1 ? 1 : 0], i * 4);
+    }
+    geo.setAttribute('hd', new THREE.BufferAttribute(hdA, 1));
     const cellA = new Float32Array(n * 8);
     for (let i = 0; i < n; i++) {
       const x = staticsData.dv.getInt16(i * 10 + 2, true) + 1, y = staticsData.dv.getInt16(i * 10 + 4, true) + 1;
@@ -1078,17 +1093,17 @@ async function main() {
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     const smat = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
-      uniforms: { ...L, uPages: { value: tex }, uMode: mat.uniforms.uMode },
+      uniforms: { ...L, uPages: { value: tex }, uPagesHD: { value: texHD }, uMode: mat.uniforms.uMode },
       vertexShader: /* glsl */`
-        in vec3 uvp; in vec2 cell; out vec3 vUv; out vec2 vCell;
-        void main() { vUv = uvp; vCell = cell; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        in vec3 uvp; in vec2 cell; in float hd; out vec3 vUv; out vec2 vCell; out float vHD;
+        void main() { vUv = uvp; vCell = cell; vHD = hd; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */`
         precision highp float; precision highp sampler2DArray;
-        in vec3 vUv; in vec2 vCell; uniform sampler2DArray uPages; uniform int uMode; out vec4 outColor;
+        in vec3 vUv; in vec2 vCell; in float vHD; uniform sampler2DArray uPages; uniform sampler2DArray uPagesHD; uniform int uMode; out vec4 outColor;
         LIGHT_GLSL
         void main() {
-          vec4 c = texture(uPages, vUv);
-          if (c.a < 0.5) discard;
+          vec4 c = mix(texture(uPages, vUv), texture(uPagesHD, vUv), vHD);
+          if (c.a < mix(0.5, 0.3, vHD)) discard;
           vec4 g = groundAt(vCell);
           vec3 col;
           if (uMode == 2) {
@@ -1106,7 +1121,7 @@ async function main() {
     staticsMesh.frustumCulled = false;
     scene.add(staticsMesh);
     placeStatics();
-    $('staticsNote').textContent = n.toLocaleString();
+    $('staticsNote').textContent = n.toLocaleString() + (nHD ? ` (${nHD} HD graphics)` : '');
   }
   function placeStatics() {
     if (!staticsMesh) return;
@@ -1116,7 +1131,7 @@ async function main() {
     for (let i = 0; i < n; i++) {
       const o = i * 10;
       const s = spr[dv.getUint16(o, true)];
-      const w = s[4], h = s[5];
+      const sc = s[6] || 1, w = s[4] / sc, h = s[5] / sc;   // HD sprites draw at their original size
       const x = dv.getInt16(o + 2, true), y = dv.getInt16(o + 4, true), z = dv.getInt8(o + 6), prio = dv.getUint8(o + 7);
       A.set((x + 1) * cellM, z * zM * hScale, (y + 1) * cellM)
         .addScaledVector(TOWARD, 0.04 + prio * 0.0015 + (i % 64) * 0.00001);

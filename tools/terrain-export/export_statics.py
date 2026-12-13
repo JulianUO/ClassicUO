@@ -9,6 +9,11 @@ Usage:
   python3 export_statics.py --uo "C:/Games/Ascension UO" --facet 0 \
       --region 1220,1390,512,512 --out out/britain
 Writes statics_page_<n>.png, statics_sprites.json, statics_data.json and lights.json.
+
+HD art: --hd <folder> --hd-scale 8 uses the sprites that tools/static-hd wrote
+(<folder>/<id:04x>.png, each exactly 8x its source canvas) for every graphic that has
+one; the rest keep their original art. Sprite rows then carry a 7th value, the scale,
+and the viewer draws them at the same size with the extra pixels.
 """
 
 from __future__ import annotations
@@ -47,12 +52,35 @@ def drawable(g: int, tile) -> bool:
     return not (tile.flags & S_NODIAGONAL)
 
 
+def bleed_edges(rgba: np.ndarray, steps: int = 24) -> np.ndarray:
+    """Spread the colour of opaque pixels into the transparent ones, so linear filtering
+    and mip-mapping never blend an edge with black."""
+    out = rgba.copy()
+    filled = out[..., 3] > 0
+    for _ in range(steps):
+        if filled.all():
+            break
+        acc = np.zeros(out.shape[:2] + (3,), np.float32)
+        cnt = np.zeros(out.shape[:2], np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            f = np.roll(filled, (dy, dx), (0, 1))
+            c = np.roll(out[..., :3], (dy, dx), (0, 1))
+            acc += c * f[..., None]
+            cnt += f
+        grow = ~filled & (cnt > 0)
+        out[grow, :3] = (acc[grow] / cnt[grow, None]).astype(np.uint8)
+        filled = filled | grow
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--uo", required=True)
     ap.add_argument("--facet", type=int, default=0)
     ap.add_argument("--region", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--hd", default="", help="folder of HD sprites from tools/static-hd (e.g. out/bank/relief)")
+    ap.add_argument("--hd-scale", type=int, default=8)
     args = ap.parse_args()
     rx, ry, rw, rh = (int(v) for v in args.region.split(","))
 
@@ -63,11 +91,18 @@ def main() -> None:
     st = st[keep]
 
     # Pack each graphic's art once (shelf packing, tallest first).
-    arts = {}
+    arts, scale = {}, {}
     for g in np.unique(st["id"]):
         a = static_art(uo, int(g))
-        if a is not None:
-            arts[int(g)] = a
+        if a is None:
+            continue
+        scale[int(g)] = 1
+        hd = os.path.join(args.hd, f"{int(g):04x}.png") if args.hd else ""
+        if hd and os.path.exists(hd):
+            h = np.array(Image.open(hd).convert("RGBA"))
+            if h.shape[:2] == (a.shape[0] * args.hd_scale, a.shape[1] * args.hd_scale):
+                a, scale[int(g)] = bleed_edges(h), args.hd_scale
+        arts[int(g)] = a
     order = sorted(arts, key=lambda g: -arts[g].shape[0])
     pages, sprites = [], {}
     page = None
@@ -75,6 +110,7 @@ def main() -> None:
     for g in order:
         a = arts[g]
         h, w = a.shape[:2]
+        gap = 1 if scale[g] == 1 else 2 * scale[g]       # HD sprites are mip-mapped: keep neighbours out
         if page is None or x + w > PAGE:
             x, y, shelf = 0, y + shelf, 0
         if page is None or y + h > PAGE:
@@ -82,9 +118,9 @@ def main() -> None:
             pages.append(page)
             x = y = shelf = 0
         page[y:y + h, x:x + w] = a
-        sprites[g] = [len(pages) - 1, x, y, w, h]
-        x += w + 1
-        shelf = max(shelf, h + 1)
+        sprites[g] = [len(pages) - 1, x, y, w, h, scale[g]]
+        x += w + gap
+        shelf = max(shelf, h + gap)
     for i, p in enumerate(pages):
         Image.fromarray(p).save(os.path.join(args.out, f"statics_page_{i}.png"), optimize=True)
 
