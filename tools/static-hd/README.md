@@ -97,6 +97,12 @@ grades it (desaturate, S-curve, dirty shadows, edge wear). Keeps UO's colours an
 and avoids the cartoon look of the raw AI output.
 
 ```
-python grim_hybrid.py --base out/bank/relief --detail out/bank/ai_plus --out out/bank/grim
+python grim_hybrid.py --base out/bank/relief --detail out/bank/ai_plus --out out/bank/grim \
+    --src out/bank/src --weights RealESRGAN_x4plus.pth --grout 0.55
 python export_statics.py ... --hd out/bank/grim
 ```
+
+* Wood (door posts, beams) is detected by colour and redrawn with a brown ramp, long grain, pores and dark edges.
+* Floor/roof diamonds (with `--src` + `--weights`): the tile is un-projected to a top-down square, made seamless,
+  upscaled twice by the net on a 3x3 mosaic, colour-matched to the original and laid over the whole tile.
+  `--grout` sets how much of the original dark grout stays (0 = texture edge to edge). About 4 min for the bank on CPU.
