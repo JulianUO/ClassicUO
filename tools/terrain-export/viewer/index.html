@@ -330,6 +330,8 @@ async function main() {
   const artfArr = classOrder.map(c => ARTIFICIAL.includes(c) ? 1 : 0);
   const rockArr = classOrder.map(c => ROCKISH.includes(c) ? 1 : 0);
   const wallRock = layerOf('wall_rock');
+  const wallSand = layerOf('wall_sand');
+  const clfArr = classOrder.map(c => c === 'cliff' ? 1 : 0);
   const tcBytes = new Uint8Array(nSlots * 4);
   catalog.forEach((e, i) => { if (e && e[2]) e[2].split('|').forEach((n, k) => { tcBytes[i * 4 + k] = Math.max(0, classOrder.indexOf(n)); }); });
   const tileCornerTex = new THREE.DataTexture(tcBytes, nSlots, 1, THREE.RGBAIntegerFormat, THREE.UnsignedByteType);
@@ -435,7 +437,7 @@ async function main() {
       uPrio: { value: prio }, uLayer: { value: layerArr }, uWallOf: { value: wallArr }, uFringe: { value: fringeArr },
       uScale: { value: scaleArr }, uPar: { value: parArr }, uTypeCol: { value: typeCol }, uHi: { value: -1 },
       uTileCorners: { value: tileCornerTex }, uUseTiles: { value: catalog.length ? 1 : 0 },
-      uArtf: { value: artfArr }, uRock: { value: rockArr }, uWallRock: { value: wallRock },
+      uArtf: { value: artfArr }, uRock: { value: rockArr }, uWallRock: { value: wallRock }, uWallSand: { value: wallSand }, uClf: { value: clfArr },
       uMode: { value: 2 }, uGrid: { value: 0 },
       uWaterField: { value: waterFieldTex }, uWaterCells: { value: waterCellsTex }, uWaterStyle: { value: hasWater ? 1 : 0 },
     },
@@ -455,7 +457,7 @@ async function main() {
       uniform int uWater; uniform int uHi;
       uniform float uPrio[NCLASS]; uniform float uLayer[NCLASS]; uniform float uWallOf[NCLASS]; uniform float uFringe[NCLASS];
       uniform float uScale[NLAYER]; uniform float uPar[NLAYER]; uniform vec3 uTypeCol[NCLASS];
-      uniform usampler2D uTileCorners; uniform int uUseTiles; uniform float uArtf[NCLASS]; uniform float uRock[NCLASS]; uniform float uWallRock;
+      uniform usampler2D uTileCorners; uniform int uUseTiles; uniform float uArtf[NCLASS]; uniform float uRock[NCLASS]; uniform float uWallRock; uniform float uWallSand; uniform float uClf[NCLASS];
       uniform vec2 uSize; uniform float uCell; uniform int uMode; uniform int uGrid;
       uniform sampler2D uWaterField; uniform sampler2D uWaterCells; uniform int uWaterStyle;
       LIGHT_GLSL
@@ -524,7 +526,7 @@ async function main() {
       // corners give every terrain a coverage at this pixel. The terrain with the best coverage,
       // priority and surface height wins outright: no blending, one terrain overlaps the other and
       // the border follows the stones, roots and grass of the material that is on top.
-      int ks[8]; float ws[8]; int nk; int gFringe; int gOwn; bool gStraight; bool gRockNear; float gMicro; float gWarp = 1.0;
+      int ks[8]; float ws[8]; int nk; int gFringe; int gOwn; bool gStraight; bool gRockNear; bool gClifNear; float gSteep; float gMicro; float gBig = 1.0; float gWarp = 1.0;
       void addClass(int k, float w) {
         for (int i = 0; i < 8; i++) { if (i < nk && ks[i] == k) { ws[i] += w; return; } }
         ks[nk] = k; ws[nk] = w; nk++;
@@ -535,6 +537,8 @@ async function main() {
         int c1 = int(k.r), c2 = int(k.g);
         // A natural tile never grows a border over its neighbour's man-made floor: it keeps its own terrain there.
         if (uUseTiles == 1) { if (uArtf[c1] > 0.5) c1 = gOwn; if (uArtf[c2] > 0.5) c2 = gOwn; }
+        // On a sheer face a sea vertex at the foot must not tint the wall: keep the tile's own land terrain.
+        if (gSteep > 0.5 && gOwn != uWater) { if (c1 == uWater) c1 = gOwn; if (c2 == uWater) c2 = gOwn; }
         addClass(c1, b * (1.0 - w2));
         if (k.g != k.r && w2 > 0.0) addClass(c2, b * w2);
       }
@@ -550,7 +554,7 @@ async function main() {
           mixedRock = rk && !(tc.x == tc.y && tc.y == tc.z && tc.z == tc.w);
         }
         gStraight = art;
-        gRockNear = mixedRock;
+        gRockNear = mixedRock; gClifNear = false;
         if (art || mixedRock) {
           // The original tile's own shape: its four corners, bilinear, no noise on man-made floors.
           addClass(int(tc.x), (1.0 - f.x) * (1.0 - f.y));
@@ -578,7 +582,7 @@ async function main() {
               // Stones, roots and blades shape the edge only when close enough to see them.
               float lay = uLayer[ks[i]];
               float scl = uScale[int(lay)];
-              sc += (matHeight(lay, c / scl, gcx / scl, gcy / scl) - 0.5) * 0.55 * gMicro * body;
+              sc += (matHeight(lay, c / (scl * gBig), gcx / (scl * gBig), gcy / (scl * gBig)) - 0.5) * 0.7 * gMicro * body;
             }
           }
           if (sc > s1) { s2 = s1; b2 = b1; s1 = sc; b1 = i; }
@@ -590,6 +594,7 @@ async function main() {
           if (i >= nk) break;
           if (uFringe[ks[i]] > 0.5 && ws[i] > fw) { fw = ws[i]; gFringe = ks[i]; }
           if (uRock[ks[i]] > 0.5 && ws[i] > 0.15) gRockNear = true;
+          if (uClf[ks[i]] > 0.5 && ws[i] > 0.1) gClifNear = true;
         }
         m = b2 >= 0 ? s1 - s2 : 1.0;
       }
@@ -704,8 +709,11 @@ async function main() {
         vec3 col;
         if (uMode >= 2) {
           int k1, k2; float m;
-          gMicro = smoothstep(30.0, 100.0, 1.0 / max(length(dx), 1e-4));   // 0 zoomed out ... 1 close
+          float ppc = 1.0 / max(length(dx), 1e-4);                           // pixels per cell
+          gMicro = smoothstep(8.0, 40.0, ppc);                               // fades only when really far out
+          gBig = clamp(90.0 / ppc, 1.0, 3.0);                                 // at game zoom the border detail is drawn bigger, so it still reads
           uvec4 tc = uUseTiles == 1 ? texelFetch(uTileCorners, ivec2(int(slot), 0), 0) : uvec4(0u);
+          gSteep = smoothstep(0.02, 0.1, 1.0 - gn.y);
           gWarp = 1.0 - smoothstep(0.04, 0.16, 1.0 - gn.y);   // no wobble on slopes: cliff lips stay clean
           surface(c, dx, dy, tc, k1, k2, m);
           float fwm = fwidth(m) + 1e-5;
@@ -763,7 +771,7 @@ async function main() {
             if (hasEdge && shore && !isWater) alb *= mix(0.55, 1.0, smoothstep(0.0, 0.25, m));   // wet shore
             // Cliffs: a sheer face is a wall material hanging down, with the grass fringe overhanging.
             if (wm > 0.0 && !isWater) {
-              float wl = gRockNear ? uWallRock : uWallOf[k1];
+              float wl = gRockNear ? uWallRock : gClifNear ? uWallSand : uWallOf[k1];
               vec3 wcol, wn; float wh;
               wallSample(wl, vPos, gn, gpx, gpy, wcol, wn, wh);
               float edge = wm + (wh - 0.5) * 0.45 * gMicro + (vnoise(c * 2.7) - 0.5) * 0.35;
@@ -828,7 +836,7 @@ async function main() {
         }
         if (uWaterStyle == 1 && uMode != 3) {
           vec4 wc = texelFetch(uWaterCells, ci, 0);
-          if (wc.r > 0.5) {
+          if (wc.r > 0.5 && (1.0 - gn.y) < 0.2) {
             vec4 wf = texture(uWaterField, (c + 0.5) / uVSize);
             vec4 w = customWater(c, wf.r, wf.g, wf.b, g.b);
             vec3 wcol = w.rgb * uTint + uLampCol * g.g * uLamp * 0.15 * w.a;
