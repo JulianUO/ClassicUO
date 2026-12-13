@@ -174,7 +174,12 @@ def plane_hd(filled: np.ndarray, n: int, style: Style, seed: int, light_xy=(-0.5
     """filled: float32 HxWx3 with no holes. Returns hi-res float rgb and extra maps."""
     r, ss, sr, it = style.denoise
     base = bilateral(filled, r, ss, sr, it)
-    detail = filled - base
+    # Stained glass: a mosaic of saturated cells. Denoising merges it into white, so keep it raw.
+    chroma0 = filled.max(-1) - filled.min(-1)
+    busy = np.abs(filled - gblur(filled, 1.0)).sum(-1)
+    gl = smoothstep(0.15, 0.6, gblur(smoothstep(40.0, 80.0, chroma0) * smoothstep(30.0, 60.0, gblur(busy, 1.0)), 1.2))
+    base = base * (1 - gl[..., None]) + filled * gl[..., None]
+    detail = (filled - base) * (1 - gl[..., None])
     img = shock(gblur(resize_ch(base, n), style.preblur * n), style.shock_iters, style.shock_sigma * n)
     hh, ww = img.shape[:2]
     chroma = img.max(-1) - img.min(-1)
