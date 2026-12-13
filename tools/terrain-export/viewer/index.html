@@ -1,0 +1,904 @@
+<title>Britain Terrain Viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+  /* Layout: full-bleed 3D canvas, one parchment-dark control card floating top-left, a tile readout bottom-left. Single dark look by choice. */
+  :root {
+    --ground: #12100d;
+    --panel: rgba(24, 21, 17, 0.86);
+    --line: #3a332a;
+    --ink: #ece4d4;
+    --muted: #a99d88;
+    --gold: #d2a54b;
+    --display: "Cinzel", "Trajan Pro", Georgia, serif;
+    --body: "IBM Plex Sans", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  [hidden] { display: none !important; }
+  body { background: var(--ground); color: var(--ink); font-family: var(--body); overflow: hidden; }
+  #view { position: fixed; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+  .card {
+    position: fixed; z-index: 2;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  #controls {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    left: max(16px, env(safe-area-inset-left, 0px));
+    width: min(290px, calc(100vw - 32px));
+    padding: 14px 16px; display: grid; gap: 12px;
+  }
+  h1 { margin: 0; font-family: var(--display); font-size: 17px; letter-spacing: 0.04em; color: var(--gold); font-weight: 600; text-wrap: balance; }
+  .sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .row { display: grid; gap: 6px; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg button {
+    flex: 1; padding: 7px 8px; background: transparent; color: var(--ink); border: 0;
+    font: 500 12.5px var(--body); cursor: pointer;
+  }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--gold); color: #1b150c; }
+  .seg button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+  .check input { accent-color: var(--gold); }
+  input[type=range] { width: 100%; accent-color: var(--gold); }
+  .rangehead { display: flex; justify-content: space-between; align-items: baseline; }
+  .val { font-family: var(--mono); font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  details summary { font-size: 12px; color: var(--muted); cursor: pointer; }
+  details p { font-size: 12px; color: var(--muted); margin: 6px 0 0; line-height: 1.45; }
+  #readout {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: max(16px, env(safe-area-inset-left, 0px));
+    padding: 10px 14px; font-family: var(--mono); font-size: 12.5px; line-height: 1.5;
+    max-width: calc(100vw - 32px); font-variant-numeric: tabular-nums;
+  }
+  #readout b { color: var(--gold); font-weight: 400; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.5) 100%); }
+  #status { position: fixed; inset: 0; display: grid; place-items: center; font-family: var(--display); color: var(--muted); letter-spacing: 0.06em; z-index: 1; pointer-events: none; }
+  @media (max-width: 520px) { #controls { padding: 12px; gap: 10px; } details { display: none; } }
+</style>
+
+<canvas id="view" aria-label="3D terrain of Britain, Felucca"></canvas>
+<div id="vignette" aria-hidden="true"></div>
+<div id="status">Loading Britain…</div>
+
+<section class="card" id="controls" aria-label="Viewer controls">
+  <div>
+    <h1>Britain · Felucca</h1>
+    <p class="sub" id="regionline">Land only, no statics</p>
+  </div>
+  <div class="row">
+    <span class="label">Textures</span>
+    <div class="seg" role="group" aria-label="Texture source">
+      <button id="modeArt" aria-pressed="false">Tile art</button>
+      <button id="modeTex" aria-pressed="false">Texmaps</button>
+      <button id="modeMod" aria-pressed="true">Modern</button>
+    </div>
+  </div>
+  <div class="row">
+    <div class="rangehead"><span class="label">Time of day</span><span class="val" id="tval">16:30</span></div>
+    <input id="tod" type="range" min="0" max="24" step="0.25" value="16.5" aria-label="Time of day">
+  </div>
+  <div class="row">
+    <div class="rangehead"><span class="label">Height scale</span><span class="val" id="hval">1.0×</span></div>
+    <input id="hscale" type="range" min="0.5" max="3" step="0.1" value="1" aria-label="Height scale">
+  </div>
+  <label class="check"><input id="smooth" type="checkbox" checked> Smooth heights</label>
+  <label class="check"><input id="grid" type="checkbox"> Show tile grid</label>
+  <label class="check"><input id="waterStyle" type="checkbox" checked> Custom water <span class="val" id="waterNote"></span></label>
+  <label class="check"><input id="statics" type="checkbox"> Draw statics <span class="val" id="staticsNote"></span></label>
+  <details>
+    <summary>How to move</summary>
+    <p>The camera is locked to the classic UO view. Drag or use the arrow keys to pan, scroll or pinch to zoom. Click the ground to read that tile.</p>
+    <p>Modern uses CC0 textures and normal maps from Poly Haven, blended across tile corners from the decoded terrain classes, lit by the sun or moon for the chosen time. Torches, braziers and fires light up at dusk.</p>
+  </details>
+</section>
+
+<div class="card" id="readout" aria-live="polite">Click the ground to read a tile</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const $ = (id) => document.getElementById(id);
+
+async function loadImageRGBA(url) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  return g.getImageData(0, 0, img.width, img.height);
+}
+
+// Re-pack an atlas grid (cols x rows of S px slots) into a texture array.
+function atlasToArray(imgData, slots, cols, S) {
+  const out = new Uint8Array(S * S * 4 * slots);
+  const W = imgData.width, src = imgData.data;
+  for (let i = 0; i < slots; i++) {
+    const ox = (i % cols) * S, oy = Math.floor(i / cols) * S;
+    for (let y = 0; y < S; y++) {
+      const s = ((oy + y) * W + ox) * 4;
+      out.set(src.subarray(s, s + S * 4), (i * S * S + y * S) * 4);
+    }
+  }
+  const t = new THREE.DataArrayTexture(out, S, S, slots);
+  t.format = THREE.RGBAFormat;
+  t.type = THREE.UnsignedByteType;
+  // Sample the sRGB bytes as-is and light them directly; the output is written as sRGB.
+  t.colorSpace = THREE.NoColorSpace;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+async function main() {
+  const [buf, tiles, artImg, texImg, manifest] = await Promise.all([
+    fetch('viewer_data.json').then(r => r.json()).then(j => Uint8Array.from(atob(j.base64), c => c.charCodeAt(0)).buffer),
+    fetch('viewer_tiles.json').then(r => r.json()),
+    loadImageRGBA('atlas.png'),
+    loadImageRGBA('atlas_texmap.png'),
+    fetch('manifest.json').then(r => r.json()),
+  ]);
+  const [matImg, vclassImg, norImg, lightList] = await Promise.all([
+    loadImageRGBA(manifest.blend.materials.file), loadImageRGBA('vertex_class.png'),
+    loadImageRGBA(manifest.blend.materials.normals),
+    fetch('lights.json').then(r => r.ok ? r.json() : { lights: [] }).then(j => j.lights).catch(() => []),
+  ]);
+
+  // Custom water (port of the client's Water.fx): per-cell water mask plus per-corner shore, clear-water and shadow fields.
+  const [waterFieldImg, waterCellsImg] = await Promise.all([
+    loadImageRGBA('water_field.png').catch(() => null), loadImageRGBA('water_cells.png').catch(() => null),
+  ]);
+
+  const dv = new DataView(buf);
+  const W = dv.getUint32(4, true), H = dv.getUint32(8, true);
+  const nSlots = dv.getUint32(12, true), cols = dv.getUint32(16, true);
+  const cellM = dv.getFloat32(20, true), zM = dv.getFloat32(24, true);
+  let off = 28;
+  const VW = W + 1, VH = H + 1;
+  const zRaw = new Int8Array(buf.slice(off, off + VW * VH)); off += VW * VH;
+  const slots = new Uint16Array(buf.slice(off, off + W * H * 2)); off += W * H * 2;
+
+  const R = manifest.region;
+  $('regionline').textContent = `Cells ${R.x}–${R.x + R.w}, ${R.y}–${R.y + R.h} · 1 cell = ${cellM} m · land only`;
+
+  // Smooth heights: like the client's 9-edge tweak, every tile is split 3 x 3 and the
+  // new points follow a Catmull-Rom curve THROUGH the original corner heights, so every
+  // bump, cliff and coastline from the map stays exactly where it was, only rounded.
+  const SUB = 3;
+  let smoothGeo = null, zFine = null;
+  function catmull(p0, p1, p2, p3, t) {
+    return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  }
+  function buildSmooth() {
+    const SW = W * SUB + 1, SH = H * SUB + 1;
+    const zAt = (x, y) => zRaw[Math.min(VH - 1, Math.max(0, y)) * VW + Math.min(VW - 1, Math.max(0, x))];
+    const rows = new Float32Array(VH * SW);  // pass 1: along x on every original row
+    for (let y = 0; y < VH; y++) for (let i = 0; i < SW; i++) {
+      const x = Math.floor(i / SUB), t = (i % SUB) / SUB;
+      rows[y * SW + i] = t === 0 ? zAt(x, y) : catmull(zAt(x - 1, y), zAt(x, y), zAt(x + 1, y), zAt(x + 2, y), t);
+    }
+    const rowAt = (y, i) => rows[Math.min(VH - 1, Math.max(0, y)) * SW + i];
+    zFine = new Float32Array(SW * SH);         // pass 2: along y
+    for (let j = 0; j < SH; j++) {
+      const y = Math.floor(j / SUB), t = (j % SUB) / SUB;
+      for (let i = 0; i < SW; i++) {
+        zFine[j * SW + i] = t === 0 ? rowAt(y, i) : catmull(rowAt(y - 1, i), rowAt(y, i), rowAt(y + 1, i), rowAt(y + 2, i), t);
+      }
+    }
+    const p = new Float32Array(SW * SH * 3);
+    for (let j = 0; j < SH; j++) for (let i = 0; i < SW; i++) {
+      const o = (j * SW + i) * 3;
+      p[o] = (i / SUB) * cellM; p[o + 2] = (j / SUB) * cellM;
+    }
+    const ix = new Uint32Array((SW - 1) * (SH - 1) * 6);
+    let n = 0;
+    for (let j = 0; j < SH - 1; j++) for (let i = 0; i < SW - 1; i++) {
+      const a = j * SW + i, b = a + 1, c = a + SW, d = c + 1;
+      ix[n++] = a; ix[n++] = c; ix[n++] = d; ix[n++] = a; ix[n++] = d; ix[n++] = b;
+    }
+    smoothGeo = new THREE.BufferGeometry();
+    smoothGeo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    smoothGeo.setIndex(new THREE.BufferAttribute(ix, 1));
+  }
+
+  // Geometry: one vertex per cell corner. Tile (x, y) spans vertices (x, y)..(x+1, y+1).
+  const pos = new Float32Array(VW * VH * 3);
+  for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
+    const i = (y * VW + x) * 3;
+    pos[i] = x * cellM; pos[i + 2] = y * cellM;
+  }
+  const idx = new Uint32Array(W * H * 6);
+  let k = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const a = y * VW + x, b = a + 1, c = a + VW, d = c + 1;
+    // Split along the diagonal with the smaller height difference.
+    if (Math.abs(zRaw[a] - zRaw[d]) <= Math.abs(zRaw[b] - zRaw[c])) {
+      idx.set([a, c, d, a, d, b], k);
+    } else {
+      idx.set([a, c, b, b, c, d], k);
+    }
+    k += 6;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+
+  let hScale = 1, useSmooth = true;
+  let mesh = null;
+  function applyHeights() {
+    let g = geo;
+    if (useSmooth) {
+      if (!smoothGeo) buildSmooth();
+      g = smoothGeo;
+      const p = g.attributes.position.array;
+      for (let i = 0; i < zFine.length; i++) p[i * 3 + 1] = zFine[i] * zM * hScale;
+    } else {
+      for (let i = 0; i < VW * VH; i++) pos[i * 3 + 1] = zRaw[i] * zM * hScale;
+    }
+    g.attributes.position.needsUpdate = true;
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    g.computeBoundingBox();
+    if (mesh) mesh.geometry = g;
+  }
+  applyHeights();
+
+  const slotTex = new THREE.DataTexture(slots, W, H, THREE.RedIntegerFormat, THREE.UnsignedShortType);
+  slotTex.internalFormat = 'R16UI';
+  slotTex.minFilter = slotTex.magFilter = THREE.NearestFilter;
+  slotTex.needsUpdate = true;
+
+  const hasWater = !!(waterFieldImg && waterCellsImg);
+  const mkWaterTex = (img, filter) => {
+    const t = new THREE.DataTexture(img ? new Uint8Array(img.data.buffer) : new Uint8Array(4), img ? img.width : 1, img ? img.height : 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.minFilter = t.magFilter = filter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t;
+  };
+  const waterFieldTex = mkWaterTex(hasWater ? waterFieldImg : null, THREE.LinearFilter);
+  const waterCellsTex = mkWaterTex(hasWater ? waterCellsImg : null, THREE.NearestFilter);
+  if (!hasWater) $('waterStyle').disabled = true;
+
+  const flags = new Uint8Array(nSlots);
+  tiles.forEach((t, i) => { flags[i] = t[2]; });
+  const flagTex = new THREE.DataTexture(flags, nSlots, 1, THREE.RedIntegerFormat, THREE.UnsignedByteType);
+  flagTex.internalFormat = 'R8UI';
+  flagTex.minFilter = flagTex.magFilter = THREE.NearestFilter;
+  flagTex.needsUpdate = true;
+
+  const classOrder = manifest.blend.class_order;
+  const vclass = new Uint8Array(VW * VH);
+  const vblend = new Uint8Array(VW * VH * 4);
+  for (let i = 0; i < VW * VH; i++) {
+    vclass[i] = vclassImg.data[i * 4];
+    vblend.set(vclassImg.data.subarray(i * 4, i * 4 + 4), i * 4);
+  }
+  // RGBA8UI: R main class, G second class, B second class weight (0..255).
+  const vclassTex = new THREE.DataTexture(vblend, VW, VH, THREE.RGBAIntegerFormat, THREE.UnsignedByteType);
+  vclassTex.internalFormat = 'RGBA8UI';
+  vclassTex.minFilter = vclassTex.magFilter = THREE.NearestFilter;
+  vclassTex.needsUpdate = true;
+  const MP = manifest.blend.materials.layer_px;
+  const matArr = atlasToArray(matImg, classOrder.length, 1, MP);
+  const norArr = atlasToArray(norImg, classOrder.length, 1, MP);
+  for (const t of [matArr, norArr]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  const prioList = manifest.blend.materials.priority || classOrder;
+  const prio = classOrder.map(c => Math.max(0, prioList.indexOf(c)) / (prioList.length - 1));
+  const waterIdx = classOrder.indexOf('water');
+
+  const S = manifest.atlas.slot_px;
+  const artArr = atlasToArray(artImg, nSlots, cols, S);
+  const texArr = atlasToArray(texImg, nSlots, cols, S);
+
+  // Ground light, one texel per map vertex: R = ambient occlusion from the original
+  // heights (hollows and the foot of cliffs get less sky), G = torch and fire light,
+  // B = sunlit (0 where a hill or cliff casts a shadow for the current sun).
+  const ground = new Uint8Array(VW * VH * 4);
+  {
+    const RAD = 4;
+    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
+      const h = zRaw[y * VW + x];
+      let occ = 0, n = 0;
+      for (let dy = -RAD; dy <= RAD; dy++) for (let dx = -RAD; dx <= RAD; dx++) {
+        const d = Math.hypot(dx, dy);
+        if (d === 0 || d > RAD) continue;
+        const xx = Math.min(VW - 1, Math.max(0, x + dx)), yy = Math.min(VH - 1, Math.max(0, y + dy));
+        const rise = (zRaw[yy * VW + xx] - h) * zM / (d * cellM);
+        occ += Math.max(0, Math.atan(rise)) / (Math.PI / 2); n++;
+      }
+      ground[(y * VW + x) * 4] = Math.round(255 * Math.max(0.35, 1 - 1.6 * occ / n));
+    }
+    const LR = 6;
+    const lamp = new Float32Array(VW * VH);
+    for (const [lx, ly] of lightList) {
+      for (let dy = -LR; dy <= LR; dy++) for (let dx = -LR; dx <= LR; dx++) {
+        const x = lx + 1 + dx, y = ly + 1 + dy;
+        if (x < 0 || y < 0 || x >= VW || y >= VH) continue;
+        const t = Math.max(0, 1 - Math.hypot(dx, dy) / LR);
+        lamp[y * VW + x] += t * t;
+      }
+    }
+    for (let i = 0; i < VW * VH; i++) { ground[i * 4 + 1] = Math.round(255 * Math.min(1, lamp[i])); ground[i * 4 + 2] = 255; }
+  }
+  const groundTex = new THREE.DataTexture(ground, VW, VH, THREE.RGBAFormat, THREE.UnsignedByteType);
+  groundTex.minFilter = groundTex.magFilter = THREE.LinearFilter;
+  groundTex.colorSpace = THREE.NoColorSpace;
+  groundTex.needsUpdate = true;
+  // Terrain shadows: march from each vertex toward the sun over the original heights.
+  function castShadows(dir) {
+    const elev = Math.asin(Math.min(1, Math.max(-1, dir.y)));
+    const hx = dir.x, hz = dir.z, hl = Math.hypot(hx, hz) || 1;
+    const sx = hx / hl, sy = hz / hl, rise = Math.tan(Math.max(elev, 0.02)) * cellM / zM; // z per cell
+    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
+      const h0 = zRaw[y * VW + x] * hScale + 0.5;
+      let lit = 1;
+      for (let d = 0.75; d < 40; d += 0.75) {
+        const ray = h0 + d * rise * hScale / hScale;
+        if (ray > 127) break;
+        const xx = Math.round(x + sx * d), yy = Math.round(y + sy * d);
+        if (xx < 0 || yy < 0 || xx >= VW || yy >= VH) break;
+        const over = zRaw[yy * VW + xx] * hScale - ray;
+        if (over > 0) { lit = Math.min(lit, Math.max(0, 1 - over / 3)); if (lit === 0) break; }
+      }
+      ground[(y * VW + x) * 4 + 2] = Math.round(255 * lit);
+    }
+    groundTex.needsUpdate = true;
+  }
+
+  // Light shared by the terrain and the statics.
+  const L = {
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Vector3(1, 1, 1) },
+    uAmbSky: { value: new THREE.Vector3(0.4, 0.45, 0.55) }, uAmbGround: { value: new THREE.Vector3(0.2, 0.18, 0.15) },
+    uLampCol: { value: new THREE.Vector3(1.6, 0.85, 0.35) }, uLamp: { value: 0 },
+    uTint: { value: new THREE.Vector3(1, 1, 1) }, uExposure: { value: 0.65 },
+    uGround: { value: groundTex }, uVSize: { value: new THREE.Vector2(VW, VH) }, uTime: { value: 0 },
+  };
+  const LIGHT_GLSL = /* glsl */`
+    uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uAmbSky; uniform vec3 uAmbGround;
+    uniform vec3 uLampCol; uniform float uLamp; uniform vec3 uTint; uniform float uExposure;
+    uniform sampler2D uGround; uniform vec2 uVSize; uniform float uTime;
+    vec3 toLin(vec3 c) { return pow(c, vec3(2.2)); }
+    vec3 toSrgb(vec3 c) { return pow(c, vec3(1.0 / 2.2)); }
+    vec3 aces(vec3 x) { x *= uExposure; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+    vec4 groundAt(vec2 v) { return texture(uGround, (v + 0.5) / uVSize); }
+    vec3 lightAt(vec3 n, vec4 g) {
+      vec3 amb = mix(uAmbGround, uAmbSky, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
+      float sun = max(dot(n, uSunDir), 0.0) * g.b;
+      return amb * g.r + uSunCol * sun * mix(0.6, 1.0, g.r) + uLampCol * g.g * uLamp;
+    }`;
+
+  const mat = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms: {
+      ...L,
+      uArt: { value: artArr }, uTex: { value: texArr },
+      uSlots: { value: slotTex }, uFlags: { value: flagTex },
+      uSize: { value: new THREE.Vector2(W, H) }, uCell: { value: cellM },
+      uVClass: { value: vclassTex }, uMat: { value: matArr }, uNor: { value: norArr }, uWater: { value: waterIdx },
+      uPrio: { value: prio }, uMatTiles: { value: manifest.blend.materials.tiles_per_layer || 2 },
+      uMode: { value: 2 }, uGrid: { value: 0 },
+      uWaterField: { value: waterFieldTex }, uWaterCells: { value: waterCellsTex }, uWaterStyle: { value: hasWater ? 1 : 0 },
+    },
+    vertexShader: /* glsl */`
+      out vec3 vPos; out vec3 vNormal;
+      void main() {
+        vPos = position; vNormal = normal;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      precision highp float; precision highp int;
+      precision highp sampler2DArray; precision highp usampler2D;
+      in vec3 vPos; in vec3 vNormal;
+      uniform sampler2DArray uArt; uniform sampler2DArray uTex;
+      uniform usampler2D uSlots; uniform usampler2D uFlags;
+      uniform usampler2D uVClass; uniform sampler2DArray uMat; uniform sampler2DArray uNor; uniform int uWater;
+      uniform float uPrio[NCLASS]; uniform float uMatTiles;
+      uniform vec2 uSize; uniform float uCell; uniform int uMode; uniform int uGrid;
+      uniform sampler2D uWaterField; uniform sampler2D uWaterCells; uniform int uWaterStyle;
+      LIGHT_GLSL
+      out vec4 outColor;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+      }
+      // Modern look. Each vertex carries up to two terrains and a weight. The four
+      // corners give each terrain a coverage at this pixel; the terrain with the best
+      // coverage + priority + noise wins, and a ragged band blends with the runner-up.
+      int ks[8]; float ws[8]; int nk;
+      void addClass(int k, float w) {
+        for (int i = 0; i < 8; i++) { if (i < nk && ks[i] == k) { ws[i] += w; return; } }
+        ks[nk] = k; ws[nk] = w; nk++;
+      }
+      void addCorner(ivec2 v, float b) {
+        uvec4 k = texelFetch(uVClass, clamp(v, ivec2(0), ivec2(uSize)), 0);
+        float w2 = float(k.b) / 255.0;
+        addClass(int(k.r), b * (1.0 - w2));
+        if (k.g != k.r) addClass(int(k.g), b * w2);
+      }
+      vec3 modern(vec2 c, out float wet, out vec3 nrm) {
+        nk = 0;
+        ivec2 v0 = ivec2(floor(c));
+        vec2 f = fract(c);
+        addCorner(v0, (1.0 - f.x) * (1.0 - f.y));
+        addCorner(v0 + ivec2(1, 0), f.x * (1.0 - f.y));
+        addCorner(v0 + ivec2(0, 1), (1.0 - f.x) * f.y);
+        addCorner(v0 + ivec2(1, 1), f.x * f.y);
+        float nz = vnoise(c * 1.3) * 0.6 + vnoise(c * 4.1 + 17.0) * 0.4;
+        int b1 = 0, b2 = -1; float s1 = -9.0, s2 = -9.0;
+        for (int i = 0; i < 8; i++) {
+          if (i >= nk) break;
+          float sc = ws[i] + 0.18 * uPrio[ks[i]] + (nz - 0.5) * 0.55 * min(ws[i] * 4.0, 1.0);
+          if (sc > s1) { s2 = s1; b2 = b1; s1 = sc; b1 = i; }
+          else if (sc > s2) { s2 = sc; b2 = i; }
+        }
+        vec2 uv = c / uMatTiles;
+        vec2 gx = dFdx(uv), gy = dFdy(uv);
+        float t = b2 < 0 ? 1.0 : smoothstep(0.0, 0.08, s1 - s2);
+        vec3 a = textureGrad(uMat, vec3(uv, float(ks[b1])), gx, gy).rgb;
+        vec3 na = textureGrad(uNor, vec3(uv, float(ks[b1])), gx, gy).rgb;
+        vec3 b = a, nb = na;
+        if (b2 >= 0) {
+          b = textureGrad(uMat, vec3(uv, float(ks[b2])), gx, gy).rgb;
+          nb = textureGrad(uNor, vec3(uv, float(ks[b2])), gx, gy).rgb;
+        }
+        wet = (ks[b1] == uWater ? 1.0 : 0.0) * t + (b2 >= 0 && ks[b2] == uWater ? 1.0 - t : 0.0);
+        float m = 0.5 + 0.5 * t;
+        nrm = mix(nb, na, m) * 2.0 - 1.0;
+        return mix(b, a, m);
+      }
+
+      // ---- Custom water: port of ClassicUO.Renderer/shaders/Water.fx -------------------
+      // Tile space: x, y along the map, z up. Three kinds of water blend continuously:
+      // sea (map water tiles), traditional static water (harbours, lakes) and clear water (rivers).
+      const vec4 W_SHORE_FADE = vec4(0.10, 0.22, 1.818, 2.35);   // edge fade, foam amount, foam falloff, foam speed
+      const vec4 W_SHORE_RIM = vec4(0.10, 0.04, 0.10, 0.68);     // crisp UO foam line: amount, distance, thickness, wobble
+      const vec4 W_SURF = vec4(1.0, 0.75, 1.0, 1.0);             // opacity, waves, caustics, specular
+      const vec2 W_SURF2 = vec2(1.0, 0.75);                      // sky reflection, rim brightness
+      vec2 wWave(vec2 p, vec2 dir, float freq, float speed, float amp) {
+        float ph = dot(dir, p) * freq + uTime * speed;
+        return dir * (cos(ph) * (1.0 + 0.35 * sin(ph)) * amp * freq);
+      }
+      vec2 wGradient(vec2 p) {
+        vec2 warp = vec2(
+          sin(p.y * 1.9 + uTime * 0.70) + 0.40 * sin(p.x * 3.1 - uTime * 0.95),
+          cos(p.x * 1.7 - uTime * 0.60) + 0.40 * cos(p.y * 2.9 + uTime * 0.85));
+        p += warp * 0.28;
+        vec2 g = vec2(0.0);
+        g += wWave(p, vec2( 0.939,  0.342), 2.30, 1.25, 0.065);
+        g += wWave(p, vec2(-0.380,  0.925), 3.50, 1.65, 0.045);
+        g += wWave(p, vec2( 0.766, -0.643), 5.20, 2.10, 0.030);
+        g += wWave(p, vec2(-0.924, -0.383), 8.00, 2.65, 0.018);
+        g += wWave(p, vec2( 0.383,  0.924), 12.0, 3.30, 0.012);
+        return g;
+      }
+      float wCaustic(vec2 p) {
+        vec2 q = p * 1.8;
+        float a = sin(q.x * 2.0 + uTime * 1.10) + sin(q.y * 1.8 - uTime * 0.90)
+                + sin((q.x + q.y) * 1.4 + uTime * 0.75) + sin((q.x - q.y) * 2.2 - uTime * 0.60);
+        return pow(clamp(1.0 - abs(sin(a * 1.05)), 0.0, 1.0), 7.0);
+      }
+      // Returns premultiplied water colour (sRGB, as the client writes it) in rgb and coverage in a.
+      vec4 customWater(vec2 p, float shore, float clearWater, float shadow, float sunlit) {
+        vec2 g = wGradient(p) * W_SURF.y;
+        vec3 N = normalize(vec3(-g.x, -g.y, 1.0));
+        const vec3 V = vec3(0.5121, 0.5121, 0.6891);
+        vec3 L = normalize(vec3(-0.45, -0.30, 0.84));
+        float NdotV = clamp(dot(N, V), 0.0, 1.0);
+        float fresnel = 0.04 + 0.35 * pow(1.0 - NdotV, 3.0);
+        float diffuse = 0.82 + 0.30 * dot(N, L);
+
+        float depth01 = smoothstep(0.0, 1.0, shore);
+        vec3 mapColor = mix(vec3(0.040, 0.280, 0.440), vec3(0.032, 0.210, 0.360), clamp(depth01 * 1.4, 0.0, 1.0));
+        mapColor = mix(mapColor, vec3(0.024, 0.145, 0.280), clamp(depth01 * 1.4 - 0.4, 0.0, 1.0)) * diffuse;
+        float mapAlpha = mix(0.88, 0.98, smoothstep(0.04, 0.35, shore));
+
+        vec3 tradColor = mix(vec3(0.045, 0.310, 0.460), vec3(0.030, 0.220, 0.360), smoothstep(0.0, 0.75, shore)) * diffuse;
+        float tradAlpha = mix(0.88, 0.96, smoothstep(0.04, 0.40, shore));
+
+        vec3 clearColor = mix(vec3(0.055, 0.380, 0.480), vec3(0.036, 0.270, 0.400), smoothstep(0.0, 0.70, shore)) * diffuse;
+        float clearAlpha = mix(0.80, 0.92, smoothstep(0.04, 0.40, shore));
+
+        vec2 uvn = vec2(
+          sin(p.x * 0.45 + p.y * 0.35 + uTime * 0.25) * 0.08 + sin(p.y * 0.9 - uTime * 0.35) * 0.03,
+          cos(p.x * 0.35 - p.y * 0.45 - uTime * 0.20) * 0.08 + cos(p.x * 0.8 + uTime * 0.30) * 0.03);
+        float cw = clamp(clearWater + uvn.x + uvn.y, 0.0, 1.0);
+        vec3 color; float alpha;
+        if (cw < 0.5) {
+          float t = smoothstep(0.0, 1.0, cw * 2.0);
+          color = mix(mapColor, tradColor, t); alpha = mix(mapAlpha, tradAlpha, t);
+        } else {
+          float t = smoothstep(0.0, 1.0, (cw - 0.5) * 2.0);
+          color = mix(tradColor, clearColor, t); alpha = mix(tradAlpha, clearAlpha, t);
+        }
+
+        float causticMask = clamp(cw * 0.85 + (1.0 - depth01) * 0.5, 0.0, 1.0);
+        color += wCaustic(p) * causticMask * 0.09 * W_SURF.z * mix(vec3(0.50, 0.80, 0.95), vec3(0.70, 0.99, 0.95), cw);
+        // The client only shades by statics; the viewer's terrain shadows (hills) add to it.
+        shadow = clamp(shadow + (1.0 - sunlit) * 0.35, 0.0, 1.0);
+        color *= 1.0 - 0.70 * shadow;
+
+        vec3 R = reflect(-L, N);
+        float specBase = pow(clamp(dot(R, V), 0.0, 1.0), 90.0);
+        float sparkleN = sin(p.x * 12.0 + uTime * 2.0) * cos(p.y * 12.0 - uTime * 1.7);
+        float sparkle = pow(clamp(sparkleN * 0.5 + 0.5, 0.0, 1.0), 5.0) * specBase;
+        float spec = (specBase * 0.40 + sparkle * 0.60) * 0.45 * W_SURF.w * (1.0 - 0.85 * shadow);
+        color = mix(color, vec3(0.55, 0.76, 0.95), clamp(fresnel * (0.35 + 0.65 * depth01) * W_SURF2.x, 0.0, 1.0));
+
+        float foamT = uTime * W_SHORE_FADE.w;
+        float foamNoise = sin(foamT * 1.5 + p.x * 2.8 + sin(p.y * 3.0)) * cos(foamT * 1.2 + p.y * 2.9);
+        float foam = exp(-shore * W_SHORE_FADE.z) * W_SHORE_FADE.y * clamp(foamNoise * 0.5 + 0.6, 0.0, 1.0);
+        color = mix(color, vec3(0.92, 0.96, 0.98), clamp(foam * (1.0 - 0.5 * shadow), 0.0, 1.0));
+
+        alpha = clamp(alpha * W_SURF.x, 0.0, 1.0) * smoothstep(0.0, max(W_SHORE_FADE.x, 0.001), shore);
+        vec3 rgb = color * alpha + spec * vec3(1.0, 0.96, 0.85) * alpha;
+
+        float wob = (sin(p.x * 3.1 + foamT * 0.9 + sin(p.y * 2.3)) * cos(p.y * 2.7 - foamT * 0.7)) * W_SHORE_RIM.w * 0.03;
+        float rimD = abs(shore - (W_SHORE_RIM.y + wob));
+        float rimT = max(W_SHORE_RIM.z, 0.001);
+        float rim = clamp((1.0 - smoothstep(rimT * 0.35, rimT, rimD)) * W_SHORE_RIM.x * (1.0 - 0.5 * shadow), 0.0, 1.0);
+        rgb = rgb * (1.0 - rim) + vec3(0.88, 0.94, 0.98) * W_SURF2.y * rim;
+        alpha = alpha * (1.0 - rim) + rim;
+        return vec4(rgb, alpha);
+      }
+      void main() {
+        vec2 c = vPos.xz / uCell;
+        ivec2 ci = clamp(ivec2(floor(c)), ivec2(0), ivec2(uSize) - 1);
+        uint slot = texelFetch(uSlots, ci, 0).r;
+        uint fl = texelFetch(uFlags, ivec2(int(slot), 0), 0).r;
+        vec2 f = fract(c);
+        vec2 dx = dFdx(c), dy = dFdy(c);
+        vec3 uvw = vec3(f, float(slot));
+        vec3 gn = normalize(vNormal);
+        vec4 g = groundAt(c);
+        vec3 col;
+        if (uMode == 2) {
+          // Real lighting: the photo's normal map on top of the terrain's own slope,
+          // lit in linear light by sky, sun or moon (with terrain shadows) and torches.
+          float wet; vec3 tn;
+          vec3 alb = toLin(modern(c, wet, tn));
+          vec3 T = normalize(vec3(1.0, 0.0, 0.0) - gn * gn.x);
+          vec3 B = cross(gn, T);
+          vec3 n = normalize(T * tn.x + B * tn.y + gn * max(tn.z, 0.2));
+          vec3 land = alb * lightAt(n, g);
+          if (wet > 0.0 && uWaterStyle == 0) {
+            float tm = uTime;
+            vec2 w = vec2(0.0);
+            w += vec2(1.0, 0.6) * cos(dot(c, vec2(1.0, 0.6)) * 2.1 + tm * 1.1) * 0.10;
+            w += vec2(-0.7, 1.0) * cos(dot(c, vec2(-0.7, 1.0)) * 3.7 + tm * 1.6) * 0.07;
+            w += vec2(0.4, -1.0) * cos(dot(c, vec2(0.4, -1.0)) * 7.3 + tm * 2.4) * 0.05;
+            w += (vec2(vnoise(c * 3.0 + tm * 0.4), vnoise(c * 3.0 + 31.0 - tm * 0.4)) - 0.5) * 0.25;
+            vec3 wn = normalize(vec3(-w.x, 1.0, -w.y));
+            vec3 V = normalize(vec3(1.0, 1.1, 1.0));
+            float fres = 0.04 + 0.96 * pow(1.0 - max(dot(wn, V), 0.0), 5.0);
+            vec3 deep = vec3(0.004, 0.018, 0.035);
+            vec3 body = mix(deep, alb * 0.35, 0.25) * (uAmbSky + uSunCol * 0.25);
+            vec3 hv = normalize(uSunDir + V);
+            float spec = pow(max(dot(wn, hv), 0.0), 90.0) * g.b;
+            vec3 water = body + uAmbSky * 0.5 * fres + uSunCol * spec * 1.2 + uLampCol * g.g * uLamp * 0.15;
+            land = mix(land, water, wet);
+          }
+          col = toSrgb(aces(land));
+          float lum = dot(col, vec3(0.299, 0.587, 0.114));
+          col = mix(vec3(lum), col, 0.75);
+        } else {
+          col = (uMode == 0 ? textureGrad(uArt, uvw, dx, dy) : textureGrad(uTex, uvw, dx, dy)).rgb;
+          if ((fl & 2u) != 0u) col = vec3(0.09, 0.08, 0.07);
+          // Classic modes: art as the client draws it, slopes shaded, tinted for the time of day.
+          float slope = clamp((1.0 - gn.y) * 6.0, 0.0, 1.0);
+          float light = mix(1.0, 0.55 + 0.6 * max(dot(gn, normalize(vec3(-0.45, 0.8, -0.4))), 0.0), slope);
+          if ((fl & 1u) != 0u && uWaterStyle == 0) {
+            float w = sin(c.x * 1.7 + uTime * 1.3) * sin(c.y * 1.3 - uTime * 0.9);
+            col *= 1.0 + 0.06 * w;
+            light = 1.0;
+          }
+          col *= light * uTint + uLampCol * g.g * uLamp * 0.35;
+        }
+        if (uWaterStyle == 1) {
+          vec4 wc = texelFetch(uWaterCells, ci, 0);
+          if (wc.r > 0.5) {
+            vec4 wf = texture(uWaterField, (c + 0.5) / uVSize);
+            vec4 w = customWater(c, wf.r, wf.g, wf.b, g.b);
+            vec3 wcol = w.rgb * uTint + uLampCol * g.g * uLamp * 0.15 * w.a;
+            col = col * (1.0 - w.a) + wcol;
+          }
+        }
+        if (uGrid == 1) {
+          vec2 gg = abs(f - 0.5);
+          vec2 fw = fwidth(c);
+          float edge = 1.0 - smoothstep(0.0, 1.2, min((0.5 - gg.x) / fw.x, (0.5 - gg.y) / fw.y));
+          col = mix(col, vec3(0.0), edge * 0.45);
+        }
+        outColor = vec4(col, 1.0);
+      }`.replace('NCLASS', String(classOrder.length)).replace('LIGHT_GLSL', LIGHT_GLSL),
+  });
+  mat.extensions = { derivatives: true };
+
+  // Time of day: the sun rises in the east (+x), crosses the south (+y) and sets in
+  // the west; at night a cool moon lights the land and torches come on.
+  const lerp3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function lightFor(h) {
+    const a = (h - 6) / 12 * Math.PI;
+    const e = Math.sin(a);
+    const day = sstep(-0.12, 0.3, e), sunI = sstep(-0.04, 0.12, e), warm = 1 - sstep(0.05, 0.45, e);
+    const sunDir = new THREE.Vector3(Math.cos(a), Math.max(e, 0.05) * 1.1, 0.45).normalize();
+    const moonDir = new THREE.Vector3(-0.35, 0.85, 0.4).normalize();
+    let sunCol = lerp3([1.0, 0.95, 0.85], [1.0, 0.5, 0.22], warm).map(v => v * 2.2 * sunI);
+    const moonI = 1 - sstep(-0.15, 0.02, e);
+    const night = moonI > sunI;
+    if (night) sunCol = [0.16, 0.22, 0.42].map(v => v * moonI);
+    const sky = lerp3([0.05, 0.075, 0.15], lerp3([0.32, 0.38, 0.5], [0.42, 0.33, 0.32], warm * 0.6), day);
+    const gnd = sky.map((v, i) => v * [0.55, 0.5, 0.42][i]);
+    return { dir: night ? moonDir : sunDir, sunCol, sky, gnd, lamp: 1 - sstep(-0.02, 0.22, e) };
+  }
+  const flatLight = (l) => l.sky.map((v, i) => v + l.sunCol[i] * Math.max(l.dir.y, 0));
+  const noonFlat = flatLight(lightFor(12));
+  let shadowTimer = 0;
+  function setTime(h) {
+    const l = lightFor(h);
+    L.uSunDir.value.copy(l.dir);
+    L.uSunCol.value.set(...l.sunCol); L.uAmbSky.value.set(...l.sky); L.uAmbGround.value.set(...l.gnd);
+    L.uLamp.value = l.lamp;
+    const fl = flatLight(l);
+    L.uTint.value.set(...fl.map((v, i) => Math.min(1.05, Math.pow(v / noonFlat[i], 1 / 2.2))));
+    const hh = Math.floor(h) % 24, mm = Math.round((h % 1) * 60);
+    $('tval').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    clearTimeout(shadowTimer);
+    shadowTimer = setTimeout(() => castShadows(l.dir), 30);
+  }
+  setTime(16.5);
+
+  const canvas = $('view');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x12100d);
+  mesh = new THREE.Mesh(useSmooth ? smoothGeo : geo, mat);
+  scene.add(mesh);
+
+  // The classic UO camera, kept fixed on purpose: the same projection the 2D client draws with.
+  // A cell steps 22 px right and 22 px down per +x, 22 px left and 22 px down per +y,
+  // and every z lifts it 4 px. Only pan and zoom are allowed; there is no rotation.
+  const camera = new THREE.Camera();
+  const K = 22 / cellM;          // screen px per metre along the ground
+  const KZ = 4 / zM;             // screen px per metre of height
+  const DEPTH_Y = (2 * K) / KZ;  // view direction is (1, DEPTH_Y, 1): toward the viewer
+  const view = { zoom: 1, cx: 0, cy: 0 };
+  const lookAt = (cellX, cellY, z) => { view.cx = 22 * (cellX - cellY); view.cy = -22 * (cellX + cellY) + 4 * z; };
+  // Britain's town centre.
+  lookAt(1480 - R.x, 1640 - R.y, 20);
+  // Optional deep link: ?at=<cellX>,<cellY>(,<zoom>) in region cells.
+  { const q = new URLSearchParams(location.search).get('at'); if (q) { const [ax, ay, az] = q.split(',').map(Number); lookAt(ax, ay, 0); if (az) view.zoom = az; } }
+  const dc = W * cellM, dr = W * cellM * 1.3 + 200;
+  function updateProjection() {
+    const a = (view.zoom * 2) / innerWidth, b = (view.zoom * 2) / innerHeight;
+    camera.projectionMatrix.set(
+      a * K, 0, -a * K, -a * view.cx,
+      -b * K, b * KZ, -b * K, -b * view.cy,
+      -1 / dr, -DEPTH_Y / dr, -1 / dr, dc / dr,
+      0, 0, 0, 1,
+    );
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
+
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    updateProjection();
+  }
+  addEventListener('resize', resize); resize();
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clock = new THREE.Clock();
+  renderer.setAnimationLoop(() => {
+    if (!reduce) L.uTime.value = clock.getElapsedTime();
+    renderer.render(scene, camera);
+  });
+
+  // Pan with drag or arrow keys, zoom with the wheel or pinch (toward the pointer).
+  const pointers = new Map();
+  let pinch = 0;
+  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); });
+  canvas.addEventListener('pointermove', (e) => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.size === 2) {
+      const [p, q] = [...pointers.values()];
+      const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (pinch) zoomAt((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, d / pinch);
+      pinch = d;
+      return;
+    }
+    view.cx -= (e.clientX - prev[0]) / view.zoom;
+    view.cy += (e.clientY - prev[1]) / view.zoom;
+    updateProjection();
+  });
+  const endPointer = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = 0; };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  function zoomAt(x, y, factor) {
+    const nz = Math.min(6, Math.max(0.2, view.zoom * factor));
+    const ox = x - innerWidth / 2, oy = innerHeight / 2 - y;
+    view.cx += ox / view.zoom - ox / nz;
+    view.cy += oy / view.zoom - oy / nz;
+    view.zoom = nz;
+    updateProjection();
+  }
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  addEventListener('keydown', (e) => {
+    const step = 60 / view.zoom;
+    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    if (!moves[e.key] || e.target.closest('input, button')) return;
+    view.cx += moves[e.key][0]; view.cy += moves[e.key][1];
+    updateProjection();
+  });
+  $('status').hidden = true;
+
+  // Controls
+  const setMode = (m) => {
+    mat.uniforms.uMode.value = m;
+    $('modeArt').setAttribute('aria-pressed', String(m === 0));
+    $('modeTex').setAttribute('aria-pressed', String(m === 1));
+    $('modeMod').setAttribute('aria-pressed', String(m === 2));
+  };
+  $('modeArt').onclick = () => setMode(0);
+  $('modeTex').onclick = () => setMode(1);
+  $('modeMod').onclick = () => setMode(2);
+  $('hscale').oninput = (e) => { hScale = +e.target.value; $('hval').textContent = hScale.toFixed(1) + '×'; applyHeights(); placeStatics(); setTime(+$('tod').value); };
+  $('smooth').onchange = (e) => { useSmooth = e.target.checked; applyHeights(); };
+  $('tod').oninput = (e) => setTime(+e.target.value);
+  $('waterStyle').onchange = (e) => { mat.uniforms.uWaterStyle.value = e.target.checked ? 1 : 0; };
+  $('grid').onchange = (e) => { mat.uniforms.uGrid.value = e.target.checked ? 1 : 0; };
+
+  // Statics: original art drawn as sprites exactly where the client puts them.
+  // The client anchors a static's bottom centre on the bottom corner of its tile
+  // diamond (vertex x+1, y+1) lifted z * 4 px. Each sprite is a quad facing the
+  // screen, built from the camera's own pixel axes, so 1 art pixel = 1 screen px at zoom 1.
+  const PX_RIGHT = new THREE.Vector3(1 / (2 * K), 0, -1 / (2 * K));
+  const upB = 1 / (K * DEPTH_Y + KZ), upA = -DEPTH_Y * upB / 2;
+  const PX_UP = new THREE.Vector3(upA, upB, upA);       // one pixel up, no depth change
+  const TOWARD = new THREE.Vector3(1, DEPTH_Y, 1);      // moves nearer without moving on screen
+  let staticsMesh = null, staticsData = null;
+  async function loadStatics() {
+    const [data, spr] = await Promise.all([
+      fetch('statics_data.json').then(r => r.json()),
+      fetch('statics_sprites.json').then(r => r.json()),
+    ]);
+    const pages = await Promise.all(Array.from({ length: spr.pages }, (_, i) => loadImageRGBA(`statics_page_${i}.png`)));
+    const P = spr.page_px;
+    const all = new Uint8Array(P * P * 4 * spr.pages);
+    pages.forEach((p, i) => all.set(p.data, i * P * P * 4));
+    const tex = new THREE.DataArrayTexture(all, P, P, spr.pages);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+    const bytes = Uint8Array.from(atob(data.base64), c => c.charCodeAt(0));
+    staticsData = { dv: new DataView(bytes.buffer), n: data.count, spr: spr.sprites, P, tex };
+    const n = data.count;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3));
+    const uvp = new Float32Array(n * 12);
+    const idx = new Uint32Array(n * 6);
+    for (let i = 0; i < n; i++) {
+      const s = staticsData.spr[staticsData.dv.getUint16(i * 10, true)];
+      const [, page, sx, sy, w, h] = s;
+      const u0 = sx / P, u1 = (sx + w) / P, v0 = sy / P, v1 = (sy + h) / P;
+      // corners: bottom-left, bottom-right, top-right, top-left
+      uvp.set([u0, v1, page, u1, v1, page, u1, v0, page, u0, v0, page], i * 12);
+      const b = i * 4;
+      idx.set([b, b + 1, b + 2, b, b + 2, b + 3], i * 6);
+    }
+    geo.setAttribute('uvp', new THREE.BufferAttribute(uvp, 3));
+    const cellA = new Float32Array(n * 8);
+    for (let i = 0; i < n; i++) {
+      const x = staticsData.dv.getInt16(i * 10 + 2, true) + 1, y = staticsData.dv.getInt16(i * 10 + 4, true) + 1;
+      cellA.set([x, y, x, y, x, y, x, y], i * 8);
+    }
+    geo.setAttribute('cell', new THREE.BufferAttribute(cellA, 2));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    const smat = new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      uniforms: { ...L, uPages: { value: tex }, uMode: mat.uniforms.uMode },
+      vertexShader: /* glsl */`
+        in vec3 uvp; in vec2 cell; out vec3 vUv; out vec2 vCell;
+        void main() { vUv = uvp; vCell = cell; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */`
+        precision highp float; precision highp sampler2DArray;
+        in vec3 vUv; in vec2 vCell; uniform sampler2DArray uPages; uniform int uMode; out vec4 outColor;
+        LIGHT_GLSL
+        void main() {
+          vec4 c = texture(uPages, vUv);
+          if (c.a < 0.5) discard;
+          vec4 g = groundAt(vCell);
+          vec3 col;
+          if (uMode == 2) {
+            // Sprites face the camera: light them as a surface tilted toward the viewer.
+            vec3 n = normalize(vec3(0.55, 1.0, 0.55));
+            col = toSrgb(aces(toLin(c.rgb) * lightAt(n, vec4(1.0, g.g, g.b, 1.0))));
+            col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 0.85);
+          } else {
+            col = c.rgb * (uTint + uLampCol * g.g * uLamp * 0.35);
+          }
+          outColor = vec4(col, 1.0);
+        }`.replace('LIGHT_GLSL', LIGHT_GLSL),
+    });
+    staticsMesh = new THREE.Mesh(geo, smat);
+    staticsMesh.frustumCulled = false;
+    scene.add(staticsMesh);
+    placeStatics();
+    $('staticsNote').textContent = n.toLocaleString();
+  }
+  function placeStatics() {
+    if (!staticsMesh) return;
+    const { dv, n, spr } = staticsData;
+    const pos = staticsMesh.geometry.attributes.position.array;
+    const A = new THREE.Vector3(), p = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      const o = i * 10;
+      const s = spr[dv.getUint16(o, true)];
+      const w = s[4], h = s[5];
+      const x = dv.getInt16(o + 2, true), y = dv.getInt16(o + 4, true), z = dv.getInt8(o + 6), prio = dv.getUint8(o + 7);
+      A.set((x + 1) * cellM, z * zM * hScale, (y + 1) * cellM)
+        .addScaledVector(TOWARD, 0.04 + prio * 0.0015 + (i % 64) * 0.00001);
+      const corners = [[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]];
+      corners.forEach(([dx, dy], k) => {
+        p.copy(A).addScaledVector(PX_RIGHT, dx).addScaledVector(PX_UP, dy);
+        pos.set([p.x, p.y, p.z], i * 12 + k * 3);
+      });
+    }
+    staticsMesh.geometry.attributes.position.needsUpdate = true;
+  }
+  $('statics').onchange = async (e) => {
+    if (e.target.checked && !staticsMesh) {
+      $('staticsNote').textContent = 'loading…';
+      try { await loadStatics(); } catch (err) { $('staticsNote').textContent = 'failed to load'; console.error(err); return; }
+    }
+    if (staticsMesh) staticsMesh.visible = e.target.checked;
+  };
+
+  // Click to read a tile.
+  const ray = new THREE.Raycaster();
+  let down = null;
+  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+    const p = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    const o = new THREE.Vector3(p.x, p.y, -1).applyMatrix4(camera.projectionMatrixInverse);
+    const f = new THREE.Vector3(p.x, p.y, 1).applyMatrix4(camera.projectionMatrixInverse);
+    ray.ray.set(o, f.sub(o).normalize());
+    const hit = ray.intersectObject(mesh)[0];
+    if (!hit) return;
+    const cx = Math.min(W - 1, Math.max(0, Math.floor(hit.point.x / cellM)));
+    const cy = Math.min(H - 1, Math.max(0, Math.floor(hit.point.z / cellM)));
+    const s = slots[cy * W + cx];
+    const t = tiles[s];
+    const z = zRaw[cy * VW + cx];
+    $('readout').innerHTML =
+      `<b>X</b> ${R.x + cx}  <b>Y</b> ${R.y + cy}  <b>Z</b> ${z}<br>` +
+      `<b>Tile</b> 0x${t[0].toString(16).toUpperCase().padStart(4, '0')} · ${t[1] || 'unnamed'}${t[2] & 1 ? ' · wet' : ''}${t[2] & 2 ? ' · not drawn' : ''}<br>` +
+      `<b>Terrain</b> ${classOrder[vclass[cy * VW + cx]].replace('_', ' ')}`;
+  });
+}
+
+main().catch((err) => {
+  $('status').textContent = 'Could not load the terrain data: ' + err.message;
+  console.error(err);
+});
+</script>
