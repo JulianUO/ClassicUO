@@ -330,7 +330,7 @@ async function main() {
   const artfArr = classOrder.map(c => ARTIFICIAL.includes(c) ? 1 : 0);
   const rockArr = classOrder.map(c => ROCKISH.includes(c) ? 1 : 0);
   const wallRock = layerOf('wall_rock');
-  const wallSand = layerOf('wall_sand');
+  const wallSand = layerOf('wall_bluff');
   const clfArr = classOrder.map(c => c === 'cliff' ? 1 : 0);
   const tcBytes = new Uint8Array(nSlots * 4);
   catalog.forEach((e, i) => { if (e && e[2]) e[2].split('|').forEach((n, k) => { tcBytes[i * 4 + k] = Math.max(0, classOrder.indexOf(n)); }); });

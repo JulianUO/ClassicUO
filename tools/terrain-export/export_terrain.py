@@ -52,7 +52,7 @@ SOLID = {"void": (12, 11, 10), "water": (28, 62, 92), "lava": (200, 80, 20), "ac
 MAT_TILES = 8           # UO texmaps (64 px) are tiled 8 x 8 into a colour layer for terrains with no photo
 MAT_PX = 512            # colour layers, one per terrain (JPEG)
 NOR_PX = 256            # normal + height layers (PNG): R, G = normal x, y; B = height
-WALL_LAYERS = ["wall_earth", "wall_sand", "wall_rock"]
+WALL_LAYERS = ["wall_earth", "wall_sand", "wall_rock", "wall_bluff"]
 LAYER_ORDER = CLASS_ORDER + WALL_LAYERS
 # Per material, what the viewer needs:
 #   tiles_per_photo  cells one copy of the photo covers (stones, blades and pebbles come out
@@ -65,25 +65,26 @@ MATERIAL_PARAMS = {
     "furrows": (2, 0.016), "sand": (4, 0.006), "seabed": (2, 0.004), "rock": (4, 0.025),
     "cave": (2, 0.02), "snow": (4, 0.008), "swamp": (2, 0.012), "paved": (3, 0.03),
     "wood_floor": (1, 0.01), "obsidian": (2, 0.015), "cliff": (8, 0.0),
-    "wall_earth": (2, 0), "wall_sand": (2, 0), "wall_rock": (2, 0),
+    "wall_earth": (2, 0), "wall_sand": (2, 0), "wall_rock": (2, 0), "wall_bluff": (2, 0),
 }
 WALL_OF = {"grass": "wall_earth", "forest": "wall_earth", "jungle": "wall_earth", "dirt": "wall_earth",
-           "furrows": "wall_earth", "swamp": "wall_earth", "sand": "wall_sand", "seabed": "wall_sand", "cliff": "wall_sand"}
+           "furrows": "wall_earth", "swamp": "wall_earth", "sand": "wall_sand", "seabed": "wall_sand", "cliff": "wall_bluff"}
 FRINGE = {"grass", "forest", "jungle"}
 # After matching UO's palette, how much colour to keep (1 = as matched). UO's paving is dull grey.
-SATURATION = {"paved": 0.5, "grass": 1.15, "rock": 0.55, "wall_rock": 0.6}
+SATURATION = {"paved": 0.5, "grass": 0.78, "forest": 0.8, "wall_sand": 0.7, "wall_earth": 0.75, "rock": 0.55, "wall_rock": 0.6}
 # Walls borrow the palette of the terrain they stand under, only partly, so the strata survive.
-WALL_REF = {"wall_earth": "dirt", "wall_sand": "sand", "wall_rock": "rock"}
-WALL_MATCH = 0.45
+WALL_REF = {"wall_earth": "dirt", "wall_sand": "sand", "wall_rock": "rock", "wall_bluff": "cliff"}
+WALL_MATCH = 0.85   # cliffs are made of the ground they stand under: same palette as its surface
 # The wavy sand tiles UO uses on slopes read as a brown bluff, not as beach: the sand cliff wall takes
 # its palette from their art instead of from the flat sand texmap.
 BLUFF_TILES = [0x1A, 0x1B, 0x1C, 0x1E, 0x1F, 0x21, 0x22, 0x23, 0x24]
 BLUFF_MATCH = 0.85
 # Pull a material toward its own mean colour (1 = untouched). UO's paving is dull and even.
-CONTRAST = {"paved": 0.55, "grass": 1.25, "forest": 1.15, "jungle": 1.2}
+CONTRAST = {"paved": 0.55, "grass": 1.1, "forest": 1.05, "jungle": 1.2}
 # Game look: bright, defined grass and an unsharp pass on every photo, like UO's slightly oversized,
 # crisp pixel art. Features are also drawn bigger (BIG): fewer cells per photo.
-BRIGHT = {"grass": 1.3, "forest": 1.12, "jungle": 1.2, "dirt": 1.6, "sand": 1.05}
+TINT = {"grass": (1.07, 0.97, 0.88), "forest": (1.05, 0.98, 0.9)}   # toward olive / meadow green, away from neon
+BRIGHT = {"grass": 1.12, "forest": 1.0, "jungle": 1.2, "dirt": 1.6, "sand": 1.05}
 SHARPEN = (2.2, 170, 2)   # radius px, percent, threshold
 BIG = 0.65
 TYPE_COLORS = {"void": "#000000", "water": "#1f5fbf", "grass": "#3fa34d", "forest": "#1b6b3a",
@@ -210,7 +211,7 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
         for i, c in enumerate(LAYER_ORDER):
             ref_cls = WALL_REF.get(c, c)
             ref = class_reference(pure_of.get(ref_cls, []), land)
-            if c in ("wall_sand", "cliff") and _UO is not None:
+            if c in ("wall_bluff", "cliff") and _UO is not None:
                 px = []
                 for t in BLUFF_TILES:
                     a = _UO.land_art(t)
@@ -234,13 +235,17 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
                         for tx in range(8):
                             im[ty * 64:(ty + 1) * 64, tx * 64:(tx + 1) * 64] = sq[rng.randint(len(sq))]
                     strip[i * MAT_PX:(i + 1) * MAT_PX] = im.astype(np.uint8)
+                    bi = LAYER_ORDER.index("wall_bluff")   # the bluff's wall is the same striped art, hanging down
+                    strip[bi * MAT_PX:(bi + 1) * MAT_PX] = im.astype(np.uint8)
                     continue
+            if c == "wall_bluff" and _UO is not None:
+                continue
             if os.path.exists(p) and c not in UO_ONLY:
                 im = np.array(Image.open(p).convert("RGB").resize((MAT_PX, MAT_PX), Image.LANCZOS)).astype(np.float32)
                 if ref is not None and args.match_colours:
                     # Match each channel's whole distribution (brightness AND contrast) to
                     # UO's own texmaps for this terrain, so the photo takes Britannia's palette.
-                    k = args.match_colours * (BLUFF_MATCH if c in ("wall_sand", "cliff") else WALL_MATCH if c in WALL_REF else 1.0)
+                    k = args.match_colours * (BLUFF_MATCH if c in ("wall_bluff", "cliff") else WALL_MATCH if c in WALL_REF else 1.0)
                     if ref.astype(np.float32).std(axis=0).max() < 8:
                         # UO's texture is one flat colour (sea bed): matching its histogram would
                         # flatten the photo too, so only take its average colour.
@@ -252,6 +257,16 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
                 if sat != 1.0:
                     lum = im @ np.array([0.299, 0.587, 0.114], np.float32)
                     im = lum[..., None] + (im - lum[..., None]) * sat
+                if c == "forest":
+                    # Forest floor = the meadow left unmown: mostly grass, with some leaf litter.
+                    gp = os.path.join(args.materials, "grass.jpg")
+                    if os.path.exists(gp):
+                        g = np.array(Image.open(gp).convert("RGB").resize((MAT_PX, MAT_PX), Image.LANCZOS)).astype(np.float32)
+                        lg = g @ np.array([0.299, 0.587, 0.114], np.float32)
+                        g = lg[..., None] + (g - lg[..., None]) * 0.7
+                        im = 0.7 * np.roll(g, (97, 53), (0, 1)) + 0.3 * im
+                if c in TINT:
+                    im = im * np.array(TINT[c], np.float32)
                 br = BRIGHT.get(c, 1.0)
                 if br != 1.0:
                     im = im * br
