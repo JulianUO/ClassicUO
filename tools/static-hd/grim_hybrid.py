@@ -78,27 +78,17 @@ def grim(base: np.ndarray, detail: np.ndarray, n: int, gain=1.0, sat=0.78, contr
     return np.dstack([np.clip(img, 0, 255), a[..., 0] * 255]).astype(np.uint8)
 
 
-def seamless(tex: np.ndarray) -> np.ndarray:
-    """Make a texture tile without a visible seam: cross-fade it with a half-shifted copy."""
-    h, w = tex.shape[:2]
-    wy = 1 - np.abs(np.linspace(-1, 1, h))[:, None, None]
-    wx = 1 - np.abs(np.linspace(-1, 1, w))[None, :, None]
-    wgt = np.clip(wy * wx * 1.0, 0, 1) ** 0.7
-    shifted = np.roll(tex, (h // 2, w // 2), (0, 1))
-    return tex * wgt + shifted * (1 - wgt)
-
-
 def ai_pass_tiled(net, tex: np.ndarray) -> np.ndarray:
-    """4x with a neural net on a 3x3 mosaic (so the edges see their wrap-around neighbours), centre cropped."""
+    """4x with a neural net on a mirrored 3x3 mosaic (so the edges see continuous neighbours), centre cropped."""
     from ai_upscale import up4
     h, w = tex.shape[:2]
-    mos = np.tile(tex, (3, 3, 1))
+    mos = np.pad(tex, ((h, h), (w, w), (0, 0)), mode="symmetric")   # mirrored neighbours: no seams at all
     up = up4(net, mos)
     return up[h * 4:h * 8, w * 4:w * 8]
 
 
 def floor_ai(net, src: np.ndarray, n: int, grout: float) -> np.ndarray:
-    """Clean paver for a floor/roof diamond: one seamless, matte AI-detailed stone texture over the
+    """Clean paver for a floor/roof diamond: one matte AI-detailed stone texture over the
     whole tile, a soft bevel (light on the upper-left edges, dark on the lower-right) and thin grout.
     No specular glints: highlights are clamped and the contrast stays at the original's."""
     opaque = src[..., 3] > 0
@@ -106,7 +96,7 @@ def floor_ai(net, src: np.ndarray, n: int, grout: float) -> np.ndarray:
     sq = E.square_from_diamond(filled)
     inner = sq[3:-3, 3:-3]
     inner = E.bilateral(inner.astype(np.float32), 2, 1.4, 22.0, 2)        # the source dither becomes hatching in the net otherwise
-    tex = seamless(inner).clip(0, 255).astype(np.uint8)
+    tex = inner.clip(0, 255).astype(np.uint8)       # no cross-fade "seamless" step: it left a seam across the middle
     t1 = ai_pass_tiled(net, tex)                                    # 38 -> 152, one pass: no hallucinated streaks
     side = inner.shape[0] * n
     fine = np.asarray(Image.fromarray(t1).resize((side, side), Image.BICUBIC)).astype(np.float32)
@@ -118,7 +108,8 @@ def floor_ai(net, src: np.ndarray, n: int, grout: float) -> np.ndarray:
     lum = E.luma(fine)[..., None]
     fine = np.where(lum > hi, fine * (hi + (lum - hi) * 0.25) / np.maximum(lum, 1), fine)
     size = 44 * n
-    full = np.tile(fine, (2, 2, 1))[:size, :size]
+    b = (size - side) // 2
+    full = np.pad(fine, ((b, b), (b, b), (0, 0)), mode="symmetric")      # the 3 px under the grout mirror the edge
     d = (E.border_dist(size) + 0.5) / n                              # source px to the tile border
     prof = np.clip(E.rim_profile(sq), 0.2, 1.1) ** 1.6
     prof = 1.0 - (1.0 - prof) * grout

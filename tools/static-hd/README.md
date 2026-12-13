@@ -103,7 +103,7 @@ python export_statics.py ... --hd out/bank/grim
 ```
 
 * Wood (door posts, beams) is detected by colour and redrawn with a brown ramp, long grain, pores and dark edges.
-* Floor/roof diamonds (with `--src` + `--weights`): the tile is un-projected to a top-down square, made seamless,
+* Floor/roof diamonds (with `--src` + `--weights`): the tile is un-projected to a top-down square, mirrored at the edges (no seams),
   upscaled twice by the net on a 3x3 mosaic, colour-matched to the original and laid over the whole tile.
   `--grout` sets how much of the original dark grout stays (0 = texture edge to edge; 0.85 recommended). The fill is matte:
   denoised before the net, one 4x pass, bright flecks clamped, soft bevel (light upper-left, dark lower-right). About 3 min for the bank on CPU.
