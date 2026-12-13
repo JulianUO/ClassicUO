@@ -10,6 +10,7 @@ from uofiles import UOData
 
 CLIFF_IDS = list(range(0x1A, 0x33)) + list(range(0x44, 0x4C)) + [0x3C8]
 P = 44
+PAVED_FIX = {0x3F8, 0x79D, 0x79E, 0x79F, 0x7A0, 0x7A4, 0x7A7, 0x7A8, 0x7A9, 0x7AF}
 
 
 def labels(a):
@@ -71,6 +72,13 @@ def main():
                     "corner_S": cc["S"], "corner_W": cc["W"], "other_corners": "".join(corners),
                     "confidence": "high"})
         print(f"{t:#05x} {oc:5s} on {''.join(corners)}  score {best[0]:.2f}")
+    # The dark corner of these dirt-to-paving tiles was read as obsidian; their neighbours on the map are
+    # dirt and paving only, so it is paving.
+    for r in rows:
+        if int(r["tile_id"]) in PAVED_FIX:
+            for k in ("corner_N", "corner_E", "corner_S", "corner_W"):
+                if r[k] == "obsidian":
+                    r[k] = "paved"
     with open(args.classes, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()

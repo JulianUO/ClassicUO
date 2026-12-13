@@ -197,7 +197,7 @@ async function main() {
   // Smooth heights: like the client's 9-edge tweak, every tile is split 3 x 3 and the
   // new points follow a Catmull-Rom curve THROUGH the original corner heights, so every
   // bump, cliff and coastline from the map stays exactly where it was, only rounded.
-  const SUB = 3;
+  const SUB = 4;
   let smoothGeo = null, zFine = null;
   function catmull(p0, p1, p2, p3, t) {
     return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
@@ -270,6 +270,25 @@ async function main() {
     }
     g.attributes.position.needsUpdate = true;
     g.computeVertexNormals();
+    if (useSmooth) {
+      // Soften the normals over about a cell: shading and the steep-face test then change gradually,
+      // so slopes read as curves and cliff borders have room to wobble.
+      const nr = g.attributes.normal.array, SWn = W * SUB + 1, SHn = H * SUB + 1, R = SUB;
+      const tmp = new Float32Array(nr.length);
+      for (let pass = 0; pass < 2; pass++) {
+        for (let j = 0; j < SHn; j++) for (let i = 0; i < SWn; i++) {
+          let a = 0, b = 0, c = 0, m = 0;
+          for (let d = -R; d <= R; d++) { const ii = i + d; if (ii < 0 || ii >= SWn) continue; const o = (j * SWn + ii) * 3; a += nr[o]; b += nr[o + 1]; c += nr[o + 2]; m++; }
+          const o = (j * SWn + i) * 3; tmp[o] = a / m; tmp[o + 1] = b / m; tmp[o + 2] = c / m;
+        }
+        for (let j = 0; j < SHn; j++) for (let i = 0; i < SWn; i++) {
+          let a = 0, b = 0, c = 0, m = 0;
+          for (let d = -R; d <= R; d++) { const jj = j + d; if (jj < 0 || jj >= SHn) continue; const o = (jj * SWn + i) * 3; a += tmp[o]; b += tmp[o + 1]; c += tmp[o + 2]; m++; }
+          const l = Math.hypot(a, b, c) || 1, o = (j * SWn + i) * 3; nr[o] = a / l; nr[o + 1] = b / l; nr[o + 2] = c / l;
+        }
+      }
+      g.attributes.normal.needsUpdate = true;
+    }
     g.computeBoundingSphere();
     g.computeBoundingBox();
     if (mesh) mesh.geometry = g;
@@ -720,7 +739,7 @@ async function main() {
           gBig = clamp(90.0 / ppc, 1.0, 3.0);                                 // at game zoom the border detail is drawn bigger, so it still reads
           uvec4 tc = uUseTiles == 1 ? texelFetch(uTileCorners, ivec2(int(slot), 0), 0) : uvec4(0u);
           gSteep = smoothstep(0.02, 0.1, 1.0 - gn.y);
-          gWarp = 1.0 - smoothstep(0.04, 0.16, 1.0 - gn.y);   // no wobble on slopes: cliff lips stay clean
+          gWarp = 1.0 - smoothstep(0.12, 0.34, 1.0 - gn.y);   // no wobble on slopes: cliff lips stay clean
           surface(c, dx, dy, tc, k1, k2, m);
           float fwm = fwidth(m) + 1e-5;
           float slope = 1.0 - gn.y;
@@ -780,7 +799,7 @@ async function main() {
               float wl = gRockNear ? uWallRock : gClifNear ? uWallSand : uWallOf[k1];
               vec3 wcol, wn; float wh;
               wallSample(wl, vPos, gn, gpx, gpy, wcol, wn, wh);
-              float edge = wm + (wh - 0.5) * 0.45 * gMicro + (vnoise(c * 2.7) - 0.5) * 0.35;
+              float edge = wm + (wh - 0.5) * 0.45 * gMicro + (vnoise(c * 2.7) - 0.5) * 0.4 + (vnoise(c * 6.3 + 11.0) - 0.5) * 0.3 + (vnoise(c * 15.0 + 5.0) - 0.5) * 0.16;
               float fe = max(0.03, 1.5 * fwWm);
               float wmix = smoothstep(0.5 - fe, 0.5 + fe, edge);
               if (wmix > 0.0) {
