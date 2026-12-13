@@ -71,7 +71,7 @@ WALL_OF = {"grass": "wall_earth", "forest": "wall_earth", "jungle": "wall_earth"
            "furrows": "wall_earth", "swamp": "wall_earth", "sand": "wall_sand", "seabed": "wall_sand", "cliff": "wall_bluff"}
 FRINGE = {"grass", "forest", "jungle"}
 # After matching UO's palette, how much colour to keep (1 = as matched). UO's paving is dull grey.
-SATURATION = {"paved": 0.5, "grass": 0.92, "forest": 0.9, "wall_sand": 0.7, "wall_earth": 0.75, "rock": 0.55, "wall_rock": 0.6}
+SATURATION = {"paved": 0.5, "grass": 0.92, "forest": 0.9, "wall_sand": 0.7, "wall_earth": 0.75, "rock": 0.8, "wall_rock": 0.6}
 # Walls borrow the palette of the terrain they stand under, only partly, so the strata survive.
 WALL_REF = {"wall_earth": "dirt", "wall_sand": "sand", "wall_rock": "rock", "wall_bluff": "cliff"}
 WALL_MATCH = 0.85   # cliffs are made of the ground they stand under: same palette as its surface
@@ -289,7 +289,7 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
                 im = ref_tile(c, pure_of.get(c, []), land)
             else:
                 im = np.zeros((MAT_PX, MAT_PX, 3), np.uint8) + np.array(SOLID.get(c, SOLID["unknown"]), np.uint8)
-            if c == "rock" and _UO is not None and pure_of.get("rock"):
+            if False and c == "rock" and _UO is not None and pure_of.get("rock"):
                 # Mountains are UO's own grey stone art, tile by tile, not a photo of a mossy cliff.
                 from uofiles import diamond_to_square
                 def _grey(t):

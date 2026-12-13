@@ -114,7 +114,7 @@ def main():
             s2 = ((a2.max(-1) - a2.min(-1)) / np.maximum(a2.max(-1), 1)).mean()
             if s2 - s1 > 0.22 and s1 < 0.62 and (best is None or s2 - s1 > best[0]):
                 best = (s2 - s1, corners)
-        if best:
+        if best and not changed:
             for k in best[1]:
                 if r["corner_" + k] in ("forest", "jungle", "grass"):
                     r["corner_" + k] = "rock"
