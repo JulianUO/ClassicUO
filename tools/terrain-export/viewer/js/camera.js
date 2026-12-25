@@ -57,6 +57,14 @@ export function createCamera({ data, canvas, heights, viewRot, onTurn, onClick }
     return null;
   }
 
+  // The view ray under a screen point, for picking things that stand on the ground.
+  function rayAt(clientX, clientY) {
+    const x = (clientX / innerWidth) * 2 - 1, y = -(clientY / innerHeight) * 2 + 1;
+    const from = new THREE.Vector3(x, y, -1).applyMatrix4(camera.projectionMatrixInverse);
+    const to = new THREE.Vector3(x, y, 1).applyMatrix4(camera.projectionMatrixInverse);
+    return new THREE.Ray(from, to.sub(from).normalize());
+  }
+
   // Turn around the ground under the centre of the screen. Sliding the target along the
   // view ray does not move the picture.
   function pivot() {
@@ -154,7 +162,7 @@ export function createCamera({ data, canvas, heights, viewRot, onTurn, onClick }
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
     down = null;
     const p = groundAt((e.clientX - innerWidth / 2) / zoom, (innerHeight / 2 - e.clientY) / zoom);
-    if (p) onClick(p);
+    onClick(p, rayAt(e.clientX, e.clientY));
   });
   canvas.addEventListener('pointercancel', endPointer);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });

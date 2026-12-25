@@ -35,26 +35,49 @@ async function main() {
   if (water.mesh) scene.add(water.mesh);
 
   const statics = createStatics({ data, scene, renderer, light, mood, heights });
-  let volumes = null, camera = null;
+  let camera = null, volumes = null, volumeApi = null, volumesOn = false;
 
-  // Volumes stand in for sprites (which face one way only) once the view is turned.
-  let volumesOn = false;
+  // Volumes (volumes.js) stand in for the sprites, which face one way only, once the view is
+  // turned. They load the first time statics are drawn and also answer "how big is this?".
   function syncVolumes() {
-    if (!volumes) return;
-    const on = $('statics').checked && camera.yaw !== 0;
+    const on = !!volumeApi && $('statics').checked && camera.yaw !== 0;
     if (on === volumesOn) return;
     volumesOn = on;
     volumes.setVisible(on);
     statics.hide(on ? volumes.covers : () => false);
   }
+  statics.onToggle(async (checked) => {
+    if (checked && !volumes) {
+      volumes = createVolumes({ THREE, scene, renderer, data, light, mood, heights, statics, camera });
+      try { volumeApi = await volumes.ready; volumes.update(); }
+      catch (err) { console.warn('No 3D volumes, statics stay as sprites:', err); }
+    }
+    if (!checked && volumeApi) volumeApi.select(null);
+    syncVolumes();
+  });
+
+  // Click: the tile on the ground and, with statics drawn, the measures of what stands there.
+  const escape = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  function readout(point, ray) {
+    const hit = volumeApi && $('statics').checked ? volumeApi.pick(ray) : null;
+    if (volumeApi) volumeApi.select(hit ? hit.index : null);
+    // With a static picked, the tile line is the one it stands on, not the ground seen past it.
+    if (hit) point = { x: (hit.x + 0.5) * data.cellM, z: (hit.y + 0.5) * data.cellM };
+    let html = point ? terrain.describe(point.x, point.z) : '';
+    if (hit) {
+      const [x0, y0, z0, x1, y1, z1] = hit.box, m = (v) => v.toFixed(2);
+      html = `<b>Static</b> 0x${hit.graphic.toString(16).toUpperCase().padStart(4, '0')} · ${escape(hit.name || 'unnamed')} · X ${R.x + hit.x} Y ${R.y + hit.y} Z ${hit.z}<br>` +
+        `<b>Width</b> ${m((x1 - x0) * data.cellM)} m  <b>Depth</b> ${m((y1 - y0) * data.cellM)} m  <b>Height</b> ${m((z1 - z0) * data.zM)} m` +
+        (html ? '<br>' + html : '');
+    }
+    if (html) $('readout').innerHTML = html;
+  }
 
   camera = createCamera({
     data, canvas, heights, viewRot: light.uniforms.uViewRot.value,
     onTurn: syncVolumes,
-    onClick: (p) => { $('readout').innerHTML = terrain.describe(p.x, p.z); },
+    onClick: readout,
   });
-  volumes = createVolumes({ THREE, scene, renderer, data, light, mood, heights, statics, camera });
-  statics.onToggle(syncVolumes);
 
   // Britain's town centre.
   camera.lookAt(1480 - R.x, 1640 - R.y, 20);
@@ -83,7 +106,7 @@ async function main() {
     heights.setScale(+e.target.value);
     $('hval').textContent = heights.hScale.toFixed(1) + '×';
     light.uniforms.uZ.value = data.zM * heights.hScale;
-    statics.place(); volumes.update(); water.setHeights(); light.setTime(+$('tod').value);
+    statics.place(); if (volumeApi) { volumes.update(); volumeApi.select(null); } water.setHeights(); light.setTime(+$('tod').value);
   };
   $('smooth').onchange = (e) => { heights.setSmooth(e.target.checked); water.setHeights(); };
   $('tod').oninput = (e) => light.setTime(+e.target.value);
