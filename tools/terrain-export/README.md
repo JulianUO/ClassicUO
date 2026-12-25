@@ -107,3 +107,29 @@ and terrain shadows worked out from the original heights, then a filmic tone
 curve. The "Time of day" slider moves the sun east to west and swaps it for a
 cool moon at night, when the torches come on. Tile art and Texmaps keep the
 client's look and are only tinted for the time of day.
+
+## Statics as volumes
+
+```
+python3 export_statics.py --uo "C:/Games/Ascension UO" --facet 0 --region 1220,1390,512,512 --out out/britain
+python3 export_volumes.py --uo "C:/Games/Ascension UO" --facet 0 --region 1220,1390,512,512 --out out/britain
+```
+
+`export_volumes.py` measures every static graphic: it fits the geometry whose classic projection
+covers the art, choosing the family from tiledata (walls as slabs or L corners, roofs as sloped
+pieces, stairs as steps, tables on legs, floors flat, props as boxes). It writes `volumes.csv`
+(width, depth, height in metres and a fit score) and `volumes.json`:
+
+```
+{"format": "uo-volumes/1", "cell_m": 1.5, "z_m": 0.15,
+ "graphics": {"<id>": {"name", "family", "confidence", "box": [x0,y0,z0,x1,y1,z1], "size_m": [w,d,h],
+                       "parts": [[x0,y0,z0,x1,y1,z1], ...], "roof"?: {...}, "billboard"?: true}}}
+```
+
+x and y are cells inside the static's tile (0,0 = vertex (x, y), 1,1 = vertex (x+1, y+1)); z is in
+UO units above the static's z. In the viewer's world: X = (x + bx) * 1.5, Y = (z + bz) * 0.15,
+Z = (y + by) * 1.5.
+
+`viewer/js/volumes.js` builds the meshes and colours each face by projecting the art back onto it.
+The faces the classic art never shows mirror the opposite face. Trees, plants and irregular things
+keep flat art that turns with the camera inside their measured volume.
