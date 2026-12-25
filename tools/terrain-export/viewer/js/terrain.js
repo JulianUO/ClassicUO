@@ -75,7 +75,7 @@ export function createTerrain(data, { light, water, mood }) {
       uArt: { value: artArr }, uTex: { value: texArr },
       uSlots: { value: slotTex }, uFlags: { value: flagTex },
       uSize: { value: new THREE.Vector2(W, H) }, uCell: { value: cellM },
-      uVClass: { value: vclassTex }, uMat: { value: matArr }, uNor: { value: norArr }, uWater: { value: waterIdx },
+      uVClass: { value: vclassTex }, uMat: { value: matArr }, uNor: { value: norArr }, uWater: { value: waterIdx }, uSeabed: { value: classOrder.indexOf('seabed') },
       uPrio: { value: prio }, uLayer: { value: layerArr }, uWallOf: { value: wallArr }, uFringe: { value: fringeArr },
       uScale: { value: scaleArr }, uPar: { value: parArr }, uTypeCol: { value: typeCol }, uHi: { value: -1 },
       uTileCorners: { value: tileCornerTex }, uUseTiles: { value: catalog.length ? 1 : 0 },
@@ -95,7 +95,7 @@ export function createTerrain(data, { light, water, mood }) {
       uniform sampler2DArray uArt; uniform sampler2DArray uTex;
       uniform usampler2D uSlots; uniform usampler2D uFlags;
       uniform usampler2D uVClass; uniform sampler2DArray uMat; uniform sampler2DArray uNor;
-      uniform int uWater; uniform int uHi;
+      uniform int uWater; uniform int uSeabed; uniform int uHi;
       uniform float uPrio[NCLASS]; uniform float uLayer[NCLASS]; uniform float uWallOf[NCLASS]; uniform float uFringe[NCLASS];
       uniform float uScale[NLAYER]; uniform float uPar[NLAYER]; uniform vec3 uTypeCol[NCLASS];
       uniform usampler2D uTileCorners; uniform int uUseTiles; uniform float uArtf[NCLASS]; uniform float uRock[NCLASS]; uniform float uWallRock; uniform float uWallSand; uniform float uClf[NCLASS];
@@ -190,6 +190,8 @@ export function createTerrain(data, { light, water, mood }) {
         if (uUseTiles == 1) { if (uArtf[c1] > 0.5) c1 = gOwn; if (uArtf[c2] > 0.5) c2 = gOwn; }
         // On a sheer face a sea vertex at the foot must not tint the wall: keep the tile's own land terrain.
         if (gSteep > 0.5 && gOwn != uWater) { if (c1 == uWater) c1 = gOwn; if (c2 == uWater) c2 = gOwn; }
+        // Water is its own surface now (water.js): the ground under it is sea bed.
+        if (uWaterStyle == 1 && uMode != 3) { if (c1 == uWater) c1 = uSeabed; if (c2 == uWater) c2 = uSeabed; }
         addClass(c1, b * (1.0 - w2));
         if (k.g != k.r && w2 > 0.0) addClass(c2, b * w2);
       }

@@ -1,5 +1,6 @@
 // Everything read from the export files before the scene is built. Owner: camera / integration thread.
 import { $, loadImageRGBA } from './util.js';
+import { carveBed } from './water.js';
 
 export async function loadData() {
   const [buf, tiles, artImg, texImg, manifest] = await Promise.all([
@@ -17,8 +18,9 @@ export async function loadData() {
   ]);
 
   // Custom water (port of the client's Water.fx): per-cell water mask plus per-corner shore, clear-water and shadow fields.
-  const [waterFieldImg, waterCellsImg] = await Promise.all([
+  const [waterFieldImg, waterCellsImg, waterBedImg] = await Promise.all([
     loadImageRGBA('water_field.png').catch(() => null), loadImageRGBA('water_cells.png').catch(() => null),
+    loadImageRGBA('water_bed.png').catch(() => null),
   ]);
 
   const dv = new DataView(buf);
@@ -28,6 +30,8 @@ export async function loadData() {
   let off = 28;
   const VW = W + 1, VH = H + 1;
   const zRaw = new Int8Array(buf.slice(off, off + VW * VH)); off += VW * VH;
+  // The open sea gets a real bed: its vertices go down with the distance from the coast.
+  if (waterCellsImg) carveBed(zRaw, waterBedImg, VW, VH);
   const slots = new Uint16Array(buf.slice(off, off + W * H * 2)); off += W * H * 2;
 
   const R = manifest.region;
