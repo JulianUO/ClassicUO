@@ -72,3 +72,38 @@ A new style is a `Style(...)` entry; the knobs are documented on the dataclass.
   segments (the 5 px wall end) get less detail.
 * Nothing here restyles land tiles; the preview styles them on demand only to have
   something under the statics.
+
+## AI variant (`ai_upscale.py`)
+
+Same inputs and outputs, but the upscaling is a neural net (Real-ESRGAN, two 4x passes
+resampled to 8x) instead of `hd_engine`. Needs `torch` and the weights from the
+Real-ESRGAN releases (`RealESRGAN_x4plus_anime_6B.pth`, `RealESRGAN_x4plus.pth`).
+
+```
+python ai_upscale.py --src out/bank/src --weights RealESRGAN_x4plus_anime_6B.pth --blocks 6 --out out/bank/ai_anime
+python ai_upscale.py --src out/bank/src --weights RealESRGAN_x4plus.pth --blocks 23 --out out/bank/ai_plus
+```
+
+Runs on a 4-core CPU in about 1 min (anime) / 3 min (x4plus) for the bank. Trade-offs vs
+the classic pipeline: richer, more illustrated detail, but colours drift (browner), each
+sprite is hallucinated on its own so wall pieces and floor tiles do not tile seamlessly,
+and there are no height/normal maps.
+
+## Style D "grim" (`grim_hybrid.py`)
+
+Gritty, dark hand-painted look (Diablo 3 mood). Takes colour and structure from the
+`relief` sprites, the fine grit from the high frequencies of the AI x4plus result, then
+grades it (desaturate, S-curve, dirty shadows, edge wear). Keeps UO's colours and tiling,
+and avoids the cartoon look of the raw AI output.
+
+```
+python grim_hybrid.py --base out/bank/relief --detail out/bank/ai_plus --out out/bank/grim \
+    --src out/bank/src --weights RealESRGAN_x4plus.pth --grout 0.55
+python export_statics.py ... --hd out/bank/grim
+```
+
+* Wood (door posts, beams) is detected by colour and redrawn with a brown ramp, long grain, pores and dark edges.
+* Floor/roof diamonds (with `--src` + `--weights`): the tile is un-projected to a top-down square, mirrored at the edges (no seams),
+  upscaled twice by the net on a 3x3 mosaic, colour-matched to the original and laid over the whole tile.
+  `--grout` sets how much of the original dark grout stays (0 = texture edge to edge; 0.85 recommended). The fill is matte:
+  denoised before the net, one 4x pass, bright flecks clamped, soft bevel (light upper-left, dark lower-right). About 3 min for the bank on CPU.
