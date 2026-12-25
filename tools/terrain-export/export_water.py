@@ -3,7 +3,11 @@
 Writes, for a region:
   water_cells.png  W x H   R = 255 where the cell is water (wet land or a flat wet static),
                            G = water kind: 0 map water (sea), 128 traditional static water,
-                               255 clear water (rivers, canals); B = 255 if real dry ground lies under it
+                               255 clear water (rivers, canals); B = 255 if real dry ground lies under it,
+                           A = the water surface height of the cell, z + 128
+  water_bed.png    (W+1) x (H+1)  R = how many z to lower the vertex so open sea has a real sea bed
+                           (0 at the coast, 16 z = 2.4 m from 6 cells out). Static water already sits
+                           about 10 z above its land, so rivers and lakes keep the map's own bed.
   water_field.png  (W+1) x (H+1), one texel per cell corner, sampled bilinearly:
                            R = shore distance (0 bank .. 255 = 8 or more cells from dry land),
                            G = clear-water blend, smoothed over 8 cells, B = shadow cast by statics
@@ -27,6 +31,7 @@ from uofiles import MAP_SIZES, UOData, load_static_tiledata, load_statics
 R = 8  # shore radius in cells (WaterMeshBuilder.R)
 SHADOW_DY_PER_DX = 0.6
 SHADOW_STRENGTH = 0.60
+MAX_CARVE = 16  # z, the depth of open sea (2.4 m)
 
 F_TRANSLUCENT, F_WALL, F_WET, F_BRIDGE = 0x8, 0x10, 0x80, 0x400
 F_ANIM, F_FOLIAGE, F_DOOR, F_INTERNAL, F_ROOF = 0x1000000, 0x20000, 0x20000000, 0x10000, 0x10000000
@@ -66,7 +71,7 @@ def main() -> None:
     uo = UOData(a.uo)
     fw, fh = MAP_SIZES[a.facet]
 
-    ids, _, _ = uo.load_map(a.facet, apply_diffs=False)
+    ids, zmap, _ = uo.load_map(a.facet, apply_diffs=False)
     land = uo.load_land_tiledata()
     land_wet = np.array([t.is_wet for t in land] + [False] * (65536 - len(land)))
     tiles = load_static_tiledata(uo)
@@ -82,6 +87,8 @@ def main() -> None:
     water[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0] = lw
     floor[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0] = ~lw
 
+    zland = np.zeros((M, N), np.int16)
+    zland[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0] = zmap[sy0:sy1, sx0:sx1]
     shadow = np.zeros((M, N), np.float32)
     st = load_statics(uo, a.facet, sx0, sy0, sx1 - sx0, sy1 - sy0)
     top = {}
@@ -105,9 +112,11 @@ def main() -> None:
             dx, dy = cx + k, cy + int(round(k * SHADOW_DY_PER_DX))
             if 0 <= dx < N and 0 <= dy < M:
                 shadow[dy, dx] = max(shadow[dy, dx], SHADOW_STRENGTH * (1 - k / (length + 1)))
-    for (cx, cy), (_, kk) in top.items():
+    zwater_n = zland.copy()
+    for (cx, cy), (zz, kk) in top.items():
         water[cy, cx] = True
         kind[cy, cx] = kk
+        zwater_n[cy, cx] = zz
 
     # Per-corner fields on the region's (rw+1) x (rh+1) corners.
     def window(arr, ox, oy, pad=0.0):
@@ -152,11 +161,42 @@ def main() -> None:
     Image.fromarray((np.clip(field, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(a.out, "water_field.png"))
 
     c = (slice(R, R + rh), slice(R, R + rw))
+    # Sea bed: a vertex only touched by map water (no dry land, no static water) is lowered,
+    # smoothly, with the distance to the coast.
+    sea = water & (kind == 0)
+    only_sea = np.ones((rh + 1, rw + 1), bool)
+    any_sea = np.zeros((rh + 1, rw + 1), bool)
+    for ox in (-1, 0):
+        for oy in (-1, 0):
+            m = window(sea, ox, oy, False)
+            only_sea &= m
+            any_sea |= m
+    cells_d = shore * R
+    t = np.clip((cells_d - 0.5) / 5.5, 0, 1)
+    carve = np.where(only_sea, np.round(MAX_CARVE * t * t * (3 - 2 * t)), 0).astype(np.uint8)
+    # Static water over land that reaches the level (the map has no pit there): the ground inside the
+    # water gets a bed 8 z under the level, so the surface is not hidden. Banks stay as they are.
+    stat = water & (kind != 0)
+    only_stat = np.ones((rh + 1, rw + 1), bool)
+    lvl = np.full((rh + 1, rw + 1), 127, np.int16)
+    for ox in (-1, 0):
+        for oy in (-1, 0):
+            only_stat &= window(stat, ox, oy, False)
+            lvl = np.minimum(lvl, window(zwater_n, ox, oy, 127).astype(np.int16))
+    zv = window(zland, 0, 0, 0).astype(np.int16)
+    need = np.clip(zv - (lvl - 8), 0, 60)
+    carve = np.where(only_stat & (need > 0), np.maximum(carve, need), carve).astype(np.uint8)
+    bed = np.zeros((rh + 1, rw + 1, 4), np.uint8)
+    bed[..., 0] = carve
+    bed[..., 3] = 255
+    Image.fromarray(bed, "RGBA").save(os.path.join(a.out, "water_bed.png"))
+
     cells = np.zeros((rh, rw, 4), np.uint8)
     cells[..., 0] = water[c] * 255
     cells[..., 1] = (kind[c] * 255 + 0.5).astype(np.uint8)
     cells[..., 2] = (water[c] & floor[c]) * 255
-    cells[..., 3] = 255
+    zlevel = np.where(water, np.where(kind == 0, zland, zwater_n), 0)
+    cells[..., 3] = np.clip(zlevel[c] + 128, 1, 255)
     Image.fromarray(cells, "RGBA").save(os.path.join(a.out, "water_cells.png"))
     print(f"water cells {int(water[c].sum())}  static water {sum(1 for (x, y) in top if R <= x < R + rw and R <= y < R + rh)}  shadow corners {(sh > 0).sum()}")
 
