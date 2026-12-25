@@ -39,7 +39,18 @@ python3 export_terrain.py --uo "C:/Games/Ascension UO" --facet 0 \
 ## Viewer
 
 `viewer/index.html` loads the export files from its own folder
-(three.js from jsDelivr). Copy the outputs next to it and serve the folder.
+(three.js from jsDelivr). Copy the outputs next to it, together with `viewer/js/`, and serve the folder.
+
+One module per part, so changes to one part stay in one file:
+
+| File in `viewer/js/` | Part |
+| --- | --- |
+| `main.js`, `camera.js`, `projection.js`, `data.js`, `util.js` | wiring, camera, loading |
+| `terrain.js`, `heights.js` | ground material, mesh and heights |
+| `water.js` | water |
+| `statics.js` | sprites |
+| `volumes.js` | statics as 3D volumes |
+| `light.js`, `mood.js` | sun, lamps, shadows, colour of each area |
 
 ## Whole facet for Unreal
 
@@ -56,8 +67,12 @@ Partition's tiled landscape import. Unreal scale: X/Y 150, Z 7.5
 
 ## Camera
 
-The viewer is locked to the classic UO projection: a cell moves 22 px across
-and 22 px down per step in x or y, and each z lifts it 4 px. Only pan and zoom.
+The view starts as the classic UO projection: a cell moves 22 px across
+and 22 px down per step in x or y, and each z lifts it 4 px. Turning (Q / E,
+the buttons, right-drag or a two-finger twist) rotates the world about the
+vertical axis through the ground at the centre of the screen and then applies
+that same projection, so 0 degrees is exactly what the client draws.
+`?rot=90` in the address opens the view already turned.
 
 ## Statics (viewer only)
 
