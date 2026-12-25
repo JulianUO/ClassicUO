@@ -49,11 +49,11 @@
   "normal_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/damp_beach_sand/damp_beach_sand_nor_gl_1k.jpg"
  },
  "rock": {
-  "asset": "aerial_rocks_02",
-  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_rocks_02/aerial_rocks_02_diff_1k.jpg",
+  "asset": "rock_boulder_dry",
   "license": "CC0",
-  "page": "https://polyhaven.com/a/aerial_rocks_02",
-  "normal_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_rocks_02/aerial_rocks_02_nor_gl_1k.jpg"
+  "page": "https://polyhaven.com/a/rock_boulder_dry",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
+  "normal_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg"
  },
  "cave": {
   "asset": "dark_rock",
@@ -109,5 +109,40 @@
   "asset": "rock_face_03",
   "license": "CC0",
   "page": "https://polyhaven.com/a/rock_face_03"
+ },
+ "rock_a": {
+  "asset": "rock_boulder_dry",
+  "license": "CC0",
+  "page": "https://polyhaven.com/a/rock_boulder_dry",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
+  "normal_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg"
+ },
+ "rock_b": {
+  "asset": "rock_ground",
+  "license": "CC0",
+  "page": "https://polyhaven.com/a/rock_ground",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_ground/rock_ground_diff_1k.jpg",
+  "normal_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_ground/rock_ground_nor_gl_1k.jpg"
+ },
+ "rock_c": {
+  "asset": "rock_08",
+  "license": "CC0",
+  "page": "https://polyhaven.com/a/rock_08",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_08/rock_08_diff_1k.jpg",
+  "normal_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_08/rock_08_nor_gl_1k.jpg"
+ },
+ "cliff": {
+  "asset": "cliff_side",
+  "license": "CC0",
+  "page": "https://polyhaven.com/a/cliff_side",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_diff_1k.jpg",
+  "normal_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_nor_gl_1k.jpg"
+ },
+ "wall_bluff": {
+  "asset": "cliff_side",
+  "license": "CC0",
+  "page": "https://polyhaven.com/a/cliff_side",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_diff_1k.jpg",
+  "normal_url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_nor_gl_1k.jpg"
  }
 }
