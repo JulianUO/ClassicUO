@@ -53,6 +53,7 @@ MAT_TILES = 8           # UO texmaps (64 px) are tiled 8 x 8 into a colour layer
 MAT_PX = 512            # colour layers, one per terrain (JPEG)
 NOR_PX = 256            # normal + height layers (PNG): R, G = normal x, y; B = height
 WALL_LAYERS = ["wall_earth", "wall_sand", "wall_rock", "wall_bluff"]
+MAT_FALLBACK = {"rock_a": "rock", "rock_b": "rock", "rock_c": "rock", "cliff": "wall_sand", "wall_bluff": "wall_sand"}
 ROCK_ALTS = ["rock_a", "rock_b", "rock_c"]   # alternative mountain stones, picked in the viewer
 LAYER_ORDER = CLASS_ORDER + WALL_LAYERS + ROCK_ALTS
 # Per material, what the viewer needs:
@@ -234,6 +235,8 @@ def export_blend(args, rid: np.ndarray, land) -> dict:
                 if px:
                     ref = np.concatenate(px)
             p = os.path.join(args.materials, f"{c}.jpg")
+            if not os.path.exists(p) and c in MAT_FALLBACK:   # alt/derived materials fall back to their base photo
+                p = os.path.join(args.materials, f"{MAT_FALLBACK[c]}.jpg")
             if c == "cliff" and _UO is not None:
                 # The original striped bluff art itself, tile by tile (UO's own look), not a photo.
                 from uofiles import diamond_to_square
