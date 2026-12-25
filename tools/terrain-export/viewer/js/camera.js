@@ -17,6 +17,7 @@ export function createCamera({ data, canvas, heights, viewRot, onTurn, onClick }
   let zoom = 1, yaw = 0, cos = 1, sin = 0, turn = null;
   let minZ = 127, maxZ = -128;
   for (const z of zRaw) { if (z < minZ) minZ = z; if (z > maxZ) maxZ = z; }
+  minZ -= 30; maxZ += 30;                  // the mountain relief reaches past the map's own heights
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Ground-plane offset (x, z metres) that lands (sx, sy) screen px from the centre at zoom 1, y up.
