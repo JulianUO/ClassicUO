@@ -27,6 +27,8 @@ import re
 import numpy as np
 from PIL import Image
 
+from export_water import is_water_static
+
 from uofiles import (S_BACKGROUND, S_NODIAGONAL, S_SURFACE, UOData, load_static_tiledata,
                      load_statics, static_art)
 
@@ -45,8 +47,8 @@ def drawable(g: int, tile) -> bool:
         return not (tile.flags & S_BACKGROUND) and not (tile.flags & S_SURFACE)
     if g == 0x63D3:
         return True
-    if tile.flags & 0x80 and tile.name.lower() == "water":
-        return False  # static water: the viewer's water shader draws the water instead
+    if (tile.flags & 0x80 and tile.name.lower() == "water") or is_water_static(g, tile):
+        return False  # static water: water.js draws the surface instead
     if tile.name.lower().startswith("nodraw"):
         return False
     return not (tile.flags & S_NODIAGONAL)

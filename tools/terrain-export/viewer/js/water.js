@@ -111,9 +111,9 @@ const FRAG = (lightGLSL, moodGLSL) => /* glsl */`
     // Three kinds of water, blended continuously: sea, harbour / lake statics, clear rivers.
     vec3 mapColor = mix(vec3(0.040, 0.280, 0.440), vec3(0.032, 0.210, 0.360), clamp(depth01 * 1.4, 0.0, 1.0));
     mapColor = mix(mapColor, vec3(0.024, 0.145, 0.280), clamp(depth01 * 1.4 - 0.4, 0.0, 1.0)) * diffuse;
-    float mapAlpha = mix(0.88, 0.98, smoothstep(0.04, 0.35, d01));
+    float mapAlpha = mix(0.94, 0.99, smoothstep(0.04, 0.35, d01));
     vec3 tradColor = mix(vec3(0.045, 0.310, 0.460), vec3(0.030, 0.220, 0.360), smoothstep(0.0, 0.75, d01)) * diffuse;
-    float tradAlpha = mix(0.88, 0.96, smoothstep(0.04, 0.40, d01));
+    float tradAlpha = mix(0.93, 0.97, smoothstep(0.04, 0.40, d01));
     vec3 clearColor = mix(vec3(0.055, 0.380, 0.480), vec3(0.036, 0.270, 0.400), smoothstep(0.0, 0.70, d01)) * diffuse;
     float clearAlpha = mix(0.80, 0.92, smoothstep(0.04, 0.40, d01));
 
@@ -140,7 +140,7 @@ const FRAG = (lightGLSL, moodGLSL) => /* glsl */`
 
     // The bed shows through shallow water: clarity grows with depth (Beer-Lambert), and the
     // surface fades to nothing exactly where it meets the ground.
-    alpha = clamp(alpha * SURF.x, 0.0, 1.0) * (1.0 - exp(-depth / 0.42)) * smoothstep(0.0, 0.035, depth);
+    alpha = clamp(alpha * SURF.x, 0.0, 1.0) * (1.0 - exp(-depth / 0.26)) * smoothstep(0.0, 0.035, depth);
 
     // Soft foam where the water is thin, plus UO's crisp shore line a hand's width out.
     float foamT = uTime * SHORE_FADE.w;

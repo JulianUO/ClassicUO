@@ -174,6 +174,18 @@ def main() -> None:
     cells_d = shore * R
     t = np.clip((cells_d - 0.5) / 5.5, 0, 1)
     carve = np.where(only_sea, np.round(MAX_CARVE * t * t * (3 - 2 * t)), 0).astype(np.uint8)
+    # Static water over land that reaches the level (the map has no pit there): the ground inside the
+    # water gets a bed 8 z under the level, so the surface is not hidden. Banks stay as they are.
+    stat = water & (kind != 0)
+    only_stat = np.ones((rh + 1, rw + 1), bool)
+    lvl = np.full((rh + 1, rw + 1), 127, np.int16)
+    for ox in (-1, 0):
+        for oy in (-1, 0):
+            only_stat &= window(stat, ox, oy, False)
+            lvl = np.minimum(lvl, window(zwater_n, ox, oy, 127).astype(np.int16))
+    zv = window(zland, 0, 0, 0).astype(np.int16)
+    need = np.clip(zv - (lvl - 8), 0, 60)
+    carve = np.where(only_stat & (need > 0), np.maximum(carve, need), carve).astype(np.uint8)
     bed = np.zeros((rh + 1, rw + 1, 4), np.uint8)
     bed[..., 0] = carve
     bed[..., 3] = 255

@@ -22,3 +22,11 @@ frequent ones (cells x, y are region-relative, listed in the csv); `rotated-view
 Not done yet: water statics still draw their sprites on top when "Draw statics" is on
 (`export_statics.py` should skip `export_water.is_water_static`); the Unreal export does not carve the bed;
 steps between neighbouring water levels (lake against river) have no skirt.
+
+## Follow-up (same branch)
+* Static water over land that reaches the level (e.g. 189,36 in the inventory) now gets a bed 8 z under the level
+  in `water_bed.png`; before, the lake disappeared there.
+* Water is more opaque in the first 25 cm, which hides the red halo of dirt seen through thin water.
+* `export_statics.py` skips every flat static water (`export_water.is_water_static`), not only the ones named "water".
+* Known left: a thin water shard at a step between levels (e.g. 325,144 area, shot 19) and a cell-aligned edge on
+  the sand cliff at 324,141 (shot 17). Rarer combinations of the 108 are not reviewed yet.
