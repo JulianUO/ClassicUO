@@ -1,7 +1,7 @@
 // Terrain mesh and heights: original corners, optionally rounded. Owner: terrain thread.
 import * as THREE from 'three';
 
-export function createHeights({ W, H, VW, VH, cellM, zM, zRaw }) {
+export function createHeights({ W, H, VW, VH, cellM, zM, zRaw, vclassImg, manifest }) {
   // Smooth heights: like the client's 9-edge tweak, every tile is split 3 x 3 and the
   // new points follow a Catmull-Rom curve THROUGH the original corner heights, so every
   // bump, cliff and coastline from the map stays exactly where it was, only rounded.
@@ -9,6 +9,47 @@ export function createHeights({ W, H, VW, VH, cellM, zM, zRaw }) {
   let smoothGeo = null, zFine = null;
   function catmull(p0, p1, p2, p3, t) {
     return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  }
+  // Real mountains: where the map says rock/cave, add ridged fractal relief on top of the original
+  // heights, weighted by a blurred rock mask so it fades to nothing at the foot and the original
+  // corners rule outside. Pure geometry, so it holds when the camera turns.
+  const MOUNTAIN = { amp: 7, base: 0.45 };   // amp in z units (1 z = 0.15 m), base = extra slope amplification
+  function addMountainRelief(SW, SH) {
+    const order = manifest && manifest.blend && manifest.blend.class_order;
+    if (!order || !vclassImg) return;
+    const rk = new Set(['rock', 'cave'].map(n => order.indexOf(n)).filter(i => i >= 0));
+    const mask = new Float32Array(SW * SH);
+    for (let j = 0; j < SH; j++) for (let i = 0; i < SW; i++) {
+      const vx = Math.min(VW - 1, Math.round(i / SUB)), vy = Math.min(VH - 1, Math.round(j / SUB));
+      mask[j * SW + i] = rk.has(vclassImg.data[(vy * VW + vx) * 4]) ? 1 : 0;
+    }
+    // box blur ~1.5 cells, twice
+    const R = Math.round(SUB * 1.5), tmp = new Float32Array(mask.length);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let j = 0; j < SH; j++) for (let i = 0; i < SW; i++) {
+        let a = 0, m = 0; for (let d = -R; d <= R; d++) { const ii = i + d; if (ii < 0 || ii >= SW) continue; a += mask[j * SW + ii]; m++; } tmp[j * SW + i] = a / m;
+      }
+      for (let j = 0; j < SH; j++) for (let i = 0; i < SW; i++) {
+        let a = 0, m = 0; for (let d = -R; d <= R; d++) { const jj = j + d; if (jj < 0 || jj >= SH) continue; a += tmp[jj * SW + i]; m++; } mask[j * SW + i] = a / m;
+      }
+    }
+    const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+      return (hash(xi, yi) * (1 - u) + hash(xi + 1, yi) * u) * (1 - v) + (hash(xi, yi + 1) * (1 - u) + hash(xi + 1, yi + 1) * u) * v; };
+    const ridged = (x, y) => { let a = 0, f = 1, w = 0.5; for (let o = 0; o < 5; o++) { a += w * (1 - Math.abs(2 * vn(x * f, y * f) - 1)); f *= 2.03; w *= 0.5; } return a; };
+    // local mean height inside the rock (for pushing peaks up and valleys down around it)
+    const mean = new Float32Array(zFine.length);
+    for (let pass = 0; pass < 1; pass++) {
+      const R2 = SUB * 5;
+      for (let j = 0; j < SH; j++) for (let i = 0; i < SW; i++) { let a = 0, m = 0; for (let d = -R2; d <= R2; d += 2) { const ii = i + d; if (ii < 0 || ii >= SW) continue; a += zFine[j * SW + ii]; m++; } tmp[j * SW + i] = a / m; }
+      for (let j = 0; j < SH; j++) for (let i = 0; i < SW; i++) { let a = 0, m = 0; for (let d = -R2; d <= R2; d += 2) { const jj = j + d; if (jj < 0 || jj >= SH) continue; a += tmp[jj * SW + i]; m++; } mean[j * SW + i] = a / m; }
+    }
+    for (let j = 0; j < SH; j++) for (let i = 0; i < SW; i++) {
+      const k = j * SW + i, w = mask[k] * mask[k] * (3 - 2 * mask[k]);
+      if (w <= 0.001) continue;
+      const rid = ridged(i / SUB * 0.55, j / SUB * 0.55) - 0.5;
+      zFine[k] += w * (MOUNTAIN.amp * rid + MOUNTAIN.base * (zFine[k] - mean[k]));
+    }
   }
   function buildSmooth() {
     const SW = W * SUB + 1, SH = H * SUB + 1;
@@ -26,6 +67,7 @@ export function createHeights({ W, H, VW, VH, cellM, zM, zRaw }) {
         zFine[j * SW + i] = t === 0 ? rowAt(y, i) : catmull(rowAt(y - 1, i), rowAt(y, i), rowAt(y + 1, i), rowAt(y + 2, i), t);
       }
     }
+    addMountainRelief(SW, SH);
     const p = new Float32Array(SW * SH * 3);
     for (let j = 0; j < SH; j++) for (let i = 0; i < SW; i++) {
       const o = (j * SW + i) * 3;
