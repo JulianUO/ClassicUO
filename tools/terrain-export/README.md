@@ -148,3 +148,19 @@ Z = (y + by) * 1.5.
 `viewer/js/volumes.js` builds the meshes and colours each face by projecting the art back onto it.
 The faces the classic art never shows mirror the opposite face. Trees, plants and irregular things
 keep flat art that turns with the camera inside their measured volume.
+
+## Regional mood
+
+`viewer/felucca_moods.json` says which mood each area of Felucca has (brighter,
+warmer cities; darker graveyards, marshes and dungeons), in map cells, so any
+renderer can use it. A mood is a grade over the finished picture: exposure,
+saturation, contrast, tint, shadow colour, ground mist, lamp strength and edge
+darkness. `viewer/js/mood.js` applies it by world position; later regions in the
+file paint over earlier ones and borders fade over `feather` cells.
+
+```
+python3 bake_moods.py --out out/moods [--step 4] [--preview overview.png]
+```
+
+writes the same moods as facet textures for another engine and, with an
+overview picture of the facet, a map to review them.
