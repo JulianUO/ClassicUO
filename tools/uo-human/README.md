@@ -1,5 +1,7 @@
 # uo-human: la base del cuerpo humano
 
+El flujo completo, de una imagen al juego, está en `../flujos/arma-ropa.md`.
+
 Para armas, ropa nueva y razas que usen ropa humana. Lee los archivos del juego sin modificarlos.
 
     python3 base.py --uo "C:\Games\Ascension UO" --out base.json
