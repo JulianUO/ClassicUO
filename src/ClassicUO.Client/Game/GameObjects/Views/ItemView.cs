@@ -270,6 +270,7 @@ namespace ClassicUO.Game.GameObjects
             if (layer == Layer.Invalid)
             {
                 graphic = owner.GetGraphicForAnimation();
+                ispartialhue = RaceLooks.TryGet(owner.Amount, owner.Hue, out _);
             }
             else if (ishuman)
             {

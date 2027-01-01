@@ -198,6 +198,7 @@ namespace ClassicUO
             FileManager.Load(Settings.GlobalSettings.UseVerdata, Settings.GlobalSettings.Language, Settings.GlobalSettings.MapsLayouts);
 
             StaticFilters.Load(FileManager.TileData);
+            RaceLooks.Load(FileManager.GetUOFilePath("races.def"));
             BuffTable.Load();
             ChairTable.Load();
 

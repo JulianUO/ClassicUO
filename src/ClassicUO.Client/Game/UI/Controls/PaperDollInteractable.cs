@@ -111,6 +111,11 @@ namespace ClassicUO.Game.UI.Controls
                 body = 0x000C;
             }
 
+            if (RaceLooks.TryGet(mobile.Graphic, mobile.Hue, out RaceLook race))
+            {
+                body = race.Gump;
+            }
+
             // body
             Add(new GumpPic(0, 0, body, hue) { IsPartialHue = true });
 

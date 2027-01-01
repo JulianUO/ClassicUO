@@ -762,6 +762,12 @@ namespace ClassicUO.Game.GameObjects
 
                         partialHue = false;
                     }
+
+                    // a race's eyes are coloured: only its grey skin takes the hue
+                    if (entity == null && !isMount && RaceLooks.TryGet(owner.Graphic, owner.Hue, out _))
+                    {
+                        partialHue = true;
+                    }
                 }
 
                 hueVec = ShaderHueTranslator.GetHueVector(hue, partialHue, hueVec.Z);

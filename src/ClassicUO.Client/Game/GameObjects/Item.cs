@@ -402,7 +402,7 @@ namespace ClassicUO.Game.GameObjects
             }
             else if (IsCorpse)
             {
-                return Amount;
+                return RaceLooks.TryGet(Amount, Hue, out RaceLook look) ? look.Body : Amount;
             }
 
             return graphic;

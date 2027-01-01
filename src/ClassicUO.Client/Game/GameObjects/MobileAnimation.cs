@@ -55,6 +55,11 @@ namespace ClassicUO.Game.GameObjects
         {
             ushort g = Graphic;
 
+            if (RaceLooks.TryGet(g, Hue, out RaceLook look))
+            {
+                return look.Body;
+            }
+
             switch (g)
             {
                 case 0x0192:
