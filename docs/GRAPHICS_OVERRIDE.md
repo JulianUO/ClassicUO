@@ -29,6 +29,8 @@ Los archivos deben nombrarse según el **ID hexadecimal** o **decimal** del arte
 - **Hexadecimal** (Recomendado): `0x0002.png`, `0x0F51.png`, `0x1F03.png`
 - **Decimal**: `2.png`, `3921.png`, `7939.png`
 
+Un nombre sin `0x` se lee siempre como decimal: `0033.png` es el ID 33, no el `0x0033`.
+
 ### Ejemplos prácticos:
 | Tipo de Arte | Carpeta | Nombre del Archivo | Gráfico Original |
 | :--- | :--- | :--- | :--- |
@@ -42,7 +44,7 @@ Los archivos deben nombrarse según el **ID hexadecimal** o **decimal** del arte
 ## 3. Especificaciones y Características de las Imágenes
 
 1. **Mayor Resolución (HD Scaling)**:
-   - El motor comprueba si las dimensiones de la imagen de reemplazo son mayores o iguales al tamaño original.
+   - El motor comprueba si las dimensiones de la imagen de reemplazo son mayores o iguales al tamaño original. Una del mismo tamaño sirve para retocar en resolución original. Una más chica se ignora y queda un aviso en el log.
    - Si la imagen es más grande (ej. 2x, 4x o resolución libre), ClassicUO la escala y dibuja automáticamente en alta fidelidad.
 2. **Canal Alfa / Transparencia**:
    - **PNG**: Soporta transparencia suave completa de 8-bit (gradientes de opacidad, sombras suaves, antialiasing).

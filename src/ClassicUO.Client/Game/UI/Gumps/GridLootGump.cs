@@ -517,7 +517,7 @@ namespace ClassicUO.Game.UI.Gumps
                         point.Y = (_hit.Height >> 1) - (originalSize.Y >> 1);
                     }
                     var texture = artInfo.Texture;
-                    var sourceRectangle = artInfo.UV;
+                    var sourceRectangle = artInfo.GetSourceRect(rect);
                     renderLists.AddGumpWithAtlas
                     (
                         (batcher) =>
@@ -530,12 +530,7 @@ namespace ClassicUO.Game.UI.Gumps
                                     originalSize.X,
                                     originalSize.Y
                                 ),
-                                new Rectangle(
-                                    sourceRectangle.X + rect.X,
-                                    sourceRectangle.Y + rect.Y,
-                                    rect.Width,
-                                    rect.Height
-                                ),
+                                sourceRectangle,
                                 hueVector,
                                 layerDepth
                             );
