@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: BSD-2-Clause
+
+// The JSON file that describes one body to bake. Together with the model it is
+// everything that decides the output.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace UoAnim
+{
+    public sealed class CameraSettings
+    {
+        // Degrees above the horizon. Provisional until measured against real UO sprites.
+        public float Elevation { get; set; } = 30f;
+        public float PixelsPerUnit { get; set; } = 34f;
+        public float Yaw { get; set; }
+        public int AnchorX { get; set; }
+        public int AnchorY { get; set; }
+    }
+
+    public sealed class LightSettings
+    {
+        // In camera space: x right, y up, z towards the viewer.
+        public float[] Direction { get; set; } = { -0.4f, 0.7f, 0.6f };
+        public float Ambient { get; set; } = 0.45f;
+        public float Diffuse { get; set; } = 0.75f;
+    }
+
+    public sealed class ActionSettings
+    {
+        public string Clip { get; set; }
+        public int? Frames { get; set; }
+        public bool? Loop { get; set; }
+        public bool? InPlace { get; set; }
+        public float Start { get; set; }
+        public float? End { get; set; }
+    }
+
+    public sealed class Settings
+    {
+        public string Type { get; set; } = "monster";
+        public string Model { get; set; }
+
+        // Mesh node names to draw; empty means all of them.
+        public List<string> Render { get; set; } = new();
+
+        // Mesh node names that hide what is behind them but are not drawn (the body under a wearable).
+        public List<string> Occlude { get; set; } = new();
+        public float OcclusionBias { get; set; } = 0.01f;
+
+        public CameraSettings Camera { get; set; } = new();
+        public LightSettings Light { get; set; } = new();
+        public int Supersample { get; set; } = 4;
+        public float Coverage { get; set; } = 0.5f;
+
+        // Grayscale output, for items the server colours with a hue.
+        public bool Gray { get; set; }
+
+        // UO action name -> clip name, or an object with the clip and its sampling.
+        public Dictionary<string, JsonElement> Actions { get; set; } = new();
+
+        // Clip used for actions that have none of their own.
+        public string Fallback { get; set; }
+
+        // A .vd to copy the frame count of every action from.
+        public string FramesFrom { get; set; }
+
+        private static readonly JsonSerializerOptions Options = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            ReadCommentHandling = JsonCommentHandling.Skip,
+            AllowTrailingCommas = true,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+        };
+
+        public static Settings Load(string path)
+        {
+            var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Options);
+            var folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (string.IsNullOrEmpty(s.Model)) throw new InvalidDataException("\"model\" is missing");
+            s.Model = Path.Combine(folder, s.Model);
+            if (s.FramesFrom != null) s.FramesFrom = Path.Combine(folder, s.FramesFrom);
+            if (s.Supersample is < 1 or > 8) throw new InvalidDataException("supersample must be 1 to 8");
+            return s;
+        }
+
+        public BodyKind Kind => Type?.ToLowerInvariant() switch
+        {
+            "monster" => BodyKind.Monster,
+            "animal" => BodyKind.Animal,
+            "equipment" or "human" => BodyKind.Equipment,
+            _ => throw new InvalidDataException("type must be monster, animal or equipment")
+        };
+
+        public ActionSettings ActionFor(string name)
+        {
+            foreach (var (key, value) in Actions)
+            {
+                if (!string.Equals(key, name, StringComparison.OrdinalIgnoreCase)) continue;
+                return value.ValueKind == JsonValueKind.String
+                    ? new ActionSettings { Clip = value.GetString() }
+                    : value.Deserialize<ActionSettings>(Options);
+            }
+            return null;
+        }
+    }
+}

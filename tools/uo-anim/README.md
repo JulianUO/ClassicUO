@@ -1,0 +1,103 @@
+# uoanim: de un modelo 3D a una animación de UO
+
+Toma un modelo glTF/GLB con esqueleto y clips de animación y escribe un `.vd`
+(el formato que importa UOFiddler) o directamente una copia de `anim.mul` /
+`anim.idx`. Con el mismo modelo y el mismo JSON, en la misma máquina, el
+resultado es idéntico byte a byte: dibuja en CPU, sin GPU ni IA.
+
+Requiere el SDK de .NET 10 (el mismo que compila el cliente).
+
+## Probarlo
+
+```
+cd tools/uo-anim
+python sample/make_sample.py                 # crea sample/sample.glb (figura de cajas)
+dotnet run -- bake sample/monster.json --sheet walk.png --scale 3
+dotnet run -- bake sample/wearable.json --sheet shirt.png --scale 3
+```
+
+`walk.png` muestra la animación como la dibuja el cliente: una fila por cada una
+de las 8 orientaciones y una columna por cuadro.
+
+## Direcciones y acciones
+
+UO tiene **8 orientaciones**. Se guardan 5 (hacia la cámara, abajo-izquierda,
+izquierda, arriba-izquierda y de espaldas) y el cliente espeja 3 para las de la
+derecha (`Animations.GetAnimDirection`). Por eso un escudo o una espada cambian
+de mano en las orientaciones espejadas, igual que en el arte original.
+
+| `type` | Acciones | Body en `anim.mul` |
+|---|---|---|
+| `monster` | 22 | 0 a 199 |
+| `animal` | 13 | 200 a 399 |
+| `equipment` (ropa, armas, humanos) | 35 | 400 en adelante |
+
+Los nombres de las acciones son los de `UoFormat.cs`, iguales a los del cliente.
+
+## El JSON
+
+```jsonc
+{
+  "type": "equipment",
+  "model": "armadura.glb",          // relativo al JSON
+  "render": ["Armadura"],           // mallas que se dibujan (vacío: todas)
+  "occlude": ["Cuerpo"],            // tapan lo que queda detrás y no se dibujan
+  "gray": false,                    // true: en grises, para colorear con hue
+  "camera": { "elevation": 30, "pixelsPerUnit": 34, "yaw": 0, "anchorX": 0, "anchorY": 0 },
+  "actions": {
+    "WalkUnarmed": "walk",          // acción de UO -> nombre del clip
+    "Die1": { "clip": "death", "frames": 6, "loop": false, "inPlace": false }
+  },
+  "fallback": "idle",               // clip para las acciones sin uno propio
+  "framesFrom": "referencia.vd"     // copia la cantidad de cuadros de cada acción
+}
+```
+
+Una acción sin clip ni `fallback` queda vacía: el cliente no dibuja nada ahí.
+
+## Preparar el modelo
+
+Blender sirve de entrada para casi todo (FBX, OBJ, Mixamo) y exporta GLB.
+
+- El origen es el centro del tile, a la altura de los pies. El frente mira hacia
+  +Z del glTF (la vista *Front* de Blender).
+- Cada clip es una acción del GLB. `dotnet run -- inspect modelo.glb` lista
+  mallas, clips y tamaño.
+- Para un wearable, el GLB lleva el cuerpo y la prenda sobre el mismo esqueleto.
+  Se dibuja la prenda (`render`) y el cuerpo solo tapa (`occlude`).
+- En `Walk*` y `Run*` se quita el avance del esqueleto (`inPlace`).
+
+## Ponerlo en el juego
+
+```
+dotnet run -- install orco.vd --uo "C:\Games\Ascension UO" --body 150 --out salida
+```
+
+Escribe **copias** de `anim.mul` y `anim.idx` en `salida`; los originales no se
+tocan. También se puede importar el `.vd` con UOFiddler (sin probar todavía).
+
+Elegir un body libre: si `Bodyconv.def` o un `.uop` redirigen ese número, el
+cliente no va a leer `anim.mul`. Además hace falta:
+
+- Monstruo: su línea en `mobtypes.txt` y el `CHARDEF` en Sphere.
+- Wearable: una entrada en `tiledata.mul` con ese body como `AnimID`, el arte del
+  objeto, el gump del paperdoll y el `ITEMDEF`. La herramienta no genera estos.
+
+## Comparar con el arte real
+
+```
+dotnet run -- extract --uo "C:\Games\Ascension UO" --body 400 -o humano.vd
+dotnet run -- sheet humano.vd -o humano.png --action 4 --scale 3
+dotnet run -- info humano.vd
+```
+
+**Pendiente de calibrar:** `elevation` (30°) y `pixelsPerUnit` (34) son valores
+provisorios. Hay que medirlos contra sprites reales antes de producir arte.
+
+## Granny3D y los modelos originales
+
+[Granny3D](https://github.com/Prapilk/Granny3D) es un plugin de UOFiddler que
+abre los `.grn` del cliente 3D de UO, los anima y exporta `.vd` desde su
+ventana. Su exportación a GLB no incluye animaciones, así que no sirve como paso
+previo a esta herramienta. El repositorio no declara licencia: no se copió nada
+de su código.
