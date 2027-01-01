@@ -505,18 +505,18 @@ namespace ClassicUO.Game
 
                 ref readonly var artInfo = ref Client.Game.UO.Arts.GetArt(Graphic);
 
-                var rect = artInfo.UV;
-
                 const int BORDER_SIZE = 1;
-                rect.X += BORDER_SIZE;
-                rect.Y += BORDER_SIZE;
-                rect.Width -= BORDER_SIZE * 2;
-                rect.Height -= BORDER_SIZE * 2;
+                var area = new Rectangle(
+                    BORDER_SIZE,
+                    BORDER_SIZE,
+                    artInfo.DrawWidth - BORDER_SIZE * 2,
+                    artInfo.DrawHeight - BORDER_SIZE * 2
+                );
 
                 sb.Draw(
                     artInfo.Texture,
-                    new Vector2(Mouse.Position.X - offX, Mouse.Position.Y - offY),
-                    rect,
+                    new Rectangle(Mouse.Position.X - offX, Mouse.Position.Y - offY, area.Width, area.Height),
+                    artInfo.GetSourceRect(area),
                     hueVec,
                     0f
                 );
