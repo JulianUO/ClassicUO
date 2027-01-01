@@ -35,6 +35,12 @@ cambia las puntas en las 35 acciones, en el gump y en el ítem del suelo. El dis
 animación) o `mirror` para repetir la punta original; `tint` y `desaturate` cambian el metal. El sombreado
 sale de la punta original.
 
+## Sombreado
+
+Los originales no tienen la misma luz en cada orientación, y una pieza nueva tiene que seguirla: el sombreado
+sale siempre del arte original del molde, nunca de una luz calculada. `shading.py` compara, por orientación,
+el brillo de la punta nueva con el de la original.
+
 ## Instalable
 
     python3 build.py weapons/lanza-gemela.json --uo "C:\Games\Ascension UO" --base base.json --out lanza-gemela
