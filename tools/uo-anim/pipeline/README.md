@@ -27,7 +27,9 @@ La parte determinística empieza en el modelo: el paso de imagen a 3D no lo es (
 
 ```jsonc
 {
-  "body": 104,              // número de la criatura en el juego; sin él no se arma la carpeta de uoa-custom
+  "body": 32,               // número de la criatura en el juego (libre: pipeline/libre.py); sin él no se arma la carpeta
+  "replace": false,         // true solo si toma el lugar de una del juego; si no, se agrega y sale su script de Sphere
+  "name": "wyrm de hueso",  // cómo se llama en el script
   "like": 12,               // la del juego contra la que se compara y de la que sale el brillo (por defecto, body)
   "likeFile": "anim",       // archivo donde está "like" ("anim2", ... según Bodyconv.def, con su índice)
   "original": "x.vd",       // en vez de like + uo: la original ya extraída

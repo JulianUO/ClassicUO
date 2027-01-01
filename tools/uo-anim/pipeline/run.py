@@ -25,6 +25,7 @@ TOOL = PIPELINE.parent
 sys.path.insert(0, str(PIPELINE))
 
 import glb
+import libre
 import marks as marks_page
 import mount
 import original as game
@@ -32,11 +33,11 @@ import rigging
 
 SETTINGS = {"model": "model.glb", "family": "dragon", "turn": 0, "height": None, "without": [], "pose": None,
             "body": None, "uo": None, "fireArt": None, "fire": True, "style": "uo",
-            "like": None, "likeFile": "anim", "original": None, "levels": None, "finish": {}, "mount": None}
+            "like": None, "likeFile": "anim", "original": None, "levels": None, "finish": {}, "mount": None,
+            "replace": False, "name": None}
 
 
-def commented_json(path):
-    return json.loads(re.sub(r"(?m)^\s*//.*$", "", path.read_text(encoding="utf-8")))
+commented_json = libre.commented_json
 
 
 def digest(path):
@@ -53,6 +54,19 @@ def uoanim(*args):
     if result.returncode:
         raise SystemExit(result.stderr.strip() or result.stdout.strip())
     return result.stdout
+
+
+def sphere_script(build, folder, name, body, label):
+    """The CHARDEF a new creature needs on the server: the folder's own sphere.scp, or a plain monster."""
+    template = folder / "sphere.scp"
+    if not template.exists():
+        template = PIPELINE / "creature_sphere.scp"
+    slug = name.replace("-", "_")
+    script = template.read_text(encoding="utf-8")
+    for key, value in (("{label}", label), ("{body:x}", f"{body:x}"), ("{chardef}", f"c_{slug}"), ("{slug}", slug)):
+        script = script.replace(key, value)
+    (build / "sphere").mkdir(exist_ok=True)
+    (build / "sphere" / f"{slug}.scp").write_text(script, encoding="cp1252", newline="\r\n")
 
 
 def main():
@@ -145,6 +159,13 @@ def main():
     print("4/5  Sprites")
     uo = uo or creature["uo"]
     uo = uo if uo and Path(uo).is_dir() else None
+    # a creature is added under a number of its own unless it says it takes the place of one
+    adds = not creature["replace"] and not creature["mount"]
+    if adds and uo and creature["body"] is not None and family.get("type", "monster") == "monster":
+        owner = "no monster number (200 or more)" if creature["body"] >= 200 else libre.users(uo, name).get(creature["body"])
+        if owner:
+            raise SystemExit(f"creature.json: body {creature['body']} is taken ({owner}). See pipeline/libre.py, "
+                             "or say \"replace\": true if it is meant to take its place")
     # what it is held against: as said, or the animal its family moves like, or the one it replaces
     like = next((b for b in (creature["like"], family.get("original"), creature["body"]) if b is not None), None)
     held = folder / creature["original"] if creature["original"] else None
@@ -207,6 +228,8 @@ def main():
         shutil.copyfile(output, package / f"{name}.vd")
         manifest = {"animations": [{"body": body, "vd": f"{name}.vd"}]}
         (package / "manifest.json").write_text(json.dumps(manifest) + "\n")
+        if adds:
+            sphere_script(build, folder, name, body, creature["name"] or name.replace("-", " "))
 
     report = [f"{'checked' if checked else 'GUESSED'} joints", f"model  {digest(model)}  {model.name}"]
     if checked:

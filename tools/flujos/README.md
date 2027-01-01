@@ -4,7 +4,9 @@ Punto de entrada. Para un hilo que arranca de cero: leé **este archivo y el del
 
 ## Cómo se pide
 
-> «Quiero *esto* como en la imagen (adjunta). Es una *criatura / montura / arma / ropa / raza*. Reemplaza a *tal*» (o «es nueva»).
+> «Quiero *esto* como en la imagen (adjunta). Es una *criatura / montura / arma / ropa / raza*.»
+
+**Por defecto se AGREGA**: número propio y su script de Sphere, sin tocar nada de lo que ya existe. Solo se reemplaza algo del juego si se pide expresamente (son unas pocas que se quieren mejorar).
 
 Si falta algo de eso, preguntalo una sola vez, todo junto, antes de empezar.
 
@@ -52,4 +54,4 @@ Sin parchear `.mul` y sin instaladores: una carpeta `uoa-custom\<nombre>\` con e
 1. Copiá la carpeta a `/mnt/project-files/uo-anim/<nombre>/` y desde ahí, con `device_commit_files`, a `C:\Games\Ascension UO\uoa-custom\<nombre>\`.
 2. Antes de elegir un número nuevo de body, anim o item, leé todos los `uoa-custom\*\manifest.json` para no pisar otro.
 3. El cliente lee la carpeta al arrancar (cerrar y abrir). Tiene que ser un cliente que lea `uoa-custom`: `docs/custom-content.md` en la rama `claude/project-thread-0rv3gj`.
-4. Server (Sphere): si **reemplaza** algo que ya existe, no hay que tocar nada. Si es **nuevo**, hace falta su `CHARDEF` o `ITEMDEF`; partí del más parecido que haya en sus scripts.
+4. Server (Sphere): lo **nuevo** lleva su `CHARDEF` o `ITEMDEF`; cada flujo lo genera (`build/sphere/*.scp`) y va a `scripts\items\custom\` de su Sphere como archivo nuevo. Si **reemplaza**, no hay que tocar nada.
