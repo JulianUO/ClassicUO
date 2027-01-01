@@ -1,8 +1,11 @@
 # De una imagen a una animación de UO
 
-    python3 pipeline/run.py creatures/<nombre>
+    python3 pipeline/run.py creatures/<nombre> --stand   # solo parado, para aprobar
+    python3 pipeline/run.py creatures/<nombre>           # todo
 
-Cada criatura es una carpeta. El comando escribe todo en `creatures/<nombre>/build/`: el `.vd` con las acciones en las 8 orientaciones, vistas previas (`walk.png`, `stand.png`, `cast.png`), un instalador y `report.txt` con los hashes. La misma carpeta da siempre los mismos bytes.
+El flujo completo, desde el pedido hasta el juego, está en [tools/flujos](../../flujos/README.md).
+
+Cada criatura es una carpeta. El comando escribe todo en `creatures/<nombre>/build/`: el `.vd` con las acciones en las 8 orientaciones, vistas previas (`walk.png`, `stand.png`, `cast.png`), la carpeta para `uoa-custom`, `compare.png` (contra la criatura del juego) y `report.txt` con los hashes. La misma carpeta da siempre los mismos bytes.
 
 Necesita Python 3 y el SDK de .NET 10. No usa paquetes de Python.
 
@@ -14,7 +17,7 @@ Necesita Python 3 y el SDK de .NET 10. No usa paquetes de Python.
 | Articulaciones | Las pone el script | Primera detección automática; se corrigen arrastrando puntos |
 | Huesos, piel, movimientos | Automático | Automático |
 | Estilo UO | Automático (`style_uo.json`) | Automático |
-| Fuego de Cast, 8 orientaciones, `.vd`, instalador | Automático | Automático |
+| Fuego de Cast, 8 orientaciones, `.vd`, `uoa-custom` | Automático | Automático |
 
 La parte determinística empieza en el modelo: el paso de imagen a 3D no lo es (ni un generador ni una persona dan dos veces lo mismo), por eso el modelo queda guardado en la carpeta y todo sale de él.
 
@@ -24,9 +27,13 @@ La parte determinística empieza en el modelo: el paso de imagen a 3D no lo es (
 
 ```jsonc
 {
-  "body": 13,               // body al que reemplaza en el archivo (menor a 200); sin él no hay instalador
-  "file": "anim2",          // "anim" o "anim2", según Bodyconv.def
-  "uo": "C:\\Games\\Ascension UO",  // carpeta del juego, de donde se toma el fuego
+  "body": 104,              // número de la criatura en el juego; sin él no se arma la carpeta de uoa-custom
+  "like": 12,               // la del juego contra la que se compara y de la que sale el brillo (por defecto, body)
+  "likeFile": "anim",       // archivo donde está "like" ("anim2", ... según Bodyconv.def, con su índice)
+  "original": "x.vd",       // en vez de like + uo: la original ya extraída
+  "levels": [36, 84, 144],  // brillo propio en vez del de la original
+  "finish": {},             // valores de style_uo.json que cambian para esta criatura
+  "uo": "C:\\Games\\Ascension UO",  // carpeta del juego (o --uo al correr)
   "family": "dragon",       // esqueleto y movimientos
   "height": 170,            // alto en píxeles, de los pies al punto más alto (por defecto, el del dragón)
   "without": ["wings"],     // partes que no tiene: "wings", "tail"
@@ -71,6 +78,6 @@ Es todo determinista. En un wearable el cuerpo (`occluder`) también tira sombra
 
 Una familia (`families/<nombre>.json`) es un esqueleto con sus movimientos. Hoy hay una: `dragon`, las 17 acciones del body 12. Sirve para dragones y bestias de cuatro patas con cuello y cola, con o sin alas. Los humanoides necesitan su propia familia (pendiente, junto con los wearables).
 
-## Instalar
+## En el juego
 
-`build/instalar/` se copia dentro de la carpeta del juego y se corre `Instalar.bat`: deja la copia modificada en `listo/` y el respaldo en `originales/`, sin tocar los archivos del juego.
+`build/uoa-custom/<nombre>/` va dentro de `<carpeta UO>\uoa-custom\`. El cliente la lee al arrancar; no se parchea ningún `.mul`.
