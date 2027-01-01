@@ -106,14 +106,22 @@ La luz es una aproximación a ojo.
 
 ## Dragón esqueleto
 
-`models/skeletal_dragon/` arma un dragón esqueleto por código: las poses salen del dragón del juego (body 12) y el aspecto de una imagen de referencia. Por ahora tiene Stand y Walk.
+`models/skeletal_dragon/` arma un dragón esqueleto por código, como modelo con huesos y con las 17 acciones del dragón del juego (body 12). El aspecto sale de una imagen de referencia y los movimientos, del arte del juego.
 
     cd models/skeletal_dragon
-    python3 poses.py && python3 build.py
+    python3 build.py                 # skeletal_dragon.glb
     cd ../..
-    dotnet run -- bake models/skeletal_dragon/dragon.json -o dragon.vd
+    dotnet run -- bake models/skeletal_dragon/dragon.json -o dragon-esqueleto.vd
 
-`joints_stand.py` y `poses.py` tienen las marcas leídas a mano sobre el arte; `build.py` pone huesos, cráneo y alas encima.
+El que está en el juego es el body 104, que `Bodyconv.def` manda al body 13 de `anim2`. Para reemplazarlo en una copia:
+
+    dotnet run -- install dragon-esqueleto.vd --uo <carpeta UO> --body 13 --file anim2 --out <carpeta nueva>
+
+Archivos:
+
+- `joints_stand.py`, `poses.py`: marcas leídas a mano sobre el arte (pose de reposo y caminata).
+- `rig.py`: el esqueleto. `build.py`: huesos, cráneo, alas y fuego, y el GLB.
+- `motion.json`: los ángulos de cada cuadro. Lo escribe `fit.py`, que busca la pose que cubre los mismos píxeles que el dragón del juego en las 5 vistas. Solo hace falta para rehacer los movimientos; necesita numpy, gcc y el dragón extraído: `uoanim extract --uo <carpeta UO> --body 12 -o d12.vd`, después `python3 poses.py && python3 fit.py d12.vd`.
 
 ## Granny3D y los modelos originales
 

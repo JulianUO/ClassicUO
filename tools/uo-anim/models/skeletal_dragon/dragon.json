@@ -1,5 +1,6 @@
 {
-  // Stand and Walk so far. The other actions are left empty until they are animated.
+  // Every action of the game's dragon, with its number of frames. Each clip has one key per
+  // second, so the frames are taken at whole seconds: no looping and no taking travel out.
   "type": "monster",
   "model": "skeletal_dragon.glb",
   "coverage": 0.38,
@@ -8,7 +9,22 @@
   "crease": 0.45,
   "light": { "direction": [-0.55, 0.65, 0.5], "ambient": 0.48, "diffuse": 0.76 },
   "actions": {
-    "Stand": "Stand",
-    "Walk": { "clip": "Walk", "frames": 10, "loop": true }
+    "Walk": { "frames": 10, "loop": false, "inPlace": false },
+    "Stand": { "frames": 1, "loop": false, "inPlace": false },
+    "Die1": { "frames": 4, "loop": false, "inPlace": false },
+    "Die2": { "frames": 4, "loop": false, "inPlace": false },
+    "Attack1": { "frames": 4, "loop": false, "inPlace": false },
+    "Attack2": { "frames": 4, "loop": false, "inPlace": false },
+    "Attack3": { "frames": 4, "loop": false, "inPlace": false },
+    "Stumble": { "frames": 4, "loop": false, "inPlace": false },
+    "SlapGround": { "frames": 5, "loop": false, "inPlace": false },
+    "Cast": { "frames": 15, "loop": false, "inPlace": false },
+    "GetHit2": { "frames": 3, "loop": false, "inPlace": false },
+    "GetHit3": { "frames": 3, "loop": false, "inPlace": false },
+    "Fidget1": { "frames": 5, "loop": false, "inPlace": false },
+    "Fidget2": { "frames": 5, "loop": false, "inPlace": false },
+    "Fly": { "frames": 10, "loop": false, "inPlace": false },
+    "Land": { "frames": 3, "loop": false, "inPlace": false },
+    "DieInFlight": { "frames": 7, "loop": false, "inPlace": false }
   }
 }

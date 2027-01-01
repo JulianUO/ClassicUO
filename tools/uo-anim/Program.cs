@@ -14,7 +14,7 @@ uoanim inspect <model.glb>
 uoanim info <body.vd>
 uoanim sheet <body.vd> -o out.png [--action N] [--scale N]
 uoanim extract --uo <UO folder> --body N -o body.vd [--file anim2]
-uoanim install <body.vd> --uo <UO folder> --body N --out <new folder>";
+uoanim install <body.vd> --uo <UO folder> --body N --out <new folder> [--file anim2]";
 
         private static int Main(string[] args)
         {
@@ -117,13 +117,15 @@ uoanim install <body.vd> --uo <UO folder> --body N --out <new folder>";
                     if (string.Equals(uo.TrimEnd('/', '\\'), outDir.TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("--out must be a different folder: the originals are not modified");
 
+                    // A body that Bodyconv.def sends to anim2..anim5 is replaced there.
+                    var file = options.GetValueOrDefault("file", "anim");
                     Directory.CreateDirectory(outDir);
-                    var mul = Path.Combine(outDir, "anim.mul");
-                    var idx = Path.Combine(outDir, "anim.idx");
+                    var mul = Path.Combine(outDir, file + ".mul");
+                    var idx = Path.Combine(outDir, file + ".idx");
 
                     // Installing a second body into the same folder keeps the first.
-                    if (!File.Exists(mul)) File.Copy(Path.Combine(uo, "anim.mul"), mul);
-                    if (!File.Exists(idx)) File.Copy(Path.Combine(uo, "anim.idx"), idx);
+                    if (!File.Exists(mul)) File.Copy(Path.Combine(uo, file + ".mul"), mul);
+                    if (!File.Exists(idx)) File.Copy(Path.Combine(uo, file + ".idx"), idx);
 
                     if (UoFormat.ReadMulBody(mul, idx, body).Any(b => b != null))
                         Console.WriteLine($"Note: body {body} already had an animation; the copy now points at the new one.");

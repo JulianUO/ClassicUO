@@ -71,7 +71,8 @@ ENDS_WALK = [((-9.9, -171), (-73, -109.9), (165, -29.7)), ((-9.2, -171), (-69, -
              ((-3.9, -171), (-78, -110.2), (166, -18.8)), ((-5.9, -171), (-75, -110.0), (169, -23.9))]
 
 
-def main():
+def stands():
+    """(game, wanted): the Stand pose of the game's dragon and of the skeletal one."""
     game = json.loads((HERE / "joints.json").read_text())
     for name, p in game.items():
         if name.startswith(SPINE) or name in ("shoulders", "back", "hips"):
@@ -83,8 +84,14 @@ def main():
     stand["f_shoulder_r"] = mirrored(stand["f_shoulder_l"])
     knee = stand["h_knee_l"]
     stand["h_knee_r"] = [-knee[0] - 4, knee[1] - 3, knee[2] + 6]
-    game["h_knee_r"] = game["h_knee_l"]
+    game["f_shoulder_r"] = mirrored(game["f_shoulder_l"])
+    knee = game["h_knee_l"]
+    game["h_knee_r"] = [-knee[0] - 4, knee[1] - 3, knee[2] + 6]
+    return game, stand
 
+
+def main():
+    game, stand = stands()
     ce, se = math.cos(ELEVATION), math.sin(ELEVATION)
     walk = []
     for frame in range(len(WALK)):
