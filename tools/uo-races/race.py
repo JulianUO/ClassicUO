@@ -1,15 +1,11 @@
 """Race previews built on the client's own human body and equipment."""
-import json
-import os
 import numpy as np
 from PIL import Image
 import uo
 import head as H
-import build as B
+import shape as B
 
-
-BASE = json.load(open(os.environ.get("UO_BASE", "base.json")))["actions"]
-OUTLINE = (8, 8, 12, 255)
+OUTLINE = (0, 0, 8, 255)  # one step of blue, so no skin hue ever recolours it
 EYES = {"mordor": (178, 132, 34), "moria": (170, 184, 118), "uruk": (168, 66, 22), "elf": (104, 128, 150)}
 
 
@@ -22,6 +18,10 @@ def _make_ramp(stops):
 # A fair skin the client's hue file does not have; it would be added to it as a new hue.
 PALE = _make_ramp([(0, (8, 6, 8)), (5, (74, 54, 52)), (10, (126, 100, 92)), (16, (180, 154, 140)),
                    (22, (212, 191, 176)), (31, (244, 232, 220))])
+
+
+# Skin left grey: the client colours it with the mobile's hue, as it does a human's.
+GREY = np.array([[(i << 3) | (i >> 2)] * 3 for i in range(32)], np.uint8)
 
 
 def ramp(hue):
@@ -64,28 +64,7 @@ def outline(a):
 
 # ---------------------------------------------------------------- paperdoll
 
-GUMP_HEAD = (91.0, 64.5)  # middle of the male body gump's head
 NECK_Y = 77               # last row of the human chin
-
-
-def gump_body(hue):
-    a = uo.gump(0x000C)
-    return np.array(uo.gump_img(a, hue, True))
-
-
-def orc_gump(kind, hue, scale=1.0):
-    body = gump_body(hue)
-    # the human head goes; the neck stays so every gorget and collar still fits
-    body[:NECK_Y + 1, 70:115] = 0
-    img = Image.fromarray(body)
-    s = {"mordor": 1.0, "moria": 1.0, "uruk": 1.04}[kind] * scale
-    center = (GUMP_HEAD[0], GUMP_HEAD[1] + (1.0 if kind != "moria" else 1.5))
-    gray, mat = H.render(lambda p: H.orc(p, kind), 260, 100, center, yaw=-8, elevation=4, scale=s)
-    head = outline(paint(gray, mat, hue, EYES[kind]))
-    layer = np.zeros((237, 260, 4), np.uint8)
-    layer[:100] = head
-    over_body(img, Image.fromarray(layer), GUMP_HEAD[1] + 6)
-    return img
 
 
 EAR = [
@@ -156,17 +135,6 @@ def tint(img, hue):
     return out
 
 
-def dress_gump(img, items):
-    out = img.copy()
-    for anim_id, hue in items:
-        g = uo.gump(50000 + anim_id)
-        if g is None:
-            print("no gump", anim_id)
-            continue
-        out.alpha_composite(uo.gump_img(g, hue, False))
-    return out
-
-
 # ---------------------------------------------------------------- animation
 
 def camera_matrix(d):
@@ -174,74 +142,3 @@ def camera_matrix(d):
     turn = np.array([[np.cos(yaw), 0, np.sin(yaw)], [0, 1, 0], [-np.sin(yaw), 0, np.cos(yaw)]])
     e = np.radians(27.0)
     return np.array([[1, 0, 0], [0, -np.cos(e), np.sin(e)]]) @ turn
-
-
-def head_anchor(action, frame, d):
-    xyz = np.array(BASE[action][frame]["head"]["xyz"][0])
-    return camera_matrix(d) @ xyz
-
-
-ANIM_SIZE, ANIM_ORIGIN = (80, 96), (40, 82)
-GROUPS = {"WalkUnarmed": 0, "WalkArmed": 1, "Stand": 4, "AttackOnehanded": 9}
-_head_cache = {}
-
-
-def anim_head(race, d, anchor, hue):
-    ox, oy = ANIM_ORIGIN
-    cx, cy = ox + anchor[0], oy + anchor[1]
-    fx, fy = cx - np.floor(cx), cy - np.floor(cy)
-    key = (race, d, round(fx * 2), round(fy * 2), hue.tobytes() if isinstance(hue, np.ndarray) else hue)
-    if key not in _head_cache:
-        sculpt = H.elf_ears if race == "elf" else (lambda p: H.orc(p, race))
-        s = {"moria": 0.50, "mordor": 0.50, "uruk": 0.53, "elf": 0.52}[race]
-        gray, mat = H.render(sculpt, 20, 20, (10 + fx, 10 + fy), yaw=-45.0 * d, elevation=27, scale=s, gain=1.05)
-        h = paint(gray, mat, hue, EYES[race])
-        _head_cache[key] = h if race == "elf" else outline(h)
-    return Image.fromarray(_head_cache[key]), (int(np.floor(cx)) - 10, int(np.floor(cy)) - 10)
-
-
-def body_frame(group, d, frame, hue, cut_head_at=None, shape="human"):
-    frames = uo.anim(400, group, d)
-    fr = frames[frame % len(frames)]
-    grey = uo.layer(ANIM_SIZE, ANIM_ORIGIN, fr, None, False)
-    if shape != "human":
-        # an animation pixel is about 2.6 paperdoll pixels of the same body
-        neck = ANIM_ORIGIN[1] + min(y for _x, y in fr["pix"]) + 10
-        grey = B.reshape(grey, shape, neck, ANIM_ORIGIN[1] + 2, unit=0.55)
-    img = tint(np.array(grey), hue)
-    if cut_head_at is not None:
-        cx, cy = ANIM_ORIGIN[0] + cut_head_at[0], ANIM_ORIGIN[1] + cut_head_at[1]
-        yy, xx = np.mgrid[0:ANIM_SIZE[1], 0:ANIM_SIZE[0]]
-        gone = (yy <= cy + 3.6) & (np.abs(xx - cx) <= 6.5)
-        img[gone] = 0
-    return Image.fromarray(img)
-
-
-def sprite(race, hue, items, d, action="Stand", frame=0, hair=None, shape="human"):
-    """race: 'human', 'elf', 'mordor', 'moria', 'uruk'. items are (anim id, hue), drawn in order."""
-    group = GROUPS[action]
-    anchor = head_anchor(action, frame, d)
-    anchor = (anchor[0], anchor[1])
-    orcish = race in ("mordor", "moria", "uruk")
-    img = body_frame(group, d, frame, hue, anchor if orcish else None, shape)
-    if race == "elf":
-        # ears behind the head: only the points show past its edge
-        ears, at = anim_head("elf", d, anchor, hue)
-        back = Image.new("RGBA", ANIM_SIZE, (0, 0, 0, 0))
-        back.alpha_composite(ears, at)
-        back.alpha_composite(img)
-        img = back
-    if orcish:
-        h, at = anim_head(race, d, anchor, hue)
-        layer = Image.new("RGBA", ANIM_SIZE, (0, 0, 0, 0))
-        layer.alpha_composite(h, at)
-        over_body(img, layer, ANIM_ORIGIN[1] + anchor[1] + 1)
-    draw = list(items)
-    if hair:
-        draw.append(hair)
-    for anim_id, item_hue in draw:
-        frames = uo.equip(anim_id, group, d)
-        if not frames:
-            continue
-        img.alpha_composite(uo.layer(ANIM_SIZE, ANIM_ORIGIN, frames[frame % len(frames)], item_hue, False))
-    return img

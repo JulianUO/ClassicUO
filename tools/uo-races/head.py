@@ -117,7 +117,8 @@ def elf_ears(p):
     return d, np.full(d.shape, SKIN, np.uint8)
 
 
-def render(sculpt, width, height, center, yaw=0.0, elevation=0.0, scale=1.0, gain=1.0, light=(-0.55, 0.55, 0.62)):
+def render(sculpt, width, height, center, yaw=0.0, elevation=0.0, scale=1.0, gain=1.0, light=(-0.55, 0.55, 0.62),
+           tilt=None, ambient=3.5, diffuse=20.0):
     """center = output pixel of the sculpt's origin; scale = output pixels per sculpt unit."""
     ss = 4
     e, a = np.radians(elevation), np.radians(yaw)
@@ -129,8 +130,10 @@ def render(sculpt, width, height, center, yaw=0.0, elevation=0.0, scale=1.0, gai
     ys = (np.arange(height * ss) + 0.5) / ss - center[1]
     U, V = np.meshgrid(xs / scale, ys / scale)
     origin = U[..., None] * right - V[..., None] * up + 40.0 * to_cam
-    origin = origin @ turn           # rows times turn = turn.T applied: camera to body
-    ray = (-to_cam) @ turn
+    tilt = np.eye(3) if tilt is None else tilt   # upright head -> the head as the body holds it
+    back = turn @ tilt
+    origin = origin @ back           # rows times back = back.T applied: camera to sculpt
+    ray = (-to_cam) @ back
     t = np.zeros(U.shape)
     hit = np.zeros(U.shape, bool)
     for _ in range(90):
@@ -147,29 +150,25 @@ def render(sculpt, width, height, center, yaw=0.0, elevation=0.0, scale=1.0, gai
         off[i] = 0.25
         normal[..., i] = sculpt(p + off)[0] - sculpt(p - off)[0]
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-9)
-    ncam = normal @ turn.T
+    ncam = normal @ back.T
     L = np.array(light) / np.linalg.norm(light)
     lam = np.clip(ncam @ L, 0, 1)
     ao = np.clip(sculpt(p + normal * 1.8)[0] / 1.8, 0.25, 1.0)
-    shade = (3.5 + 20.0 * lam) * (0.45 + 0.55 * ao) * gain
+    shade = (ambient + diffuse * lam) * (0.45 + 0.55 * ao) * gain
     shade += (noise(p, 1.6, 11) - 0.5) * 3.0
 
-    gray = np.zeros((height, width), np.uint8)
-    material = np.zeros((height, width), np.uint8)
-    for y in range(height):
-        for x in range(width):
-            block = (slice(y * ss, y * ss + ss), slice(x * ss, x * ss + ss))
-            h = hit[block]
-            if h.sum() < ss * ss * 0.45:
-                continue
-            mats = mat[block][h]
-            chosen = SKIN
-            for want, need in ((EYE, 0.22), (IVORY, 0.22), (DARK, 0.35), (PAINT, 0.5)):
-                if (mats == want).mean() >= need:
-                    chosen = want
-                    break
-            take = mats == chosen
-            values = shade[block][h]
-            gray[y, x] = int(np.clip(values[take].mean() if take.any() else values.mean(), 1, 31))
-            material[y, x] = chosen
+    def blocks(v):
+        return v.reshape(height, ss, width, ss).swapaxes(1, 2).reshape(height, width, ss * ss)
+
+    hit_b, mat_b, shade_b = blocks(hit), blocks(mat), blocks(shade)
+    covered = hit_b.sum(-1)
+    material = np.where(covered >= ss * ss * 0.45, SKIN, 0).astype(np.uint8)
+    # later entries win, so the order here is from least to most important
+    for want, need in ((PAINT, 0.5), (DARK, 0.35), (IVORY, 0.22), (EYE, 0.22)):
+        share = ((mat_b == want) & hit_b).sum(-1) / np.maximum(covered, 1)
+        material[(material > 0) & (share >= need)] = want
+    take = hit_b & (mat_b == material[..., None])
+    take = np.where(take.any(-1, keepdims=True), take, hit_b)
+    values = (shade_b * take).sum(-1) / np.maximum(take.sum(-1), 1)
+    gray = np.where(material > 0, np.clip(values, 1, 31), 0).astype(np.uint8)
     return gray, material

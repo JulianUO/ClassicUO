@@ -1,0 +1,48 @@
+// Razas de UOAscension, generado por tools/uo-races. Copiar a SphereServer\scripts\custom\ y hacer .resync
+//
+// Los orcos son humanos con un tono de piel propio: el cliente los dibuja como orcos.
+// NPC nuevo:            .add c_uoa_orco_mordor    .add c_uoa_uruk    .add c_uoa_elfo_lorien
+// Convertir personaje:  .xcolor 0870b (Mordor)    .xcolor 08478 (Uruk-hai)    .xcolor 083ea (volver a humano)
+
+[CHARDEF c_uoa_orco_mordor]
+ID=c_man
+NAME=orco de Mordor
+CATEGORY=Civilized
+SUBSECTION=Razas
+DESCRIPTION=Orco de Mordor
+
+ON=@Create
+	COLOR=0870b
+	NPC=brain_human
+	ITEMNEWBIE=i_studded_tunic
+	ITEMNEWBIE=i_studded_leggings
+
+[CHARDEF c_uoa_uruk]
+ID=c_man
+NAME=Uruk-hai
+CATEGORY=Civilized
+SUBSECTION=Razas
+DESCRIPTION=Uruk-hai
+
+ON=@Create
+	COLOR=08478
+	NPC=brain_human
+	ITEMNEWBIE=i_studded_sleeves
+	ITEMNEWBIE=i_studded_leggings
+
+[CHARDEF c_uoa_elfo_lorien]
+ID=c_elf_male
+NAME=elfo de Lorien
+CATEGORY=Civilized
+SUBSECTION=Razas
+DESCRIPTION=Elfo de Lorien
+
+ON=@Create
+	COLOR=08bae
+	NPC=brain_human
+	ITEMNEWBIE=i_hair_long
+		COLOR=097
+	ITEMNEWBIE=i_studded_leggings
+		COLOR=0599
+
+[EOF]

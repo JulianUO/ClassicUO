@@ -3,7 +3,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 import uo, race, head as H
-import build as B
+import shape as B
 
 CX, EYE_Y = 91.0, 65.0
 SS = 8
@@ -154,7 +154,7 @@ def ears(img, kind, table, half):
         for col, c in enumerate(line):
             if c == ".":
                 continue
-            rgb = (8, 8, 12) if c == "O" else tuple(table[shades[c]])
+            rgb = race.OUTLINE[:3] if c == "O" else tuple(table[shades[c]])
             left = 91 - half - len(line) + 2 + col
             for x in (left, 182 - left):
                 layer[59 + row, x] = (*rgb, 255)
