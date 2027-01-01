@@ -24,14 +24,14 @@ HERE = Path(__file__).parent
 PIXELS_PER_UNIT = 34.0  # joints are in UO pixels; uoanim draws one unit as this many
 
 MATERIALS = {
-    "bone": (0.74, 0.72, 0.62),
-    "bone_shade": (0.62, 0.60, 0.50),
-    "bone_old": (0.46, 0.44, 0.35),
+    "bone": (0.78, 0.78, 0.725),
+    "bone_shade": (0.66, 0.66, 0.61),
+    "bone_old": (0.49, 0.49, 0.45),
     "dark": (0.13, 0.11, 0.09),
     "claw": (0.24, 0.21, 0.17),
-    "membrane": (0.33, 0.29, 0.24),
-    "membrane_shade": (0.255, 0.225, 0.19),
-    "vein": (0.20, 0.17, 0.145),
+    "membrane": (0.32, 0.305, 0.275),
+    "membrane_shade": (0.25, 0.24, 0.215),
+    "vein": (0.195, 0.185, 0.165),
 }
 
 triangles = {name: [] for name in MATERIALS}  # lists of three (position, normal, uv, ((node, weight), ...))
@@ -506,7 +506,7 @@ def grime(size=128):
             if abs(middle(y, x) - 0.5) < 0.025:
                 shade *= 0.80  # crack
             brown = max(0.0, min(1.0, (stain(x, y) - 0.50) * 3.5))
-            rows.extend(max(0, min(255, int(shade * (1 - brown * less) * 255))) for less in (0.02, 0.07, 0.16))
+            rows.extend(max(0, min(255, int(shade * (1 - brown * less) * 255))) for less in (0.01, 0.035, 0.08))
 
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
