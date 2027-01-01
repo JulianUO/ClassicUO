@@ -47,9 +47,10 @@ el brillo de la punta nueva con el de la original.
 
     python3 armor.py --uo "C:\Games\Ascension UO" --base base.json --out muestra.png
 
-Quitina, nómade, Rohan y Mordor parados, al lado del platemail original. Cada pieza es el arte de una prenda
-original con otro color, más detalles chicos pintados. Falta: las 35 acciones, los gumps, los ítems y el
-`.scp` (después de la aprobación de la muestra).
+Quitina, nómade, Rohan y Mordor parados, al lado del platemail original. Solo las piezas distintivas tienen
+dibujo propio (`NEW`: yelmos y turbante, capas, hombreras). Las comunes son la prenda original con un tono
+propio (`HUES`, van en `hues` del manifiesto y `COLOR` en el `.scp`), sin animación, gump ni ítem nuevos.
+Falta, después de la aprobación de la muestra: las 35 acciones, gumps e ítems de las piezas nuevas y los `.scp`.
 
 ## Entregar al juego
 
