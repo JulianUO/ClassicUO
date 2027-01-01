@@ -62,3 +62,5 @@ hay que declararlo como `aura_<nombre>` en el script del server.
 
 Tipos de efecto: `ground`, `halo`, `flames`, `rays`, `mist`, `cloud`, `smoke`, `ghosts`, `bolts`,
 `veins`, `embers`, `snow`, `bubbles`, `sparks`, `motes`, `drips`.
+
+Para hacer una nueva desde una imagen, con muestra sin abrir el juego: `tools/flujos/aura.md`.
