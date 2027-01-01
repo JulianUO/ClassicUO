@@ -1,0 +1,46 @@
+{
+  "name": "Lanza gemela",
+  "donor": {
+    "anim": 641,
+    "item": 3938,
+    "ground": [
+      3938,
+      3939
+    ],
+    "head_pixels": 12,
+    "gump_head_pixels": 40,
+    "head_length": 15
+  },
+  "mirror": 17,
+  "tile_name": "lanza gemela",
+  "slots": {
+    "anim": 844,
+    "items": [
+      13312,
+      13313
+    ]
+  },
+  "sphere": {
+    "file": "iLanzaGemela.scp",
+    "defname": "i_lanza_gemela",
+    "name": "Lanza Gemela",
+    "properties": [
+      "TYPE=t_weapon_fence",
+      "LAYER=2",
+      "DAM=15,16",
+      "SPEED=22",
+      "WEIGHT=16.0",
+      "VALUE=180",
+      "REQSTR=50",
+      "TWOHANDS=Y",
+      "SKILL=Fencing",
+      "CANUSE=CAN_U_HUMAN",
+      "CATEGORY=Provisions - Weapons",
+      "SUBSECTION=Fencing",
+      "DESCRIPTION=Lanza Gemela"
+    ],
+    "on_create": [
+      "HITPOINTS={50 56}"
+    ]
+  }
+}
