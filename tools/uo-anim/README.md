@@ -104,6 +104,17 @@ Los valores por defecto salen de medir el `anim.mul` del shard:
 
 La luz es una aproximación a ojo.
 
+## Dragón esqueleto
+
+`models/skeletal_dragon/` arma un dragón esqueleto por código: las poses salen del dragón del juego (body 12) y el aspecto de una imagen de referencia. Por ahora tiene Stand y Walk.
+
+    cd models/skeletal_dragon
+    python3 poses.py && python3 build.py
+    cd ../..
+    dotnet run -- bake models/skeletal_dragon/dragon.json -o dragon.vd
+
+`joints_stand.py` y `poses.py` tienen las marcas leídas a mano sobre el arte; `build.py` pone huesos, cráneo y alas encima.
+
 ## Granny3D y los modelos originales
 
 [Granny3D](https://github.com/Prapilk/Granny3D) es un plugin de UOFiddler que

@@ -1,0 +1,14 @@
+{
+  // Stand and Walk so far. The other actions are left empty until they are animated.
+  "type": "monster",
+  "model": "skeletal_dragon.glb",
+  "coverage": 0.38,
+  "edge": 0.2,
+  "creaseDepth": 0.08,
+  "crease": 0.45,
+  "light": { "direction": [-0.55, 0.65, 0.5], "ambient": 0.42, "diffuse": 0.78 },
+  "actions": {
+    "Stand": "Stand",
+    "Walk": { "clip": "Walk", "frames": 10, "loop": true }
+  }
+}
