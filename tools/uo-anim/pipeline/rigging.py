@@ -67,8 +67,9 @@ def guess(points, family):
                 at[name] = [at[name][i] + delta[i] * share for i in range(3)]
 
     ground = [v for v in points if v[1] < low[1] + 0.07 * height]
-    split = (at["f_foot_l"][2] + at["h_foot_l"][2]) / 2
-    for side, sx in (("l", 1), ("r", -1)):
+    feet = "f_foot_l" in at  # a family that names its feet otherwise keeps them where they fall
+    split = (at["f_foot_l"][2] + at["h_foot_l"][2]) / 2 if feet else 0
+    for side, sx in (("l", 1), ("r", -1)) if feet else ():
         for limb, ahead, chain in (("f", True, (("f_foot", 1), ("f_wrist", 1), ("f_elbow", 0.5))),
                                    ("h", False, (("h_foot", 1), ("h_ankle", 1), ("h_knee", 0.5)))):
             # off the middle, where a tail that drags would be, and near where this foot should be
@@ -244,6 +245,7 @@ def retarget(rig, family, motion, rest, scale, standing=True):
             pose["jaw"] = [jaw[action][number % len(jaw[action])], 0, 0]
         return pose
 
+    shift = family.get("shift", (0, 0, 0))  # where the game's creature stands off its own centre
     still = posed("Stand", 0) if standing else {}
     _, still_turn = rig.solve(fam_rest, still)
     stood = still.get("root", (0, 0, 0))
@@ -259,7 +261,7 @@ def retarget(rig, family, motion, rest, scale, standing=True):
             at = {}
             for name, (parent, _) in rig.NODES.items():
                 if parent is None:
-                    at[name] = tuple(rest[name][i] + (moved[i] - stood[i]) * scale for i in range(3))
+                    at[name] = tuple(rest[name][i] + (moved[i] - stood[i] + shift[i]) * scale for i in range(3))
                 else:
                     offset = rig.apply(turns[parent], tuple(rest[name][i] - rest[parent][i] for i in range(3)))
                     at[name] = tuple(at[parent][i] + offset[i] for i in range(3))

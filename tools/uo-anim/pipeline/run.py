@@ -26,12 +26,13 @@ sys.path.insert(0, str(PIPELINE))
 
 import glb
 import marks as marks_page
+import mount
 import original as game
 import rigging
 
 SETTINGS = {"model": "model.glb", "family": "dragon", "turn": 0, "height": None, "without": [], "pose": None,
             "body": None, "uo": None, "fireArt": None, "fire": True, "style": "uo",
-            "like": None, "likeFile": "anim", "original": None, "levels": None, "finish": {}}
+            "like": None, "likeFile": "anim", "original": None, "levels": None, "finish": {}, "mount": None}
 
 
 def commented_json(path):
@@ -144,7 +145,8 @@ def main():
     print("4/5  Sprites")
     uo = uo or creature["uo"]
     uo = uo if uo and Path(uo).is_dir() else None
-    like = creature["like"] if creature["like"] is not None else creature["body"]
+    # what it is held against: as said, or the animal its family moves like, or the one it replaces
+    like = next((b for b in (creature["like"], family.get("original"), creature["body"]) if b is not None), None)
     held = folder / creature["original"] if creature["original"] else None
     if held and not held.exists():
         raise SystemExit(f"creature.json: there is no {creature['original']}")
@@ -161,7 +163,8 @@ def main():
     if creature["levels"]:
         finish["levels"] = creature["levels"]
     actions = {"Stand": family["actions"]["Stand"]} if stand_only else family["actions"]
-    spec = {"type": family.get("type", "monster"), "model": f"{stem}.glb", **finish,
+    kind = family.get("type", "monster")
+    spec = {"type": kind, "model": f"{stem}.glb", **finish,
             "actions": {a: {"frames": n, "loop": False, "inPlace": False} for a, n in actions.items()}}
     spec_file = build / ("stand.json" if stand_only else "spec.json")
     spec_file.write_text(json.dumps(spec, indent=1) + "\n")
@@ -192,7 +195,11 @@ def main():
 
     print("5/5  Package for uoa-custom")
     body = creature["body"]
-    if body is None:
+    if creature["mount"]:
+        if kind != "animal" or body is None or not 200 <= body < 400:
+            raise SystemExit("creature.json: a mount needs an animal family and a \"body\" from 200 to 399")
+        mount.package(build, output, folder, name, body, creature["mount"])
+    elif body is None:
         print("     No package: give \"body\" in creature.json")
     else:
         package = build / "uoa-custom" / name

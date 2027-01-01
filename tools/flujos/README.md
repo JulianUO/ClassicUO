@@ -11,7 +11,7 @@ Si falta algo de eso, preguntalo una sola vez, todo junto, antes de empezar.
 | Tipo | Flujo | Estado |
 |---|---|---|
 | Criatura (monstruo) | [criatura.md](criatura.md) | Probado con el dragón esqueleto (aprobado) |
-| Montura | `montura.md` | Lo escribe el hilo del caballo; todavía no está en esta rama |
+| Montura | [montura.md](montura.md) | Probado con el caballo esqueleto; sin probar en juego |
 | Arma o ropa | [arma-ropa.md](arma-ropa.md) | Probado solo con armas de asta a dos manos |
 | Raza | `raza.md` | Se escribe cuando cierre el cambio de los orcos |
 

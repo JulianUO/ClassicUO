@@ -76,7 +76,11 @@ Es todo determinista. En un wearable el cuerpo (`occluder`) también tira sombra
 
 ## Familias
 
-Una familia (`families/<nombre>.json`) es un esqueleto con sus movimientos. Hoy hay una: `dragon`, las 17 acciones del body 12. Sirve para dragones y bestias de cuatro patas con cuello y cola, con o sin alas. Los humanoides necesitan su propia familia (pendiente, junto con los wearables).
+Una familia (`families/<nombre>.json`) es un esqueleto con sus movimientos. Hay dos: `dragon`, las 17 acciones del body 12, que sirve para dragones y bestias de cuatro patas con cuello y cola, con o sin alas; y `horse`, las 13 acciones del caballo del juego (body 200), para monturas. Los humanoides necesitan su propia familia (pendiente, junto con los wearables).
+
+## Monturas
+
+Una criatura con `"mount": {"item": "0x3402", "name": "..."}` en `creature.json` suma al manifiesto el ítem de la montura y escribe además `build/sphere/<slug>.scp` (las stats salen del `sphere.scp` de la carpeta, o de `mount_sphere.scp`). El flujo completo, desde la imagen de referencia, está en [`tools/flujos/montura.md`](../../flujos/montura.md). `creatures/caballo-esqueleto/` es el ejemplo.
 
 ## En el juego
 
