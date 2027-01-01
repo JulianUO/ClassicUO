@@ -82,3 +82,17 @@ Sphere también decide con el tipo de cada body qué número de acción manda (a
   `<UO>\uoa-custom\mobtypes.txt`, con el formato del `mobtypes.txt` del juego
   (`370 ANIMAL 0`). El del juego no se toca. Lo lee el Sphere de UOAscension al arrancar
   (`CUOMobtypes.cpp`); un Sphere sin ese cambio lo ignora.
+
+## Números asignados
+
+Cada pieza nueva toma un número libre de su rango. La lista de lo ya asignado es una sola y está en
+los archivos del proyecto, `uo-numeros/numeros.md`: se anota ahí antes de armar la pieza.
+
+| Qué | Rango |
+|---|---|
+| Criaturas y monturas (body que ve el server) | 1000 a 2047 |
+| Ropa y armas puestas (`anim`; gumps 50000+anim y 60000+anim) | 2048 a 5535 |
+| Razas que solo dibuja el cliente (`races.body`) | 5536 en adelante |
+| Ítems | 0x3400 en adelante, en huecos de `tiledata.mul` |
+
+El server nunca recibe el `anim` de la ropa. Sphere no acepta bodies de 2048 para arriba.
