@@ -1,0 +1,7 @@
+{
+  // A new mount beside the game's horses: body 370 of anim.mul (free in this shard) and item 0x3402.
+  // It moves like the game's horse (body 200), so riders sit on it as on that one.
+  "family": "horse",
+  "body": 370,
+  "mount": { "item": "0x3402", "name": "caballo esqueleto" }
+}

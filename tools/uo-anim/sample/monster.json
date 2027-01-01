@@ -1,0 +1,10 @@
+{
+  // A whole creature: every mesh, every action it has a clip for.
+  "type": "monster",
+  "model": "sample.glb",
+  "actions": {
+    "Walk": "walk",
+    "Stand": { "clip": "walk", "frames": 1 },
+    "Die1": { "clip": "die", "frames": 6 }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  // A wearable: only the shirt is drawn, and the body hides what is behind it.
+  "type": "equipment",
+  "model": "sample.glb",
+  "render": ["Shirt"],
+  "occlude": ["Body"],
+  "actions": {
+    "WalkUnarmed": "walk",
+    "Stand": { "clip": "walk", "frames": 1 },
+    "Die1": { "clip": "die", "frames": 6 }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "elfo de Lorien",
+  "defname": "c_uoa_elfo_lorien",
+  "file": "elf",
+  "build": "slim",
+  "replaces_body": 605,
+  "sphere_id": "c_elf_male",
+  "gump": 14,
+  "hue": 2990,
+  "ramp": { "stops": [[0, [8, 6, 8]], [5, [74, 54, 52]], [10, [126, 100, 92]], [16, [180, 154, 140]], [22, [212, 191, 176]], [31, [244, 232, 220]]] },
+  "head": { "type": "elf", "scale": 0.52, "eyes": [104, 128, 150] },
+  "outfit": ["i_hair_long", "i_studded_leggings"],
+  "outfit_colors": { "i_hair_long": "097", "i_studded_leggings": "0599" }
+}

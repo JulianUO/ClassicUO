@@ -1,0 +1,14 @@
+{
+  "name": "orco de Mordor",
+  "defname": "c_uoa_orco_mordor",
+  "file": "mordor",
+  "build": "strong",
+  "body": 1904,
+  "gump": 51456,
+  "hue": 2991,
+  "old_hues": [1803],
+  "ramp": { "body": 17, "tint": [0.84, 0.89, 0.84] },
+  "head": { "type": "orc", "scale": 0.50, "eyes": [112, 80, 26], "jaw": 7.4, "tusk": 1.9, "ears": [11.8, 3.8, -3.0], "torn_ear": true },
+  "face": { "jaw": 1.18, "nose": 1.7, "mouth": 1.4, "skull": 1.05, "brow": 1.5, "iris": [200, 150, 40], "ears": "mordor", "ear_half": 7, "long_tusks": false },
+  "outfit": ["i_studded_tunic", "i_studded_leggings"]
+}

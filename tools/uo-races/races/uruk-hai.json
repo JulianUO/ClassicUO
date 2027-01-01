@@ -1,0 +1,14 @@
+{
+  "name": "Uruk-hai",
+  "defname": "c_uoa_uruk",
+  "file": "uruk",
+  "build": "strong",
+  "body": 1905,
+  "gump": 51457,
+  "hue": 2992,
+  "old_hues": [1144],
+  "ramp": { "body": 17, "gamma": 1.12, "tint": [0.64, 0.54, 0.54] },
+  "head": { "type": "orc", "scale": 0.53, "eyes": [118, 44, 20], "jaw": 8.2, "tusk": 2.7, "ears": [10.2, 3.0, -2.5], "ear_root": [7.6, 2.0, 0.6] },
+  "face": { "jaw": 1.34, "nose": 1.55, "mouth": 1.5, "skull": 1.12, "brow": 1.8, "iris": [190, 80, 24], "ears": "uruk", "ear_half": 8, "long_tusks": true },
+  "outfit": ["i_studded_sleeves", "i_studded_leggings"]
+}
