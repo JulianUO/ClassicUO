@@ -18,6 +18,13 @@ import camera
 from uofiles import Frame, UoFiles
 
 uo = HEAD = CHEST = None
+# What is being drawn. "anim": a frame of an action; "gump"/"art": the paperdoll or ground picture, where
+# mold() returns that picture and VIEW projects the head's 3D points onto it.
+MODE, ACTION, INDEX, SCALE = "anim", 4, 0, 1.0
+ROT = np.eye(3)            # how the upper body leans away from standing
+VIEW = None                # (centre on the picture, offset of that centre from HEAD on screen, facing)
+PICTURE = {}               # gump/art mode: animation body -> the donor picture as a Frame
+SHOULDERS = {}             # (action, index) -> the two shoulders in 3D
 
 
 class Files(UoFiles):
@@ -46,9 +53,41 @@ class Files(UoFiles):
             self._aidx, self._anim = own
 
 
-def fr(body, d, action=4, i=0):
-    frames = uo.block(body, action, d)
-    return frames[min(i, len(frames) - 1)] if frames else None
+def fr(body, d):
+    if MODE != "anim":
+        return PICTURE[body]
+    frames = uo.block(body, ACTION, d)
+    return frames[min(INDEX, len(frames) - 1)] if frames else None
+
+
+def P(p, d):
+    """Screen position of a 3D point."""
+    if MODE == "anim":
+        return camera.matrix(d) @ p
+    centre, offset, facing = VIEW
+    rel = p - HEAD
+    if MODE == "gump":                          # the paperdoll is drawn straight on
+        flat = np.array([rel[0], -rel[1] + .25 * rel[2]])
+    else:
+        flat = camera.matrix(facing) @ rel
+    return centre + SCALE * (flat - offset)
+
+
+def at(x, y, z):
+    """A point given from the head, following how the body leans."""
+    return HEAD + ROT @ np.array([x, y, z], float)
+
+
+def upright():
+    return ROT[1, 1] > .75
+
+
+def solid(frame):
+    """Opaque pixels that are art, not the black a paperdoll picture uses to hide hair."""
+    m = frame.img[..., 3] > 0
+    if MODE == "gump":
+        m = m & (frame.img[..., :3].max(-1) > 10)
+    return m
 
 
 def blit(canvas, frame, ax, ay):
@@ -97,7 +136,7 @@ def mold(anim, d):
 def span(anim, channel):
     """2nd and 98th percentile of a garment's standing frames, by luminance or by the red channel."""
     if (anim, channel) not in _ranges:
-        colors = np.concatenate([f.points()[1] for d in range(5) for f in [mold(anim, d)]
+        colors = np.concatenate([f.points()[1] for d in range(5) for f in [standing(anim, d)]
                                  if f is not None and f.img.size])
         values = lum(colors) if channel == "luma" else colors[:, 0].astype(float)
         _ranges[anim, channel] = np.percentile(values, 2), np.percentile(values, 98)
@@ -114,7 +153,11 @@ def ramp_map(ramp, t):
 
 def shade_of(anim, frame, gamma=1.0):
     """The garment's own light, 0..1, per pixel."""
-    lo, hi = span(anim, "luma")
+    if MODE == "anim":
+        lo, hi = span(anim, "luma")
+    else:                                       # pictures are lit differently from the animation
+        values = lum(frame.img[..., :3][solid(frame)])
+        lo, hi = np.percentile(values, 2), np.percentile(values, 98)
     return np.clip((lum(frame.img[..., :3]) - lo) / (hi - lo), 0, 1) ** gamma
 
 
@@ -123,9 +166,15 @@ def recolor(anim, frame, ramp, gamma=1.0):
     if frame is None or not frame.img.size:
         return frame
     img = frame.img.copy()
-    m = img[..., 3] > 0
+    m = solid(frame)
     img[..., :3][m] = ramp_map(ramp, shade_of(anim, frame, gamma)[m])
     return Frame(img, frame.cx, frame.cy)
+
+
+def standing(anim, d):
+    """The standing frame, whatever is being drawn."""
+    frames = uo.block(anim, 4, d)
+    return frames[0] if frames else None
 
 
 def hue_colors(name):
@@ -196,7 +245,7 @@ class Part:
             shadow_side = m & ~np.pad(m, ((0, 1), (0, 1)))[1:, 1:]
             t[edge] *= .55
             t[shadow_side] = 0.02
-        n = len(R[self.ramp]) - 1                 # hard bands, no gradients
+        n = len(R[self.ramp]) - 1 if MODE != "gump" else 12     # hard bands; the paperdoll is softer
         t = np.round(np.clip(t, 0, 1) * n) / n
         img = np.zeros((*m.shape, 4), np.uint8)
         img[..., :3] = ramp_map(self.ramp, t)
@@ -249,17 +298,16 @@ def smooth(points, radii):
 
 def tube(d, points, radii, ramp, base=.55, gain=.4, cover=.42):
     centres, rad = smooth(points, radii)
-    project = camera.matrix(d)
-    return stroke([project @ p for p in centres], rad, ramp, np.mean([depth(p, d) for p in centres]),
+    return stroke([P(p, d) for p in centres], np.array(rad) * SCALE, ramp, np.mean([depth(p, d) for p in centres]),
                   base, gain, cover)
 
 
 def blob(d, c, rx, ry, rz, ramp, base=.5, gain=.45, stripes=0, zbias=0):
     """An ellipsoid: turban, jewel. stripes = marked turns of cloth."""
-    u0 = camera.matrix(d) @ c
+    u0 = P(c, d)
     yaw = np.radians(-45.0 * d)
-    ry_s = np.hypot(ry * np.cos(camera.ELEVATION), rz * np.sin(camera.ELEVATION))
-    rx_s = np.hypot(rx * np.cos(yaw), rz * np.sin(yaw))
+    ry_s = np.hypot(ry * np.cos(camera.ELEVATION), rz * np.sin(camera.ELEVATION)) * SCALE
+    rx_s = np.hypot(rx * np.cos(yaw), rz * np.sin(yaw)) * SCALE
     box = (int(np.floor(u0[0] - rx_s)) - 1, int(np.floor(u0[1] - ry_s)) - 1,
            int(np.ceil(u0[0] + rx_s)) + 1, int(np.ceil(u0[1] + ry_s)) + 1)
     xx, yy = canvas_grid(box)
@@ -267,7 +315,7 @@ def blob(d, c, rx, ry, rz, ramp, base=.5, gain=.45, stripes=0, zbias=0):
     q = nx * nx + ny * ny
     val = base + gain * (nx * LIGHT[0] + ny * LIGHT[1] + np.sqrt(np.clip(1 - q, 0, 1)) * .25)
     if stripes:
-        val = val - .22 * (((yy + (xx - u0[0]) * .45) % stripes) < 1.0)
+        val = val - .22 * (((yy + (xx - u0[0]) * .45) % (stripes * SCALE)) < SCALE)
     return finish(q <= 1, val, box, depth(c, d) + zbias, ramp, .5)
 
 
@@ -288,6 +336,8 @@ def spike(x, y, dx, dy, r, ramp, base=.6):
 def merge(layers):
     """Several frames (back to front) into one: one piece is one animation."""
     layers = [l for l in layers if l is not None and l.img.size]
+    if not layers:
+        return Frame(np.zeros((0, 0, 4), np.uint8), 0, 0)
     left = min(l.left for l in layers)
     top = min(l.top for l in layers)
     w = max(l.left + l.img.shape[1] for l in layers) - left
@@ -312,51 +362,58 @@ def hide_behind(frame, body, below):
 
 
 def with_parts(d, base, parts, anchor):
+    if base is None or not base.img.size:
+        return base
     z = depth(anchor, d)
     back = [p.frame() for p in parts if p.z < z - .6]
     front = [p.frame() for p in parts if p.z >= z - .6]
-    if depth(V(0, 0, 1), d) > .2:             # facing us: what hangs behind is covered by the body
-        neck = (camera.matrix(d) @ (HEAD + V(0, -8, 0)))[1]
+    if MODE == "gump":                        # the hair-hiding black stays under everything painted
+        art = solid(base)
+        black, colored = base.img.copy(), base.img.copy()
+        black[art] = 0
+        colored[~art] = 0
+        return merge([Frame(black, base.cx, base.cy)] + back + [Frame(colored, base.cx, base.cy)] + front)
+    if MODE == "anim" and upright() and depth(V(0, 0, 1), d) > .2:   # facing us: the body covers what hangs behind
+        neck = P(at(0, -8, 0), d)[1]
         back = [hide_behind(f, fr(400, d), neck) for f in back]
     return merge(back + [base] + front)
 
 
 # ---- signature pieces: helmets ----------------------------------------------
 def chitin_helm(d):
-    H = HEAD
-    parts = [tube(d, [H + V(0, 4, 3), H + V(0, 10, 5.5), H + V(0, 14.5, 3.5), H + V(0, 15.5, -1)],
+    parts = [tube(d, [at(0, 4, 3), at(0, 10, 5.5), at(0, 14.5, 3.5), at(0, 15.5, -1)],
                   [2.2, 1.6, 1.1, .45], "horn")]
     for s in (-1, 1):
-        parts.append(tube(d, [H + V(s * 4.2, -1.5, 3), H + V(s * 6, -4.5, 5.5), H + V(s * 3, -7, 7.5)],
+        parts.append(tube(d, [at(s * 4.2, -1.5, 3), at(s * 6, -4.5, 5.5), at(s * 3, -7, 7.5)],
                           [1.7, 1.3, .45], "horn", gain=.45))
-    return with_parts(d, recolor(928, mold(928, d), "chitin"), parts, H)
+    return with_parts(d, recolor(928, mold(928, d), "chitin"), parts, HEAD)
 
 
 def mordor_helm(d):
     parts = []
     for x, z, h, lean in ((0, 3.2, 9, 0), (-3.4, 1.5, 7, -2.2), (3.4, 1.5, 7, 2.2), (0, -3.2, 6, 0),
                           (-3.8, -1.5, 4.5, -2.5), (3.8, -1.5, 4.5, 2.5)):
-        b = HEAD + V(x, 4, z)
-        parts.append(tube(d, [b, b + V(lean * .4, h * .55, 0), b + V(lean, h, 0)], [1.25, .8, .35], "black",
+        parts.append(tube(d, [at(x, 4, z), at(x + lean * .4, 4 + h * .55, z), at(x + lean, 4 + h, z)], [1.25, .8, .35], "black",
                           base=.75, gain=.35, cover=.38))
     return with_parts(d, recolor(563, mold(563, d), "black", .9), parts, HEAD)
 
 
 def rohan_helm(d):
-    H = HEAD
-    crest = [tube(d, [H + V(0, 6, 2), H + V(0, 11, 0), H + V(0, 11, -4), H + V(0, 6, -8), H + V(0, -1, -9),
-                      H + V(0, -8, -10)], [1.4, 2.4, 2.8, 2.6, 2.0, .7], "mane")]
-    return with_parts(d, recolor(929, mold(929, d), "gold"), crest, H)
+    crest = [tube(d, [at(0, 6, 2), at(0, 11, 0), at(0, 11, -4), at(0, 6, -8), at(0, -1, -9),
+                      at(0, -8, -10)], [1.4, 2.4, 2.8, 2.6, 2.0, .7], "mane")]
+    return with_parts(d, recolor(929, mold(929, d), "gold"), crest, HEAD)
 
 
 def nomad_head(d):
-    H = HEAD
-    parts = [tube(d, [H + V(1, 2, -5), H + V(2, -6, -7), H + V(2.5, -14, -7), H + V(3, -21, -6.5)],
-                  [2.2, 2.6, 2.4, 1.3], "blue", base=.4, gain=.35),
-             blob(d, H + V(0, 4.2, -.5), 6.6, 4.6, 6.6, "blue", stripes=3)]
+    if MODE == "anim":                          # the end of the cloth hangs down the back
+        tail, thick = [at(1, 2, -5), at(2, -6, -7), at(2.5, -14, -7), at(3, -21, -6.5)], [2.2, 2.6, 2.4, 1.3]
+    else:                                       # pictures seen from the front: thrown over one shoulder
+        tail, thick = [at(4, 1, -3), at(6.5, -4, -1), at(8, -9, 0)], [1.8, 2.0, 1.1]
+    parts = [tube(d, tail, thick, "blue", base=.4, gain=.35),
+             blob(d, at(0, 4.2, -.5), 6.6, 4.6, 6.6, "blue", stripes=3)]
     if depth(V(0, 0, 1), d) > .3:
-        parts.append(blob(d, H + V(0, 3.5, 6.2), 1.5, 1.7, 1.3, "gold", base=.7, zbias=1))
-    return with_parts(d, recolor(513, mold(513, d), "blue", .8), parts, H)
+        parts.append(blob(d, at(0, 3.5, 6.2), 1.5, 1.7, 1.3, "gold", base=.7, zbias=1))
+    return with_parts(d, recolor(513, mold(513, d), "blue", .8), parts, HEAD)
 
 
 def groups_of(m):
@@ -383,50 +440,94 @@ def groups_of(m):
 # ---- signature pieces: shoulders --------------------------------------------
 def shoulder_tips(d, frame):
     """The highest point of each of the two arms in the arm garment, and which way is outwards."""
-    groups = groups_of(frame.img[..., 3] > 0)
-    middle = (camera.matrix(d) @ CHEST)[0]
+    groups = groups_of(solid(frame))
+    if not groups:
+        return []
+    middle = P(CHEST, d)[0] if MODE == "anim" else frame.left + np.concatenate(groups[:2])[:, 0].mean()
     tips = []
     for g in groups[:2]:
         if len(g) < 12:
             continue
         top = g[:, 1].min()
-        x = g[g[:, 1] <= top + 3][:, 0].mean() + .5
+        x = g[g[:, 1] <= top + 3 * SCALE][:, 0].mean() + .5
         side = 1 if g[:, 0].mean() + frame.left > middle else -1
-        tips.append((frame.left + x, frame.top + top + 2.0, side))
+        tips.append((frame.left + x, frame.top + top + 2.0 * SCALE, side))
     return tips
+
+
+def shoulder_points(d, arms):
+    """Where to hang each pauldron. Standing, the top of the arm art; in motion, the shoulders solved in 3D
+    (arm art alone would take a raised hand for a shoulder)."""
+    if MODE != "anim" or (ACTION, INDEX) not in SHOULDERS:
+        return shoulder_tips(d, arms)
+    m = arms.img[..., 3] > 0
+    ys, xs = np.nonzero(m)
+    chest = P(CHEST, d)[0]
+    points = []
+    for k, shoulder in enumerate(SHOULDERS[ACTION, INDEX]):
+        u, v = P(shoulder, d)
+        near = (np.abs(xs + arms.left + .5 - u) < 3) & (np.abs(ys + arms.top + 2.0 - v) < 4)
+        if near.any():                                   # sit on the arm art just below
+            v = ys[near].min() + arms.top + 2.0
+        side = 1 if u > chest + .5 else -1 if u < chest - .5 else (1 if k else -1)
+        points.append((u, v, side))
+    return points
+
+
+def roll(d):
+    """How far the body's up direction is tipped on screen, as a 2x2 turn for painted offsets."""
+    if MODE != "anim":
+        return np.eye(2)
+    up, straight = camera.matrix(d) @ ROT[:, 1], camera.matrix(d) @ V(0, 1, 0)
+    if np.linalg.norm(up) < .35:
+        return np.eye(2)
+    angle = np.arctan2(up[0], -up[1]) - np.arctan2(straight[0], -straight[1])
+    return np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+
+
+def pauldron(d, arms, spikes, plates):
+    """spikes: (x, y, dx, dy, radius, ramp, base) and plates: (dx, dy, rx, ry, ramps), from the shoulder,
+    x growing outwards."""
+    layers = [arms]
+    turn = roll(d)
+    for x, y, s in shoulder_points(d, arms):
+        def place(dx, dy):
+            return np.array([x, y]) + turn @ np.array([s * dx, dy]) * SCALE
+        for px, py, dx, dy, r, ramp, base in spikes:
+            a, b = place(px, py), place(px + dx, py + dy)
+            layers.append(spike(a[0], a[1], b[0] - a[0], b[1] - a[1], r * SCALE, ramp, base).frame(False))
+        for dx, dy, rx, ry, looks in plates:
+            cx, cy = place(dx, dy)
+            for drop, ramp, base, gain, outline in looks:
+                layers.append(oval(cx, cy + drop * SCALE, rx * SCALE, ry * SCALE, ramp, base, gain).frame(outline))
+    return merge(layers)
 
 
 def chitin_shoulders(d):
     """Beetle shells: three overlapping plates with a pale rim and two curved thorns."""
     arms = recolor(528, mold(528, d), "chitin")
-    layers = [arms]
-    for x, y, s in shoulder_tips(d, arms):
-        layers += [spike(x + s, y - 2, s * 5, -7, 1.8, "horn").frame(False),
-                   spike(x + s * 3, y, s * 7, -2.5, 1.5, "horn").frame(False)]
-        for dx, dy, rx, ry in ((3.2, 7.4, 3.6, 2.8), (2.0, 3.8, 4.8, 3.4), (0, 0, 5.8, 4.2)):
-            layers.append(oval(x + s * dx, y + dy + 1.0, rx, ry, "horn", base=.5).frame())
-            layers.append(oval(x + s * dx, y + dy - .2, rx, ry, "chitin", base=.68, gain=.55).frame())
-    return merge(layers)
+    if arms is None or not arms.img.size:
+        return arms
+    looks = ((1.0, "horn", .5, .45, True), (-.2, "chitin", .68, .55, True))
+    return pauldron(d, arms, [(1, -2, 5, -7, 1.8, "horn", .6), (3, 0, 7, -2.5, 1.5, "horn", .6)],
+                    [(3.2, 7.4, 3.6, 2.8, looks), (2.0, 3.8, 4.8, 3.4, looks), (0, 0, 5.8, 4.2, looks)])
 
 
 def mordor_shoulders(d):
     """Heavy black pauldrons with three long spikes each."""
     arms = recolor(528, mold(528, d), "black", .9)
-    layers = [arms]
-    for x, y, s in shoulder_tips(d, arms):
-        for px, py, dx, dy, r in ((x, y - 1.5, s * 2, -9, 2.7), (x + s * 2, y - .5, s * 7, -6, 2.7),
-                                  (x + s * 3, y + 2, s * 8, 0, 2.3)):
-            layers.append(spike(px, py, dx, dy, r, "black", base=.72).frame(False))
-        for dx, dy, rx, ry in ((2.2, 4.8, 4.4, 3.0), (.4, .8, 5.8, 4.2)):
-            layers.append(oval(x + s * dx, y + dy + .9, rx, ry, "black", base=.95, gain=.2).frame(False))
-            layers.append(oval(x + s * dx, y + dy - .2, rx, ry, "black", base=.5, gain=.55).frame())
-    return merge(layers)
+    if arms is None or not arms.img.size:
+        return arms
+    looks = ((.9, "black", .95, .2, False), (-.2, "black", .5, .55, True))
+    return pauldron(d, arms, [(0, -1.5, 2, -9, 2.7, "black", .72), (2, -.5, 7, -6, 2.7, "black", .72),
+                              (3, 2, 8, 0, 2.3, "black", .72)],
+                    [(2.2, 4.8, 4.4, 3.0, looks), (.4, .8, 5.8, 4.2, looks)])
 
 
 # ---- signature pieces: capes (the original cloak's motion, new cut and decoration) ----
 def cape_uv(frame):
     """For each pixel of the cape: u across its row (0..1) and v down its length (0..1)."""
-    m = frame.img[..., 3] > 0
+    m = solid(frame)
     rows = np.nonzero(m.any(1))[0]
     u, v = np.zeros(m.shape), np.zeros(m.shape)
     for y in rows:
@@ -443,7 +544,7 @@ def cut(frame, keep):
     gone = before & ~keep
     img[gone] = 0
     for g in groups_of(img[..., 3] > 0):        # no loose specks left behind
-        if len(g) < 5:
+        if len(g) < 5 * SCALE ** 2:
             img[g[:, 1], g[:, 0]] = 0
     p = np.pad(gone, 1)
     edge = (img[..., 3] > 0) & (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:])
@@ -453,8 +554,8 @@ def cut(frame, keep):
 
 def emblem(frame, d, art, colors, shade, at=.36):
     """A pixel drawing on the back of the cape; only facings that show the back have it."""
-    width = {3: .8, 4: 1.0}.get(d)
-    if not width:
+    width = {3: .8, 4: 1.0}.get(d) if MODE == "anim" else 1.0 if MODE == "art" else None
+    if not width or not upright():
         return frame
     m = frame.img[..., 3] > 0
     img = frame.img.copy()
@@ -462,6 +563,8 @@ def emblem(frame, d, art, colors, shade, at=.36):
     cy = int(rows[0] + (rows[-1] - rows[0]) * at)
     xs = np.nonzero(m[cy])[0]
     cx = (xs[0] + xs[-1] + 1) / 2
+    k = max(int(round(SCALE)), 1)
+    art = ["".join(c * k for c in row) for row in art for _ in range(k)]
     w, h = len(art[0]), len(art)
     for j in range(h):
         for i in range(int(round(w * width))):
@@ -497,6 +600,8 @@ EYE = ["....ooooo....",
 def chitin_cape(d):
     """Beetle wing cases: two pointed halves that open downwards, ridged, with a pale rim."""
     cloak = mold(468, d)
+    if cloak is None or not cloak.img.size:
+        return cloak
     m, u, v = cape_uv(cloak)
     shade = shade_of(468, cloak)
     half = np.where(u < .5, u * 2, (1 - u) * 2)                 # 0 at the outer edge, 1 at the seam
@@ -509,7 +614,7 @@ def chitin_cape(d):
         spot = m & (((u - hu) / .09) ** 2 + ((v - hv) / .055) ** 2 <= 1)
         img[..., :3][spot] = ramp_map("horn", (dome + .15)[spot])
     keep = v <= .96 - .36 * np.abs(half - .6)                   # two pointed tips
-    if d in (3, 4):                                             # the back shows: the halves part below
+    if MODE == "anim" and d in (3, 4):                          # the back shows: the halves part below
         keep &= np.abs(u - .5) > np.clip(v - .66, 0, 1) * .5
         img[..., :3][m & (np.abs(u - .5) < .05) & (v <= .7)] = R["chitin"][0]
     out = cut(Frame(img, cloak.cx, cloak.cy), keep & m)
@@ -525,11 +630,13 @@ def chitin_cape(d):
 def nomad_cape(d):
     """A short travelling cape in blue and sand stripes, with a fringe."""
     cloak = mold(468, d)
+    if cloak is None or not cloak.img.size:
+        return cloak
     m, u, v = cape_uv(cloak)
     shade = shade_of(468, cloak)
     img = cloak.img.copy()
     y = np.nonzero(m)[0].min()
-    row = (np.arange(m.shape[0])[:, None] - y + np.round(np.abs(u - .5) * 5)).astype(int)
+    row = ((np.arange(m.shape[0])[:, None] - y) / SCALE + np.round(np.abs(u - .5) * 5)).astype(int)
     stripe = (row % 9) < 4
     sand = stripe & m
     blue = ~stripe & m
@@ -537,7 +644,7 @@ def nomad_cape(d):
     img[..., :3][sand] = ramp_map("beige", (shade * .8 + .08)[sand])
     thread = ((row % 9) == 5) & m
     img[..., :3][thread] = ramp_map("gold", (shade * .6 + .2)[thread])
-    columns = np.arange(m.shape[1])[None, :] % 2 == 0
+    columns = (np.arange(m.shape[1]) // max(int(round(SCALE)), 1))[None, :] % 2 == 0
     keep = (v <= .72) | ((v <= .82) & columns)
     return cut(Frame(img, cloak.cx, cloak.cy), keep & m)
 
@@ -545,27 +652,33 @@ def nomad_cape(d):
 def rohan_cape(d):
     """Green cape with the white horse, a fur collar and a gold hem."""
     cloak = mold(468, d)
+    if cloak is None or not cloak.img.size:
+        return cloak
     m, u, v = cape_uv(cloak)
     shade = shade_of(468, cloak)
     img = recolor(468, cloak, "green", 1.1).img
-    p = np.pad(m, ((2, 0), (0, 0)))
-    hem = m & ~np.pad(m, ((0, 2), (0, 0)))[2:, :]               # the two lowest pixels of each column
+    k = max(int(round(SCALE)), 1)
+    hem = m & ~np.pad(m, ((0, 2 * k), (0, 0)))[2 * k:, :]      # the two lowest pixels of each column
     img[..., :3][hem] = ramp_map("gold", (shade * .6 + .3)[hem])
     out = emblem(Frame(img, cloak.cx, cloak.cy), d, HORSE, {"w": (214, 210, 190), "k": (30, 54, 24)}, shade)
     ys, xs = np.nonzero(m & (v < .17))
-    fur = np.zeros((m.shape[0] + 2, m.shape[1] + 2, 4), np.uint8)
+    if not len(ys) or MODE == "art":                          # folded on the ground the collar would not show
+        return out
+    fur = np.zeros((m.shape[0] + 2 * k, m.shape[1] + 2 * k, 4), np.uint8)
     for yy, xx in zip(ys, xs):
-        fur[yy:yy + 3, xx:xx + 3, 3] = 255                     # a thick roll, wider than the cloth
+        fur[yy:yy + 2 * k + 1, xx:xx + 2 * k + 1, 3] = 255     # a thick roll, wider than the cloth
     fy, fx = np.nonzero(fur[..., 3])
-    noise = ((fx * 7 + fy * 13 + fx * fy * 3) % 5) / 5.0
-    fur[fy, fx, :3] = ramp_map("mane", .22 + noise * .5 - (fy - fy.min()) * .04)
-    left, top = out.left - 1, out.top - 1
+    noise = (((fx // k) * 7 + (fy // k) * 13 + (fx // k) * (fy // k) * 3) % 5) / 5.0
+    fur[fy, fx, :3] = ramp_map("mane", .22 + noise * .5 - (fy - fy.min()) / k * .04)
+    left, top = out.left - k, out.top - k
     return merge([out, Frame(fur, -left, -(top + fur.shape[0]))])
 
 
 def mordor_cape(d):
     """A torn dark-red cape with the Eye."""
     cloak = mold(468, d)
+    if cloak is None or not cloak.img.size:
+        return cloak
     m, u, v = cape_uv(cloak)
     shade = shade_of(468, cloak)
     img = recolor(468, cloak, "red", 1.1).img

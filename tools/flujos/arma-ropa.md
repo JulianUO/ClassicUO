@@ -10,7 +10,7 @@ Gastá pocos tokens: mirá solo `sheet.png`, no abras `base.json` ni vuelques ar
 | Arma de asta a dos manos sobre la lanza larga, puntas iguales a ambos lados del eje | Probado. La lanza gemela está aprobada |
 | Sacar la forma desde una imagen (`outline.py`) | Probado solo con una imagen dibujada de prueba |
 | Espada, hacha, maza, arco, bastón, escudo, puntas asimétricas | **No hecho**: cada tipo necesita su molde y medir su eje |
-| Ropa y armaduras | **No hecho**: `base.py` ya ubica cabeza, pecho, cadera, manos y pies, pero no hay generador |
+| Armaduras | Hecho para cuatro sets repintando prendas originales (`tools/uo-human/armor_build.py`, ver su README); no hay generador desde una imagen |
 
 No prometas lo que está en "no hecho". Decí que es desarrollo nuevo y mostrá una muestra antes de seguir.
 

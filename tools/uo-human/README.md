@@ -43,14 +43,19 @@ Los originales no tienen la misma luz en cada orientación, y una pieza nueva ti
 sale siempre del arte original del molde, nunca de una luz calculada. `shading.py` compara, por orientación,
 el brillo de la punta nueva con el de la original.
 
-## Armaduras (solo la muestra)
+## Armaduras
 
-    python3 armor.py --uo "C:\Games\Ascension UO" --base base.json --out muestra.png
+Quitina, nómade, Rohan y Mordor. Solo las piezas distintivas tienen dibujo propio (`NEW`: yelmos y turbante,
+capas, hombreras). Las comunes son la prenda original con un tono propio (`HUES`), sin animación ni ítem nuevos.
 
-Quitina, nómade, Rohan y Mordor parados, al lado del platemail original. Solo las piezas distintivas tienen
-dibujo propio (`NEW`: yelmos y turbante, capas, hombreras). Las comunes son la prenda original con un tono
-propio (`HUES`, van en `hues` del manifiesto y `COLOR` en el `.scp`), sin animación, gump ni ítem nuevos.
-Falta, después de la aprobación de la muestra: las 35 acciones, gumps e ítems de las piezas nuevas y los `.scp`.
+    python3 armor.py --uo "C:\Games\Ascension UO" --base base.json --out muestra.png        # lámina
+    python3 armor_build.py --uo "C:\Games\Ascension UO" --base base.json --out armaduras    # juego
+
+`armor_build.py` deja en `uoa-custom/armaduras` las 10 piezas nuevas (anim 2048-2057, las 35 acciones, gumps
+de hombre y mujer, ítems 0x3403-0x340C) y los tonos 2900-2905, y en `sphere/iArmadurasSets.scp` los ítems,
+las comunes teñidas y `.set_quitina`, `.set_nomade`, `.set_rohan`, `.set_mordor`. Cómo se arma cada pieza:
+`armor.py` repinta la prenda original y le suma partes chicas ancladas en 3D a la pose de cada cuadro; los
+hombros se resuelven en 3D contra el arte de los brazos (`solve_shoulders`).
 
 ## Entregar al juego
 
