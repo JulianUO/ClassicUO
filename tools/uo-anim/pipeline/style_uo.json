@@ -1,12 +1,13 @@
 {
-  // The finish of the game's own creatures, as approved on the skeletal dragon: flat light,
-  // soft inside, dark rim, and never more contrast than the game has.
+  // The finish of the game's own creatures, as settled on the skeletal dragon: painted and soft,
+  // not a low-polygon render, but with real darks and a few highlights. Pure black and pure white
+  // are never drawn (uoanim sees to that).
   "supersample": 4,
   "coverage": 0.38,
-  "edge": 0.24,
+  "edge": 0.18,
   "creaseDepth": 0.08,
-  "crease": 0.74,
-  "soften": 0.6,
-  "contrast": 150,
-  "light": { "direction": [-0.55, 0.65, 0.5], "ambient": 0.8, "diffuse": 0.31 }
+  "crease": 0.52,
+  "soften": 0.45,
+  "contrast": 185,
+  "light": { "direction": [-0.55, 0.65, 0.5], "ambient": 0.68, "diffuse": 0.5 }
 }

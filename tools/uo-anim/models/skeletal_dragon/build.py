@@ -24,8 +24,8 @@ HERE = Path(__file__).parent
 PIXELS_PER_UNIT = 34.0  # joints are in UO pixels; uoanim draws one unit as this many
 
 MATERIALS = {
-    "bone": (0.78, 0.78, 0.725),
-    "bone_shade": (0.66, 0.66, 0.61),
+    "bone": (0.835, 0.835, 0.775),
+    "bone_shade": (0.69, 0.69, 0.635),
     "bone_old": (0.49, 0.49, 0.45),
     "dark": (0.13, 0.11, 0.09),
     "claw": (0.24, 0.21, 0.17),
