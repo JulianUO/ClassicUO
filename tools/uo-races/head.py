@@ -91,7 +91,7 @@ def orc(p, kind):
     d = smin(d, ears, 0.8)
     d = smin(d, cap(p, (0, -6.0, -2.5), (0, -13.0, -2.0), 4.6, 5.0), 1.5)
     # warts and pits, the same on every facing
-    d = d + (noise(p, 2.1, 7) - 0.5) * 0.55
+    d = d + (noise(p, 2.1, 7) - 0.5) * 0.2
 
     mat = np.full(d.shape, SKIN, np.uint8)
 
@@ -107,10 +107,6 @@ def orc(p, kind):
     add(cap(m, (2.6, -6.6, 7.6), (3.0, -6.6 + tusk, 8.4), 0.8, 0.25), IVORY)
     mat[(mouth < 0.5) & (mat == SKIN)] = DARK
     mat[(np.linalg.norm(m - np.array([1.2, -3.1, 9.7]), axis=-1) < 0.9) & (mat == SKIN)] = DARK
-    if uruk:
-        # smeared pale war paint across one side of the face
-        stripe = (np.abs(np.abs(p[..., 0] - 1.0 - 0.15 * p[..., 1]) - 3.0) < 1.0) & (p[..., 1] > 2.2) & (p[..., 2] > 0.5)
-        mat[stripe & (mat == SKIN) & (noise(p, 1.4, 3) > 0.28)] = PAINT
     return d, mat
 
 

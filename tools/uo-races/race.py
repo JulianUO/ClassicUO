@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 import uo
 import head as H
+import build as B
 
 
 BASE = json.load(open(os.environ.get("UO_BASE", "base.json")))["actions"]
@@ -114,8 +115,11 @@ def elf_ear_pixels(hue):
     return Image.fromarray(layer)
 
 
-def elf_gump(hue):
-    body = gump_body(hue)
+def elf_gump(hue, shape="human"):
+    grey = uo.gump_img(uo.gump(0x000C))
+    if shape != "human":
+        grey = B.reshape(grey, shape, NECK_Y + 4, 221)
+    body = tint(np.array(grey), hue)
     # a slightly narrower face than the human one
     y0, y1, x0, x1 = 50, 79, 78, 106
     part = np.array(Image.fromarray(body[y0:y1, x0:x1]).resize((x1 - x0 - 2, y1 - y0), Image.BICUBIC))
@@ -139,6 +143,17 @@ def over_body(img, layer, chin):
     ring[:int(chin)] = False
     top[ring] = 0
     img.alpha_composite(Image.fromarray(top))
+
+
+def tint(img, hue):
+    """Applies a skin ramp to the grey pixels of a body, as the client does with a hue."""
+    out = img.copy()
+    if hue is None:
+        return out
+    table = ramp(hue)
+    grey = (out[..., 3] > 0) & (out[..., 0] == out[..., 1]) & (out[..., 1] == out[..., 2])
+    out[grey, :3] = table[out[grey, 0] >> 3]
+    return out
 
 
 def dress_gump(img, items):
@@ -185,10 +200,15 @@ def anim_head(race, d, anchor, hue):
     return Image.fromarray(_head_cache[key]), (int(np.floor(cx)) - 10, int(np.floor(cy)) - 10)
 
 
-def body_frame(group, d, frame, hue, cut_head_at=None):
+def body_frame(group, d, frame, hue, cut_head_at=None, shape="human"):
     frames = uo.anim(400, group, d)
     fr = frames[frame % len(frames)]
-    img = np.array(uo.layer(ANIM_SIZE, ANIM_ORIGIN, fr, hue, False))
+    grey = uo.layer(ANIM_SIZE, ANIM_ORIGIN, fr, None, False)
+    if shape != "human":
+        # an animation pixel is about 2.6 paperdoll pixels of the same body
+        neck = ANIM_ORIGIN[1] + min(y for _x, y in fr["pix"]) + 10
+        grey = B.reshape(grey, shape, neck, ANIM_ORIGIN[1] + 2, unit=0.55)
+    img = tint(np.array(grey), hue)
     if cut_head_at is not None:
         cx, cy = ANIM_ORIGIN[0] + cut_head_at[0], ANIM_ORIGIN[1] + cut_head_at[1]
         yy, xx = np.mgrid[0:ANIM_SIZE[1], 0:ANIM_SIZE[0]]
@@ -197,13 +217,13 @@ def body_frame(group, d, frame, hue, cut_head_at=None):
     return Image.fromarray(img)
 
 
-def sprite(race, hue, items, d, action="Stand", frame=0, hair=None):
+def sprite(race, hue, items, d, action="Stand", frame=0, hair=None, shape="human"):
     """race: 'human', 'elf', 'mordor', 'moria', 'uruk'. items are (anim id, hue), drawn in order."""
     group = GROUPS[action]
     anchor = head_anchor(action, frame, d)
     anchor = (anchor[0], anchor[1])
     orcish = race in ("mordor", "moria", "uruk")
-    img = body_frame(group, d, frame, hue, anchor if orcish else None)
+    img = body_frame(group, d, frame, hue, anchor if orcish else None, shape)
     if race == "elf":
         # ears behind the head: only the points show past its edge
         ears, at = anim_head("elf", d, anchor, hue)
