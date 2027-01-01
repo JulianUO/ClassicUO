@@ -1,5 +1,6 @@
 # Instala las armas nuevas sin modificar los archivos del juego:
 #  - copias de anim.mul, anim.idx y tiledata.mul con el arma agregada, en <UO>\uoa-armas
+#    (compartidas con otros instaladores: se crean si faltan y cada uno escribe solo lo suyo)
 #  - gump y arte del suelo como archivos sueltos en <UO>\Gumps y <UO>\Art\Statics
 #  - en cada settings.json del cliente, files_override apuntando a las copias
 param(
@@ -20,9 +21,13 @@ New-Item -ItemType Directory -Force -Path $destino | Out-Null
 $copias = @{}
 foreach ($nombre in 'anim.mul', 'anim.idx', 'tiledata.mul') {
     $copia = Join-Path $destino $nombre
-    Write-Host "Copiando $nombre..."
-    Copy-Item (Join-Path $uo $nombre) $copia -Force
-    (Get-Item $copia).IsReadOnly = $false
+    # una copia que ya existe puede tener cosas de otro instalador: no se pisa
+    if (-not (Test-Path $copia)) {
+        Write-Host "Copiando $nombre..."
+        Copy-Item (Join-Path $uo $nombre) "$copia.tmp" -Force
+        (Get-Item "$copia.tmp").IsReadOnly = $false
+        Move-Item "$copia.tmp" $copia
+    }
     $copias[$nombre] = $copia
 }
 
