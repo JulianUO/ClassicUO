@@ -1,0 +1,11 @@
+{
+ "body": 1076,
+ "name": "víbora cornuda",
+ "like": 21,
+ "family": "cornuda",
+ "fire": false,
+ "finish": {
+  "gloss": 0.1,
+  "grain": 0.16
+ }
+}

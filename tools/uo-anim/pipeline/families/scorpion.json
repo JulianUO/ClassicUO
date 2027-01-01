@@ -1,7 +1,7 @@
 {
   "rig": "../../models/scorpion",
   "motion": "../../models/scorpion/motion.json",
-  "ramps": {"script": "../../models/scorpion/ramps.py", "bodies": [21, 28, 48]},
+  "ramps": {"script": "../../models/desert_ramps.py", "bodies": [21, 28, 48]},
   "original": 48,
   "actions": {"Walk": 10, "Stand": 1, "Die1": 4, "Die2": 4, "Attack1": 4, "Attack2": 4, "Attack3": 4, "Stumble": 4, "SlapGround": 5, "GetHit2": 3, "GetHit3": 3, "Fidget1": 5, "Fidget2": 5},
   "previews": {"walk": 0, "stand": 1, "attack": 4},

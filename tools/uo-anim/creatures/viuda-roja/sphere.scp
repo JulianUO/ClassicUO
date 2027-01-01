@@ -1,0 +1,44 @@
+// {label}: generado por tools/uo-anim/pipeline/run.py
+// En el juego: .add {chardef}   (como GM)
+
+[CHARDEF 0{body:x}]
+DEFNAME={chardef}
+NAME={label}
+ICON=i_pet_spider_giant
+SOUND=snd_monster_gispidr1
+CAN=MT_WALK|MT_RUN
+DAM=9,16
+ARMOR=20
+DESIRES=r_desert,r_caves
+AVERSIONS=r_civilization
+FOODTYPE=t_meat_raw
+MAXFOOD=25
+RESOURCES=5 i_reag_spider_silk
+FollowerSlots=1
+TAG.HitPoison=3
+TAG.SlayerGroup=SPIDER,ARACHNID
+TEVENTS=e_Arachnids
+TEVENTS=e_carnivores
+DESCRIPTION={label}
+CATEGORY=Custom
+SUBSECTION=Spiders
+
+ON=@Create
+	NPC=brain_monster
+	FAME={4500}
+	KARMA={-4500}
+	STR={90 120}
+	MAXHITS={120 160}
+	DEX={100 120}
+	INT={16 30}
+	MAXMANA=1
+	MAGICRESISTANCE={40.0 55.0}
+	POISONING={60.0 90.0}
+	TACTICS={70.0 90.0}
+	WRESTLING={70.0 90.0}
+
+ON=@CreateLoot
+	ITEM=loot_spider
+	ITEM=loot_bajo
+
+[EOF]

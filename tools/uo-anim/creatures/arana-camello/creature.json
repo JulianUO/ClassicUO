@@ -1,0 +1,10 @@
+{
+ "body": 1061,
+ "name": "araña camello",
+ "like": 28,
+ "family": "spider-camello",
+ "fire": false,
+ "finish": {
+  "gloss": 0.2
+ }
+}

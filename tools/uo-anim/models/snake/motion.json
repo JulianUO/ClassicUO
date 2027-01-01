@@ -1,0 +1,84 @@
+{
+ "Walk": [
+  {"walk":1,"phase":0.0},
+  {"walk":1,"phase":0.1},
+  {"walk":1,"phase":0.2},
+  {"walk":1,"phase":0.3},
+  {"walk":1,"phase":0.4},
+  {"walk":1,"phase":0.5},
+  {"walk":1,"phase":0.6},
+  {"walk":1,"phase":0.7},
+  {"walk":1,"phase":0.8},
+  {"walk":1,"phase":0.9}
+ ],
+ "Stand": [
+  {}
+ ],
+ "Die1": [
+  {"rear":18,"head":-16},
+  {"flat":0.5,"twist":55,"wave":[10,1.6,0.1]},
+  {"flat":0.9,"twist":125,"wave":[14,1.6,0.25]},
+  {"flat":1,"twist":168,"wave":[10,1.6,0.35]}
+ ],
+ "Die2": [
+  {"rear":35,"side":20,"head":-20},
+  {"flat":0.4,"side":45,"head":15,"wave":[12,1.4,0.3]},
+  {"flat":0.82,"side":62,"twist":35,"head":28},
+  {"flat":1,"side":70,"twist":60,"head":34}
+ ],
+ "Attack1": [
+  {"strike":-0.8,"head":-8},
+  {"strike":0.5,"z":3},
+  {"strike":1.0,"head":8,"z":8},
+  {"strike":0.3,"z":2}
+ ],
+ "Attack2": [
+  {"strike":-0.5,"side":-34},
+  {"strike":0.7,"side":12,"z":5},
+  {"strike":0.85,"side":34,"z":6},
+  {"strike":0.2,"side":8,"z":1}
+ ],
+ "Attack3": [
+  {"rear":26,"head":-18},
+  {"rear":42,"head":-26,"strike":-0.4},
+  {"strike":1.1,"head":14,"z":8},
+  {"strike":0.4,"z":3}
+ ],
+ "Stumble": [
+  {"strike":-0.36,"side":7.2,"head":-5.6,"z":-1.2,"wave":[3.6,2.0,0.2]},
+  {"strike":-0.9,"side":18.0,"head":-14.0,"z":-3.0,"wave":[9.0,2.0,0.2]},
+  {"strike":-0.72,"side":14.4,"head":-11.2,"z":-2.4,"wave":[7.2,2.0,0.2]},
+  {"strike":-0.27,"side":5.4,"head":-4.2,"z":-0.9,"wave":[2.7,2.0,0.2]}
+ ],
+ "SlapGround": [
+  {"tail":35,"strike":-0.3},
+  {"tail":70,"strike":-0.4},
+  {"tail":-8,"rear":10},
+  {"tail":12},
+  {}
+ ],
+ "GetHit2": [
+  {"strike":-0.54,"side":10.8,"head":-8.4,"z":-1.8,"wave":[5.4,2.0,0.2]},
+  {"strike":-0.9,"side":18.0,"head":-14.0,"z":-3.0,"wave":[9.0,2.0,0.2]},
+  {"strike":-0.32,"side":6.3,"head":-4.9,"z":-1.05,"wave":[3.15,2.0,0.2]}
+ ],
+ "GetHit3": [
+  {"strike":-0.45,"side":9.0,"head":-7.0,"z":-1.5,"wave":[4.5,2.0,0.2]},
+  {"strike":-0.77,"side":15.3,"head":-11.9,"z":-2.55,"wave":[7.65,2.0,0.2]},
+  {"strike":-0.27,"side":5.4,"head":-4.2,"z":-0.9,"wave":[2.7,2.0,0.2]}
+ ],
+ "Fidget1": [
+  {"sway":-22,"head":-4},
+  {"sway":-34,"head":-8},
+  {"sway":12,"head":-6},
+  {"sway":30,"head":-2},
+  {"sway":6,"head":0}
+ ],
+ "Fidget2": [
+  {"shake":16,"tail":14},
+  {"shake":-16,"tail":24},
+  {"shake":16,"tail":30},
+  {"shake":-14,"tail":22},
+  {"shake":6,"tail":8}
+ ]
+}

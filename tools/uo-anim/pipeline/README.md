@@ -78,7 +78,7 @@ Es todo determinista. En un wearable el cuerpo (`occluder`) también tira sombra
 
 ## Familias
 
-Una familia (`families/<nombre>.json`) es un esqueleto con sus movimientos. Hay tres: `scorpion`, las 13 acciones del escorpión del juego (body 48), con sus colores tomados de los sprites originales (`"ramps"` en la familia; el script está en `models/scorpion/ramps.py`); `dragon`, las 17 acciones del body 12, que sirve para dragones y bestias de cuatro patas con cuello y cola, con o sin alas; y `horse`, las 13 acciones del caballo del juego (body 200), para monturas. Los humanoides necesitan su propia familia (pendiente, junto con los wearables).
+Una familia (`families/<nombre>.json`) es un esqueleto con sus movimientos. Además de las arañas (`spider*`, body 28) y las serpientes (`cobra`, `cornuda`, `cascabel`, body 21), que comparten el método de la del escorpión, están: `scorpion`, las 13 acciones del escorpión del juego (body 48), con sus colores tomados de los sprites originales (`"ramps"` en la familia; el script está en `models/desert_ramps.py`); `dragon`, las 17 acciones del body 12, que sirve para dragones y bestias de cuatro patas con cuello y cola, con o sin alas; y `horse`, las 13 acciones del caballo del juego (body 200), para monturas. Los humanoides necesitan su propia familia (pendiente, junto con los wearables).
 
 ## Monturas
 

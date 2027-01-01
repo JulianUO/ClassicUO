@@ -248,7 +248,9 @@ def retarget(rig, family, motion, rest, scale, standing=True):
     shift = family.get("shift", (0, 0, 0))  # where the game's creature stands off its own centre
     still = posed("Stand", 0) if standing else {}
     _, still_turn = rig.solve(fam_rest, still)
-    stood = still.get("root", (0, 0, 0))
+    # a rig whose poses are not plain angles says itself how far the body moves
+    travel = getattr(rig, "moved", lambda at, pose: pose.get("root", (0, 0, 0)))
+    stood = travel(fam_rest, still)
 
     result = {}
     for action in family["actions"]:
@@ -256,7 +258,7 @@ def retarget(rig, family, motion, rest, scale, standing=True):
         for number in range(len(motion[action])):
             pose = posed(action, number)
             _, turn = rig.solve(fam_rest, pose)
-            moved = pose.get("root", (0, 0, 0))
+            moved = travel(fam_rest, pose)
             turns = {n: rig.matmul(turn[n], transpose(still_turn[n])) for n in rig.NODES}
             at = {}
             for name, (parent, _) in rig.NODES.items():

@@ -1,0 +1,11 @@
+{
+ "body": 1077,
+ "name": "cascabel",
+ "like": 21,
+ "family": "cascabel",
+ "fire": false,
+ "finish": {
+  "gloss": 0.1,
+  "grain": 0.16
+ }
+}

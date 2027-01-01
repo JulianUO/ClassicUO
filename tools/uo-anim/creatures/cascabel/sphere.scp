@@ -1,0 +1,43 @@
+// {label}: generado por tools/uo-anim/pipeline/run.py
+// En el juego: .add {chardef}   (como GM)
+
+[CHARDEF 0{body:x}]
+DEFNAME={chardef}
+NAME={label}
+ICON=i_pet_snake_giant
+SOUND=snd_animals_snake1
+CAN=MT_WALK|MT_RUN
+DAM=9,17
+ARMOR=24
+DESIRES=r_desert,r_caves
+AVERSIONS=r_civilization
+FOODTYPE=t_meat_raw
+MAXFOOD=25
+RESOURCES=4 i_ribs_raw,15 i_hide_spined
+FollowerSlots=1
+TAG.HitPoison=2
+TAG.SlayerGroup=SNAKE,REPTILE
+TEVENTS=e_carnivores2
+DESCRIPTION={label}
+CATEGORY=Custom
+SUBSECTION=Reptiles
+
+ON=@Create
+	NPC=brain_monster
+	FAME={3500}
+	KARMA={-3500}
+	STR={100 140}
+	MAXHITS={110 150}
+	DEX={85 105}
+	INT={16 30}
+	MAXMANA=1
+	MAGICRESISTANCE={40.0 55.0}
+	POISONING={60.0 90.0}
+	TACTICS={65.0 85.0}
+	WRESTLING={65.0 85.0}
+
+ON=@CreateLoot
+	ITEM=loot_snake_giant
+	ITEM=loot_bajo
+
+[EOF]

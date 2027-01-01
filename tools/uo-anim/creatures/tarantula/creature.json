@@ -1,0 +1,10 @@
+{
+ "body": 1060,
+ "name": "tarántula",
+ "like": 28,
+ "family": "spider",
+ "fire": false,
+ "finish": {
+  "gloss": 0.12
+ }
+}

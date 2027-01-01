@@ -1,0 +1,11 @@
+{
+ "body": 1075,
+ "name": "cobra",
+ "like": 21,
+ "family": "cobra",
+ "fire": false,
+ "finish": {
+  "gloss": 0.1,
+  "grain": 0.16
+ }
+}
