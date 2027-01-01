@@ -33,4 +33,16 @@ Necesita además Pillow. Un arma de asta nueva toma las manos y el movimiento de
 cambia las puntas en las 35 acciones, en el gump y en el ítem del suelo. El diseño es un `.json` en
 `weapons/`: `head` es medio contorno de la punta (`[distancia desde el extremo, medio ancho]`, en píxeles de
 animación) o `mirror` para repetir la punta original; `tint` y `desaturate` cambian el metal. El sombreado
-sale de la punta original. Todavía no escribe archivos para instalar en el juego.
+sale de la punta original.
+
+## Instalable
+
+    python3 build.py weapons/lanza-gemela.json --uo "C:\Games\Ascension UO" --base base.json --out lanza-gemela
+
+El diseño necesita `slots` (body de animación y dos items libres), `tile_name` y `sphere`. La carpeta que sale
+se copia dentro del juego y se corre `Instalar.bat`: copia anim.mul, anim.idx y tiledata.mul a `uoa-armas`,
+les agrega el arma y apunta ahí `files_override` del cliente; el gump y el arte del suelo van sueltos en
+`Gumps` y `Art\Statics`. `Desinstalar.bat` lo deshace. El `.scp` de `sphere/` va en `items/custom` del server.
+
+Ocupados: animación 844; items 0x3400 y 0x3401. El cliente admite un solo `files_override`: otro instalable
+que cambie anim.mul o tiledata.mul tiene que partir de las mismas copias.
