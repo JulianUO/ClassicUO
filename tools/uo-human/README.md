@@ -57,6 +57,14 @@ las comunes teñidas y `.set_quitina`, `.set_nomade`, `.set_rohan`, `.set_mordor
 `armor.py` repinta la prenda original y le suma partes chicas ancladas en 3D a la pose de cada cuadro; los
 hombros se resuelven en 3D contra el arte de los brazos (`solve_shoulders`).
 
+## Nómade modelado de cero (muestra)
+
+    python3 nomad.py --uo "C:\Games\Ascension UO" --out nomade.png
+
+Turbante (layer 6), máscara (18), cuello (10) y capa con flecos (20) como mallas 3D propias, sin partir de una
+prenda original; la tela cae por simulación. `cloth.py` tiene las mallas, la simulación y el pintado a pixel.
+Por ahora solo parado: falta animarlo, después de la aprobación.
+
 ## Entregar al juego
 
     python3 build.py weapons/lanza-gemela.json --uo "C:\Games\Ascension UO" --base base.json --out lanza-gemela
