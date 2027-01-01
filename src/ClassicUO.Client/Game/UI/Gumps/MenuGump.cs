@@ -172,7 +172,9 @@ namespace ClassicUO.Game.UI.Gumps
 
                             Vector3 hueVector = ShaderHueTranslator.GetHueVector(_hue, _isPartial, 1f);
 
-                            batcher.Draw(artInfo.Texture, new Vector2(x, y), artInfo.UV, hueVector, layerDepth);
+                            var rect = new Rectangle(x, y, artInfo.DrawWidth, artInfo.DrawHeight);
+
+                            batcher.Draw(artInfo.Texture, rect, artInfo.UV, hueVector, layerDepth);
                             return true;
                         }
                     );

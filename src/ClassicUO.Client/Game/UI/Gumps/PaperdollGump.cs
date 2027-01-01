@@ -846,7 +846,7 @@ namespace ClassicUO.Game.UI.Gumps
                     if (texture != null)
                     {
                         float layerDepth = layerDepthRef;
-                        var sourceRectangle = artInfo.UV;
+                        var sourceRectangle = artInfo.GetSourceRect(_rect);
                         renderLists.AddGumpWithAtlas
                         (
                             (batcher) =>
@@ -859,12 +859,7 @@ namespace ClassicUO.Game.UI.Gumps
                                         _originalSize.X,
                                         _originalSize.Y
                                     ),
-                                    new Rectangle(
-                                        sourceRectangle.X + _rect.X,
-                                        sourceRectangle.Y + _rect.Y,
-                                        _rect.Width,
-                                        _rect.Height
-                                    ),
+                                    sourceRectangle,
                                     hueVector,
                                     layerDepth
                                 );
