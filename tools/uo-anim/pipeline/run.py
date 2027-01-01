@@ -23,10 +23,11 @@ sys.path.insert(0, str(PIPELINE))
 
 import glb
 import marks as marks_page
+import mount
 import rigging
 
 SETTINGS = {"model": "model.glb", "family": "dragon", "turn": 0, "height": None, "without": [], "pose": None,
-            "body": None, "file": "anim2", "uo": None, "fireArt": None, "fire": True, "style": "uo"}
+            "body": None, "file": "anim2", "uo": None, "fireArt": None, "fire": True, "style": "uo", "mount": None}
 
 
 def commented_json(path):
@@ -124,7 +125,8 @@ def main():
 
     print("4/5  Sprites")
     style = commented_json(PIPELINE / f"style_{creature['style']}.json")
-    spec = {"type": "monster", "model": "rigged.glb", **style,
+    kind = family.get("type", "monster")
+    spec = {"type": kind, "model": "rigged.glb", **style,
             "actions": {a: {"frames": n, "loop": False, "inPlace": False} for a, n in family["actions"].items()}}
     (build / "spec.json").write_text(json.dumps(spec, indent=1) + "\n")
     output = build / f"{name}.vd"
@@ -142,14 +144,16 @@ def main():
         else:
             print(f"     No fire: give \"uo\" (the game folder) or \"fireArt\" (body {fire['fromBody']} as .vd) in creature.json")
     uoanim("bake", build / "spec.json", "-o", output, *effects)
-    actions = list(family["actions"])
-    for preview, action in (("walk", 0), ("stand", 1), ("cast", 12)):
-        if preview != "cast" or "Cast" in actions:
-            uoanim("sheet", output, "-o", build / f"{preview}.png", "--action", action, "--scale", 2)
+    for preview, action in family.get("previews", {"walk": 0, "stand": 1, "cast": 12}).items():
+        uoanim("sheet", output, "-o", build / f"{preview}.png", "--action", action, "--scale", 2)
 
     print("5/5  Installer")
     body = creature["body"]
-    if body is not None and 0 <= body < 200:
+    if creature["mount"]:
+        if kind != "animal" or body is None or not 200 <= body < 400:
+            raise SystemExit("creature.json: a mount needs an animal family and a \"body\" from 200 to 399")
+        mount.package(build / "instalar", output, name, body, creature["mount"])
+    elif kind == "monster" and body is not None and 0 <= body < 200:
         package = build / "instalar"
         package.mkdir(exist_ok=True)
         shutil.copyfile(output, package / f"{name}.vd")
@@ -160,7 +164,7 @@ def main():
         (package / "Instalar.bat").write_text('@echo off\npowershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0instalar.ps1"\npause\n',
                                               encoding="ascii", newline="\r\n")
     else:
-        print("     No installer: give a monster \"body\" below 200 in creature.json")
+        print("     No installer: give \"body\" (a monster below 200, or a \"mount\") in creature.json")
 
     report = [f"{'checked' if checked else 'GUESSED'} joints", f"model  {digest(model)}  {model.name}"]
     if checked:

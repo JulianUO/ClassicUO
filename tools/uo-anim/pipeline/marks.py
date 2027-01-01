@@ -11,6 +11,10 @@ LABELS = {
     "f_foot": "pata delantera: pie", "h_knee": "pata trasera: rodilla", "h_ankle": "pata trasera: tobillo",
     "h_foot": "pata trasera: pie", "w_elbow": "ala: codo", "w_wrist": "ala: muñeca (arriba)",
     "w_mid": "ala: medio del dedo largo", "w_tip": "ala: punta", "w_web": "ala: membrana interior",
+    "chest": "pecho", "neck0": "cuello abajo", "neck1": "cuello medio", "neck2": "cuello arriba", "muzzle": "hocico",
+    "tail0": "cola: nacimiento", "f_knee": "pata delantera: rodilla", "f_fetlock": "pata delantera: nudo",
+    "f_hoof": "pata delantera: casco", "h_hip": "pata trasera: cadera", "h_stifle": "pata trasera: babilla",
+    "h_hock": "pata trasera: corvejón", "h_fetlock": "pata trasera: nudo", "h_hoof": "pata trasera: casco",
 }
 
 
