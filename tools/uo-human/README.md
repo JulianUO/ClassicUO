@@ -45,4 +45,5 @@ les agrega el arma y apunta ahí `files_override` del cliente; el gump y el arte
 `Gumps` y `Art\Statics`. `Desinstalar.bat` lo deshace. El `.scp` de `sphere/` va en `items/custom` del server.
 
 Ocupados: animación 844; items 0x3400 y 0x3401. El cliente admite un solo `files_override`: otro instalable
-que cambie anim.mul o tiledata.mul tiene que partir de las mismas copias.
+que comparta `uoa-armas` suma sus líneas a la lista; este instalador y su desinstalador tocan solo las propias.
+Cada instalación parte de los originales, así que una segunda arma tiene que acumular sobre las copias.

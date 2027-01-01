@@ -70,8 +70,14 @@ foreach ($archivo in $manifiesto.files) {
     Copy-Item (Join-Path $aqui $archivo) $final -Force
 }
 
+# la lista es compartida: se cambian solo las lineas propias y las demas quedan
 $lista = Join-Path $destino 'uofiles_override.txt'
-[IO.File]::WriteAllLines($lista, [string[]]@($copias.Keys | Sort-Object | ForEach-Object { "$_=$($copias[$_])" }))
+$lineas = @()
+if (Test-Path $lista) {
+    $lineas = @([IO.File]::ReadAllLines($lista) | Where-Object { $_.Split('=')[0] -notin $copias.Keys })
+}
+$lineas += @($copias.Keys | Sort-Object | ForEach-Object { "$_=$($copias[$_])" })
+[IO.File]::WriteAllLines($lista, [string[]]$lineas)
 
 $valor = '"files_override": "' + $lista.Replace('\', '\\') + '"'
 foreach ($a in $ajustes) {
