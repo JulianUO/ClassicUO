@@ -1,0 +1,15 @@
+{
+  "name": "Lanza gemela",
+  "donor": {
+    "anim": 641,
+    "item": 3938,
+    "ground": [
+      3938,
+      3939
+    ],
+    "head_pixels": 12,
+    "gump_head_pixels": 40,
+    "head_length": 15
+  },
+  "mirror": 17
+}

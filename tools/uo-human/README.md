@@ -24,3 +24,13 @@ Necesita Python 3 y numpy. Nada del arte del juego se guarda en el repositorio.
 
 Coordenadas en píxeles desde el ancla del personaje. 3D: x costado, y arriba, z adelante. La orientación `d`
 es el personaje girado `-45·d` grados respecto de mirar a la cámara; `camera.matrix(d)` proyecta a (u, v).
+
+## Armas nuevas (preliminar)
+
+    python3 preview.py --uo "C:\Games\Ascension UO" --base base.json --out previas weapons/*.json
+
+Necesita además Pillow. Un arma de asta nueva toma las manos y el movimiento de una original (el molde) y
+cambia las puntas en las 35 acciones, en el gump y en el ítem del suelo. El diseño es un `.json` en
+`weapons/`: `head` es medio contorno de la punta (`[distancia desde el extremo, medio ancho]`, en píxeles de
+animación) o `mirror` para repetir la punta original; `tint` y `desaturate` cambian el metal. El sombreado
+sale de la punta original. Todavía no escribe archivos para instalar en el juego.
