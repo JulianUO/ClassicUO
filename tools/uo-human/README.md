@@ -41,17 +41,13 @@ Los originales no tienen la misma luz en cada orientación, y una pieza nueva ti
 sale siempre del arte original del molde, nunca de una luz calculada. `shading.py` compara, por orientación,
 el brillo de la punta nueva con el de la original.
 
-## Instalable
+## Entregar al juego
 
     python3 build.py weapons/lanza-gemela.json --uo "C:\Games\Ascension UO" --base base.json --out lanza-gemela
 
-El diseño necesita `slots` (body de animación y dos items libres), `tile_name` y `sphere`. La carpeta que sale
-se copia dentro del juego y se corre `Instalar.bat`: copia anim.mul, anim.idx y tiledata.mul a `uoa-armas`,
-les agrega el arma y apunta ahí `files_override` del cliente; el gump y el arte del suelo van sueltos en
-`Gumps` y `Art\Statics`. `Desinstalar.bat` lo deshace. El `.scp` de `sphere/` va en `items/custom` del server.
+La carpeta que sale (sin `sphere/`) va en `<carpeta UO>\uoa-custom\`. El cliente la lee al arrancar, sin
+parchear los `.mul` (formato en `docs/custom-content.md`, rama `claude/project-thread-0rv3gj`). El `.scp` de
+`sphere/` va en `items/custom` del server. El diseño necesita `slots` (body de animación y dos items libres),
+`tile_name` y `sphere`; `build.py` rechaza números que ya use otra carpeta de `uoa-custom`.
 
-Ocupados: animación 844; items 0x3400 y 0x3401. El cliente admite un solo `files_override`: otro instalable
-que comparta `uoa-armas` suma lo suyo: las copias se crean desde el juego solo si faltan, cada instalador
-escribe únicamente sus entradas, y al desinstalar las devuelve a como están en el juego; las copias y sus
-líneas se borran recién cuando `anim.idx` y `tiledata.mul` quedan iguales a los originales. Si los originales
-cambian, hay que borrar `uoa-armas` y reinstalar todo.
+Ocupados: animación 844; items 0x3400 y 0x3401.

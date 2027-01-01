@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: BSD-2-Clause
-"""Builds the install folder of a new weapon. It is copied inside the game folder and run with Instalar.bat.
+"""Builds a new weapon's folder for <game folder>/uoa-custom, which the client reads at start without
+patching any .mul (docs/custom-content.md). Also writes the server's script in sphere/.
 
     python3 build.py weapons/lanza-gemela.json --uo <game folder> --base base.json --out <folder>
 """
 import argparse
-import base64
+import glob
 import json
 import os
-import struct
 
 import numpy as np
 
@@ -15,24 +15,33 @@ import encode
 from uofiles import DIRECTIONS, PEOPLE_ACTIONS, UoFiles
 from weapon import Maker
 
-TILE_RECORD = 41
+def number(value):
+    return int(value, 0) if isinstance(value, str) else value
 
 
-def tile_offset(item):
-    return 512 * (4 + 32 * 30) + (item // 32) * (4 + 32 * TILE_RECORD) + 4 + (item % 32) * TILE_RECORD
+def taken(uo, own):
+    """Animation bodies and items that other uoa-custom manifests already use."""
+    bodies, items = set(), set()
+    root = os.path.join(uo.folder, "uoa-custom")
+    for path in glob.glob(os.path.join(root, "*.json")) + glob.glob(os.path.join(root, "*", "*.json")):
+        if os.path.basename(os.path.dirname(path)) == own:
+            continue
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                manifest = json.load(f)
+        except ValueError:
+            print(f"warning: cannot read {path}; its ids are not checked")
+            continue
+        bodies.update(number(a["body"]) for a in manifest.get("animations", []))
+        items.update(number(i["id"]) for i in manifest.get("items", []))
+    return bodies, items
 
 
-def tile_record(uo, source, anim, name):
-    """The donor item's tiledata with its own animation and name."""
-    off = tile_offset(source)
-    record = bytearray(bytes(uo._tiledata[off:off + TILE_RECORD]))
-    struct.pack_into("<H", record, 14, anim)
-    record[21:41] = name.encode("latin1")[:19].ljust(20, b"\0")
-    return bytes(record)
-
-
-def check_free(uo, slots):
+def check_free(uo, slots, own):
     anim = slots["anim"]
+    bodies, items = taken(uo, own)
+    if anim in bodies or items.intersection(slots["items"]):
+        raise SystemExit("another uoa-custom folder already uses that animation body or item")
     first = uo.first_entry(anim)
     entries = uo._aidx[first:first + 175]
     if ((entries[:, 0] >= 0) & (entries[:, 1] > 0)).any():
@@ -70,7 +79,7 @@ def main():
     with open(args.design) as f:
         design = json.load(f)
     slots, slug = design["slots"], os.path.splitext(os.path.basename(args.design))[0]
-    check_free(uo, slots)
+    check_free(uo, slots, slug)
     maker = Maker(uo, base, design)
 
     blocks = []
@@ -86,28 +95,23 @@ def main():
         with open(path, mode) as out:
             out.write(data)
 
-    files = []
-    write("anim.vd", encode.vd(blocks))
+    write(f"{slug}.vd", encode.vd(blocks))
+    gumps = []
     for gump_id in (50000 + slots["anim"], 60000 + slots["anim"]):       # male and female paperdoll
-        files.append(f"Gumps/{gump_id}.gump")
-        write(files[-1], encode.gump(maker.gump()))
-    tiles = []
+        gumps.append({"id": gump_id, "file": f"{gump_id}.gump"})
+        write(gumps[-1]["file"], encode.gump(maker.gump()))
+    items = []
     for item, source in zip(slots["items"], design["donor"]["ground"]):
-        files.append(f"Art/Statics/{item}.art")
-        write(files[-1], encode.art(maker.ground(source)))
-        tiles.append({"item": item, "offset": tile_offset(item),
-                      "data": base64.b64encode(tile_record(uo, source, slots["anim"], design["tile_name"])).decode()})
-    manifest = {"name": design["name"], "anim": slots["anim"], "files": files, "tiles": tiles}
-    write("manifest.json", json.dumps(manifest, indent=2).encode())
+        write(f"{item}.art", encode.art(maker.ground(source)))
+        items.append({"id": f"0x{item:04X}", "copy": f"0x{source:04X}", "name": design["tile_name"],
+                      "anim": slots["anim"], "art": f"{item}.art"})
+    manifest = {"animations": [{"body": slots["anim"], "vd": f"{slug}.vd"}], "items": items, "gumps": gumps}
+    write("manifest.json", (json.dumps(manifest, indent=2) + "\n").encode())
 
     write("sphere/" + design["sphere"]["file"], sphere_script(design, slots["items"]).encode("ascii"))
 
-    here = os.path.dirname(os.path.abspath(__file__))
-    for name in ("instalar.ps1", "Instalar.bat", "desinstalar.ps1", "Desinstalar.bat"):
-        with open(os.path.join(here, "install", name), newline="") as src:
-            write(name, src.read().replace("\r\n", "\n").replace("\n", "\r\n").encode("ascii"))
     print(f"{slug}: anim {slots['anim']}, items {[hex(i) for i in slots['items']]}, "
-          f"{sum(1 for b in blocks if b)} animation blocks, {len(files)} loose files -> {args.out}")
+          f"{sum(1 for b in blocks if b)} animation blocks, copy {args.out} (without sphere/) into uoa-custom")
 
 
 if __name__ == "__main__":
