@@ -165,6 +165,21 @@ namespace UoAnim
                             shade *= 1 - s.Shadow;
                         if (near > far)
                             shade *= 1 - s.Depth * (1 - Math.Clamp((z - far) / (near - far), 0f, 1f));
+                        if (s.Painted != null && part.Material != null && s.Painted.TryGetValue(part.Material, out var ramp))
+                        {
+                            float value = (color.X * 0.299f + color.Y * 0.587f + color.Z * 0.114f) * shade;
+                            var rest = wa * t.R0 + wb * t.R1 + wc * t.R2;
+                            if (s.Gloss > 0)
+                                value += s.Gloss * MathF.Pow(MathF.Max(0, Vector3.Dot(n, Vector3.Normalize(light + Vector3.UnitZ))), 14);
+                            value *= 1 + s.Grain * (Ramp.Grain(rest, s.GrainSize) - 0.5f) * 2;
+                            if (ramp.Measuring) ramp.See(value);
+                            else
+                            {
+                                var painted = ramp.At(value);
+                                color = new Vector4(painted, 1);
+                                shade = 1;
+                            }
+                        }
                         int r = ToByte(color.X * shade), g = ToByte(color.Y * shade), bl = ToByte(color.Z * shade);
                         if (s.Gray) r = g = bl = (r * 299 + g * 587 + bl * 114 + 500) / 1000;
                         rgb[at] = (r << 16) | (g << 8) | bl;
@@ -187,6 +202,7 @@ namespace UoAnim
                 {
                     int hits = 0, hidden = 0, r = 0, g = 0, b = 0;
                     float nearest = float.MinValue;
+                    int one = 0, best = int.MaxValue;
                     for (int v = 0; v < ss; v++)
                     {
                         for (int u = 0; u < ss; u++)
@@ -196,6 +212,8 @@ namespace UoAnim
                             if (p < 0) continue;
                             nearest = MathF.Max(nearest, depth[(y * ss + v) * W + x * ss + u]);
                             hits++;
+                            int off = Math.Abs(2 * u + 1 - ss) + Math.Abs(2 * v + 1 - ss);
+                            if (off < best) { best = off; one = p; }
                             r += (p >> 16) & 255; g += (p >> 8) & 255; b += p & 255;
                         }
                     }
@@ -203,7 +221,7 @@ namespace UoAnim
                     if (hits < needed) continue;
 
                     front[y * width + x] = nearest;
-                    drawn[y * width + x] = (((r + hits / 2) / hits) << 16) | (((g + hits / 2) / hits) << 8) | ((b + hits / 2) / hits);
+                    drawn[y * width + x] = s.Crisp ? one : (((r + hits / 2) / hits) << 16) | (((g + hits / 2) / hits) << 8) | ((b + hits / 2) / hits);
                     cropLeft = Math.Min(cropLeft, x); cropRight = Math.Max(cropRight, x);
                     cropTop = Math.Min(cropTop, y); cropBottom = Math.Max(cropBottom, y);
                 }

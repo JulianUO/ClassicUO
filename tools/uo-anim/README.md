@@ -57,6 +57,10 @@ Los nombres de las acciones son los de `UoFormat.cs`, iguales a los del cliente.
   "shadowLight": [0.25, 0.85, 0.45],// desde dónde cae esa sombra (espacio de cámara, como la luz)
   "depth": 0,                       // 0 a 1: oscurece el lado lejano frente al cercano
   "round": 0,                       // 0 a 1: oscurece el borde de cada forma para darle volumen
+  "ramps": null,                    // material -> colores "rrggbb" de oscuro a claro (de sprites originales): fija tonos y contraste
+  "grain": 0, "grainSize": 30,      // con ramps: grano fijo al modelo, y cuántas celdas entran en una unidad
+  "gloss": 0,                       // con ramps: brillo duro, como en los caparazones originales
+  "crisp": false,                   // cada píxel toma una sola muestra en vez del promedio (sin suavizado)
   "actions": {
     "WalkUnarmed": "walk",          // acción de UO -> nombre del clip
     "Die1": { "clip": "death", "frames": 6, "loop": false, "inPlace": false }

@@ -91,6 +91,21 @@ namespace UoAnim
         // Grayscale output, for items the server colours with a hue.
         public bool Gray { get; set; }
 
+        // Material name -> colours (hex, dark to light) taken from original sprites; see Ramps.cs.
+        public Dictionary<string, string[]> Ramps { get; set; }
+
+        // Speckle fixed to the model, as a share of the light, and how many cells a model unit has.
+        public float Grain { get; set; }
+        public float GrainSize { get; set; } = 30f;
+
+        // A small hard shine, as on the originals' shells: added to the light before the ramp is read.
+        public float Gloss { get; set; }
+
+        // A pixel takes the colour of one sample instead of the mean of all of them.
+        public bool Crisp { get; set; }
+
+        [JsonIgnore] public Dictionary<string, Ramp> Painted;
+
         // UO action name -> clip name, or an object with the clip and its sampling.
         public Dictionary<string, JsonElement> Actions { get; set; } = new();
 

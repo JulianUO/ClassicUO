@@ -30,6 +30,7 @@ namespace UoAnim
                 reference = blocks;
             }
 
+            Ramp.Prepare(model, s);
             var tone = s.Levels != null || s.Contrast > 0 ? Tone.Measure(model, s) : null;
             var front = Effects(over, kind);
             var back = Effects(under, kind);

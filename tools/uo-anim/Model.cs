@@ -21,7 +21,7 @@ namespace UoAnim
 
     public sealed class Part
     {
-        public string Name;
+        public string Name, Material;
         public bool Occluder;
         public Node Node;
         public int[] Indices;
@@ -38,6 +38,7 @@ namespace UoAnim
         public Vector3 P0, P1, P2, N0, N1, N2;
         public Vector2 T0, T1, T2;
         public Vector4 C0, C1, C2;
+        public Vector3 R0, R1, R2; // at rest
         public Part Part;
     }
 
@@ -81,6 +82,7 @@ namespace UoAnim
                     };
 
                     var material = prim.Material;
+                    part.Material = material?.Name;
                     var channel = material?.FindChannel("BaseColor");
                     if (channel.HasValue)
                     {
@@ -187,6 +189,7 @@ namespace UoAnim
                 {
                     int a = part.Indices[i], b = part.Indices[i + 1], c = part.Indices[i + 2];
                     var t = new Triangle { P0 = positions[a], P1 = positions[b], P2 = positions[c], Part = part };
+                    t.R0 = part.Positions[a]; t.R1 = part.Positions[b]; t.R2 = part.Positions[c];
                     if (normals != null) { t.N0 = normals[a]; t.N1 = normals[b]; t.N2 = normals[c]; }
                     else t.N0 = t.N1 = t.N2 = Vector3.Cross(t.P1 - t.P0, t.P2 - t.P0);
                     if (part.Uvs != null) { t.T0 = part.Uvs[a]; t.T1 = part.Uvs[b]; t.T2 = part.Uvs[c]; }
