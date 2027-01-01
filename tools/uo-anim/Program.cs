@@ -9,7 +9,7 @@ namespace UoAnim
 {
     internal static class Program
     {
-        private const string Usage = @"uoanim bake <spec.json> [-o body.vd] [--sheet out.png] [--action N] [--scale N]
+        private const string Usage = @"uoanim bake <spec.json> [-o body.vd] [--sheet out.png] [--action N] [--scale N] [--overlay fx.vd] [--underlay fx.vd]
 uoanim inspect <model.glb>
 uoanim info <body.vd>
 uoanim sheet <body.vd> -o out.png [--action N] [--scale N]
@@ -55,7 +55,8 @@ uoanim install <body.vd> --uo <UO folder> --body N --out <new folder> [--file an
                 case "bake":
                 {
                     var settings = Settings.Load(Input());
-                    var blocks = Baker.Bake(settings, Console.WriteLine);
+                    var blocks = Baker.Bake(settings, Console.WriteLine,
+                        options.GetValueOrDefault("overlay"), options.GetValueOrDefault("underlay"));
                     var output = options.GetValueOrDefault("o") ?? Path.ChangeExtension(Input(), ".vd");
                     UoFormat.WriteVd(output, settings.Kind, blocks);
                     Console.WriteLine("Wrote " + output);

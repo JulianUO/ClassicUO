@@ -10,7 +10,8 @@ namespace UoAnim
 {
     public static class Baker
     {
-        public static byte[][] Bake(Settings s, Action<string> log)
+        // over and under are .vd files of effects (fire, glows) drawn on top of the model and behind it.
+        public static byte[][] Bake(Settings s, Action<string> log, string over = null, string under = null)
         {
             var model = Model.Load(s.Model);
             SelectParts(model, s);
@@ -29,6 +30,8 @@ namespace UoAnim
                 reference = blocks;
             }
 
+            var front = Effects(over, kind);
+            var back = Effects(under, kind);
             var result = new byte[actions.Length * UoFormat.Directions][];
             var missing = new List<string>();
 
@@ -80,6 +83,13 @@ namespace UoAnim
                 {
                     var sprites = new Sprite[frames];
                     for (int f = 0; f < frames; f++) sprites[f] = Renderer.Render(poses[f], d, s, shifts[f]);
+                    var behind = Layer(back, a * UoFormat.Directions + d);
+                    var ahead = Layer(front, a * UoFormat.Directions + d);
+                    for (int f = 0; f < frames; f++)
+                    {
+                        if (f < behind.Length) sprites[f] = Sprite.Stack(behind[f], sprites[f]);
+                        if (f < ahead.Length) sprites[f] = Sprite.Stack(sprites[f], ahead[f]);
+                    }
                     var indexed = Palette.Index(sprites, out var palette);
                     result[a * UoFormat.Directions + d] = UoFormat.EncodeBlock(indexed, palette);
                 });
@@ -93,6 +103,28 @@ namespace UoAnim
                 throw new InvalidOperationException($"No action matched a clip. Clips: {string.Join(", ", model.Clips)}");
 
             return result;
+        }
+
+        private static byte[][] Effects(string path, BodyKind kind)
+        {
+            if (path == null) return null;
+            var (found, blocks) = UoFormat.ReadVd(path);
+            if (found != kind) throw new InvalidOperationException($"{path} is a {found} file, the spec is {kind}");
+            return blocks;
+        }
+
+        private static Sprite[] Layer(byte[][] effects, int slot)
+        {
+            if (effects?[slot] == null) return Array.Empty<Sprite>();
+            var block = UoFormat.DecodeBlock(effects[slot]);
+            return block.Frames.Select(f => new Sprite
+            {
+                Width = f.Width,
+                Height = f.Height,
+                CenterX = f.CenterX,
+                CenterY = f.CenterY,
+                Colors = f.Pixels.Select(p => p < 0 ? -1 : block.Palette[p] & 0x7FFF).ToArray()
+            }).ToArray();
         }
 
         private static int? ReferenceFrames(byte[][] reference, int action)

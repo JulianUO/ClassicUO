@@ -44,6 +44,7 @@ Los nombres de las acciones son los de `UoFormat.cs`, iguales a los del cliente.
   "occlude": ["Cuerpo"],            // tapan lo que queda detrás y no se dibujan
   "gray": false,                    // true: en grises, para colorear con hue
   "camera": { "elevation": 27, "pixelsPerUnit": 34, "yaw": 0, "anchorX": 0, "anchorY": 0 },
+  "soften": 0,                      // 0 a 1: suaviza cada píxel con sus vecinos (aspecto plano, como el arte de UO)
   "edge": 0.4,                      // brillo del borde de la silueta (1: sin borde)
   "creaseDepth": 0, "crease": 0.55, // líneas internas entre piezas superpuestas (0: sin)
   "actions": {
@@ -108,10 +109,17 @@ La luz es una aproximación a ojo.
 
 `models/skeletal_dragon/` arma un dragón esqueleto por código, como modelo con huesos y con las 17 acciones del dragón del juego (body 12). El aspecto sale de una imagen de referencia y los movimientos, del arte del juego.
 
+    dotnet run -- extract --uo <carpeta UO> --body 12 -o models/skeletal_dragon/d12.vd
     cd models/skeletal_dragon
     python3 build.py                 # skeletal_dragon.glb
+    python3 fire.py d12.vd           # fire_over.vd y fire_under.vd
     cd ../..
-    dotnet run -- bake models/skeletal_dragon/dragon.json -o dragon-esqueleto.vd
+    dotnet run -- bake models/skeletal_dragon/dragon.json -o dragon-esqueleto.vd \
+        --overlay models/skeletal_dragon/fire_over.vd --underlay models/skeletal_dragon/fire_under.vd
+
+El fuego de Cast no se modela: un fuego en 3D queda como un objeto sólido y desentona. `fire.py` recorta la llama del dragón del juego y la pone en la boca del esqueleto (en las vistas de espalda, la de costado girada y por detrás). `--overlay` y `--underlay` dibujan cualquier `.vd` de efectos delante o detrás del modelo. Esos dos archivos contienen arte del juego y no se suben al repositorio.
+
+El acabado copia al del juego, que es pintado y de poco contraste: luz casi pareja (`ambient` alto, `diffuse` bajo), `soften` y manchas en la textura.
 
 El que está en el juego es el body 104, que `Bodyconv.def` manda al body 13 de `anim2`. Para reemplazarlo en una copia:
 
@@ -120,8 +128,8 @@ El que está en el juego es el body 104, que `Bodyconv.def` manda al body 13 de 
 Archivos:
 
 - `joints_stand.py`, `poses.py`: marcas leídas a mano sobre el arte (pose de reposo y caminata).
-- `rig.py`: el esqueleto. `build.py`: huesos, cráneo, alas y fuego, y el GLB.
-- `motion.json`: los ángulos de cada cuadro. Lo escribe `fit.py`, que busca la pose que cubre los mismos píxeles que el dragón del juego en las 5 vistas. Solo hace falta para rehacer los movimientos; necesita numpy, gcc y el dragón extraído: `uoanim extract --uo <carpeta UO> --body 12 -o d12.vd`, después `python3 poses.py && python3 fit.py d12.vd`.
+- `rig.py`: el esqueleto. `build.py`: huesos, cráneo, alas, textura y el GLB.
+- `motion.json`: los ángulos de cada cuadro. Lo escribe `fit.py`, que busca la pose que cubre los mismos píxeles que el dragón del juego en las 5 vistas. Solo hace falta para rehacer los movimientos; necesita numpy, gcc y el dragón extraído: el mismo `d12.vd`, y `python3 poses.py && python3 fit.py d12.vd`.
 
 ## Granny3D y los modelos originales
 

@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace UoAnim
@@ -14,6 +15,34 @@ namespace UoAnim
     {
         public int Width, Height, CenterX, CenterY;
         public int[] Colors; // RGB555, or -1 where transparent
+
+        // Both pictures on one canvas, placed by their anchors, the top one covering the other.
+        public static Sprite Stack(Sprite bottom, Sprite top)
+        {
+            var layers = new[] { bottom, top };
+            int Left(Sprite s) => -s.CenterX;
+            int Top(Sprite s) => -s.Height - s.CenterY;
+            var drawn = layers.Where(s => s.Colors.Any(c => c >= 0)).ToArray();
+            if (drawn.Length == 0) return bottom;
+
+            int left = drawn.Min(Left), up = drawn.Min(Top);
+            var result = new Sprite
+            {
+                Width = drawn.Max(s => Left(s) + s.Width) - left,
+                Height = drawn.Max(s => Top(s) + s.Height) - up
+            };
+            result.CenterX = -left;
+            result.CenterY = -up - result.Height;
+            result.Colors = new int[result.Width * result.Height];
+            Array.Fill(result.Colors, -1);
+
+            foreach (var s in drawn)
+                for (int y = 0; y < s.Height; y++)
+                    for (int x = 0; x < s.Width; x++)
+                        if (s.Colors[y * s.Width + x] >= 0)
+                            result.Colors[(y + Top(s) - up) * result.Width + x + Left(s) - left] = s.Colors[y * s.Width + x];
+            return result;
+        }
     }
 
     public static class Renderer
@@ -176,6 +205,8 @@ namespace UoAnim
 
             bool Open(int x, int y) => x < 0 || y < 0 || x >= width || y >= height || !solid[y * width + x];
 
+            if (s.Soften > 0) drawn = Soften(drawn, width, height, Math.Min(s.Soften, 1f));
+
             bool Behind(int x, int y, float z) =>
                 s.CreaseDepth > 0 && !Open(x, y) && drawn[y * width + x] >= 0 && front[y * width + x] - z > s.CreaseDepth;
 
@@ -202,6 +233,39 @@ namespace UoAnim
             sprite.CenterX = -(left + cropLeft) + s.Camera.AnchorX;
             sprite.CenterY = -(top + cropTop + sprite.Height) + s.Camera.AnchorY;
             return sprite;
+        }
+
+        // Blends every drawn pixel with the drawn pixels around it, corners counting half.
+        private static int[] Soften(int[] drawn, int width, int height, float amount)
+        {
+            var result = (int[])drawn.Clone();
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    int p = drawn[y * width + x];
+                    if (p < 0) continue;
+
+                    float r = 0, g = 0, b = 0, total = 0;
+                    for (int j = -1; j <= 1; j++)
+                    {
+                        for (int i = -1; i <= 1; i++)
+                        {
+                            if ((i == 0 && j == 0) || x + i < 0 || y + j < 0 || x + i >= width || y + j >= height) continue;
+                            int q = drawn[(y + j) * width + x + i];
+                            if (q < 0) continue;
+                            float w = i == 0 || j == 0 ? 1f : 0.5f;
+                            r += w * ((q >> 16) & 255); g += w * ((q >> 8) & 255); b += w * (q & 255);
+                            total += w;
+                        }
+                    }
+                    if (total == 0) continue;
+
+                    int Mix(int own, float around) => (int)(own + (around / total - own) * amount + 0.5f);
+                    result[y * width + x] = (Mix((p >> 16) & 255, r) << 16) | (Mix((p >> 8) & 255, g) << 8) | Mix(p & 255, b);
+                }
+            }
+            return result;
         }
 
         private static byte Scale(int channel, float k) => (byte)Math.Clamp((channel & 255) * k + 0.5f, 0f, 255f);

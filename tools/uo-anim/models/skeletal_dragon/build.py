@@ -24,14 +24,14 @@ HERE = Path(__file__).parent
 PIXELS_PER_UNIT = 34.0  # joints are in UO pixels; uoanim draws one unit as this many
 
 MATERIALS = {
-    "bone": (0.92, 0.89, 0.78),
-    "bone_shade": (0.79, 0.75, 0.64),
-    "bone_old": (0.58, 0.53, 0.43),
-    "dark": (0.10, 0.08, 0.06),
-    "claw": (0.22, 0.19, 0.15),
-    "membrane": (0.43, 0.40, 0.34),
-    "membrane_shade": (0.31, 0.29, 0.24),
-    "vein": (0.22, 0.19, 0.15),
+    "bone": (0.74, 0.72, 0.62),
+    "bone_shade": (0.62, 0.60, 0.50),
+    "bone_old": (0.46, 0.44, 0.35),
+    "dark": (0.13, 0.11, 0.09),
+    "claw": (0.24, 0.21, 0.17),
+    "membrane": (0.33, 0.29, 0.24),
+    "membrane_shade": (0.255, 0.225, 0.19),
+    "vein": (0.20, 0.17, 0.145),
 }
 
 triangles = {name: [] for name in MATERIALS}  # lists of three (position, normal, uv, ((node, weight), ...))
@@ -476,7 +476,10 @@ def skull(head, snout):
 
 
 def grime(size=128):
-    """A tileable grey PNG of blotches, pits and cracks, laid over every bone and membrane."""
+    """A tileable PNG of blotches, brown stains, pits and cracks, laid over every bone and membrane.
+
+    The game's creatures are painted, not lit: the colour changes from pixel to pixel
+    much more than the light does."""
     rng = random.Random(7)
 
     def noise(cells):
@@ -493,50 +496,25 @@ def grime(size=128):
             return top * (1 - ty) + low * ty
         return at
 
-    broad, middle, fine = noise(5), noise(14), noise(48)
+    broad, middle, speck, stain = noise(5), noise(14), noise(40), noise(9)
     rows = bytearray()
     for y in range(size):
         rows.append(0)
         for x in range(size):
-            v = 0.50 * broad(x, y) + 0.32 * middle(x, y) + 0.18 * fine(x, y)
-            shade = 0.66 + 0.68 * v
+            v = 0.34 * broad(x, y) + 0.30 * middle(x, y) + 0.36 * speck(x, y)
+            shade = 0.57 + 0.86 * v
             if abs(middle(y, x) - 0.5) < 0.025:
-                shade *= 0.75  # crack
-            rows.append(max(0, min(255, int(shade * 255))))
+                shade *= 0.80  # crack
+            brown = max(0.0, min(1.0, (stain(x, y) - 0.50) * 3.5))
+            rows.extend(max(0, min(255, int(shade * (1 - brown * less) * 255))) for less in (0.02, 0.07, 0.16))
 
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 0, 0, 0, 0))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
 
 
-# ---- the fire of Cast -------------------------------------------------------
-
-def fire(snout, skull_at):
-    """Tongues of flame from the mouth, forward and down."""
-    rng = random.Random(3)
-    forward = unit(add(unit(sub(snout, skull_at)), (0.0, -0.22, 0.0)))
-    right = unit(cross((0.0, 1.0, 0.0), forward))
-    up = cross(forward, right)
-    mouth = add(snout, mul(forward, -2.0))
-    with on("skull"):
-        for i in range(40):
-            reach = rng.uniform(14, 52)
-            wide, high = rng.uniform(-1, 1), rng.uniform(-1, 1)
-            end = add(mouth, add(mul(forward, reach), add(mul(right, wide * reach * 0.17), mul(up, high * reach * 0.15))))
-            start = add(mouth, mul(forward, reach * rng.uniform(0.0, 0.35)))
-            material = "fire_core" if reach < 30 else "fire" if i % 3 else "fire_edge"
-            path = spline([start, add(mix(start, end, 0.55), mul(up, rng.uniform(-3, 4))), end], 5)
-            thick = rng.uniform(2.4, 4.6) + reach / 17
-            tube(path, [thick * math.sin(math.pi * (0.12 + 0.82 * k / (len(path) - 1))) for k in range(len(path))], material, 7)
-
-
-HIDDEN = 0.001  # a scale of nothing makes a matrix the reader cannot invert
-FIRE = {"fire_core": (1.0, 0.97, 0.62), "fire": (1.0, 0.72, 0.08), "fire_edge": (0.93, 0.36, 0.03)}
-# how big the fire is in each frame of Cast, as in the game's dragon
-FIRE_SIZE = [0, 0, 0, 0, 0, 0.2, 0.35, 0.6, 1.0, 1.0, 1.0, 0.95, 1.0, 0.45, 0.2]
-# how far the mouth opens, in degrees, frame by frame
 JAW = {"Stand": [4], "Walk": [4], "Die1": [10, 22, 30, 24], "Die2": [12, 18, 22, 20], "Attack1": [8, 24, 32, 14],
        "Attack2": [6, 14, 18, 12], "Attack3": [10, 20, 26, 22], "Stumble": [10, 22, 28, 16],
        "SlapGround": [14, 22, 26, 18, 8], "Cast": [4, 4, 6, 8, 12, 20, 26, 32, 36, 36, 36, 36, 34, 22, 10],
@@ -559,8 +537,8 @@ def quaternion(angles):
     return times((0, math.sin(y), 0, math.cos(y)), times((math.sin(p), 0, 0, math.cos(p)), (0, 0, math.sin(r), math.cos(r))))
 
 
-def write_glb(path, rest, body, flames, motion):
-    """body and flames: {material: triangles}; motion: action -> list of rig poses."""
+def write_glb(path, rest, body, motion):
+    """body: {material: triangles}; motion: action -> list of rig poses."""
     buffer = bytearray()
     views, accessors = [], []
     formats = {5126: "f", 5121: "B"}
@@ -581,20 +559,18 @@ def write_glb(path, rest, body, flames, motion):
         return len(accessors) - 1
 
     scaled = lambda p: mul(p, 1 / PIXELS_PER_UNIT)
-    materials = {**MATERIALS, **FIRE}
 
-    def primitive(name, tris, skinned, origin=(0.0, 0.0, 0.0)):
+    def primitive(name, tris):
         vertices = [v for t in tris for v in t]
-        attributes = {"POSITION": accessor([scaled(sub(v[0], origin)) for v in vertices], bounds=True),
+        attributes = {"POSITION": accessor([scaled(v[0]) for v in vertices], bounds=True),
                       "NORMAL": accessor([unit(v[1]) for v in vertices]),
                       "TEXCOORD_0": accessor([v[2] for v in vertices], "VEC2")}
-        if skinned:
-            four = [(list(v[3]) + [(NODES[0], 0.0)] * 4)[:4] for v in vertices]
-            attributes["JOINTS_0"] = accessor([[NODES.index(n) if w else 0 for n, w in f] for f in four], "VEC4", component=5121)
-            attributes["WEIGHTS_0"] = accessor([[w for _, w in f] for f in four], "VEC4")
-        return {"attributes": attributes, "material": list(materials).index(name)}
+        four = [(list(v[3]) + [(NODES[0], 0.0)] * 4)[:4] for v in vertices]
+        attributes["JOINTS_0"] = accessor([[NODES.index(n) if w else 0 for n, w in f] for f in four], "VEC4", component=5121)
+        attributes["WEIGHTS_0"] = accessor([[w for _, w in f] for f in four], "VEC4")
+        return {"attributes": attributes, "material": list(MATERIALS).index(name)}
 
-    # one node per joint of the rig, each at its offset from its parent; then the mesh and the fire
+    # one node per joint of the rig, each at its offset from its parent; then the mesh
     nodes = []
     for name, (parent, _) in rig.NODES.items():
         offset = rest[name] if parent is None else sub(rest[name], rest[parent])
@@ -604,12 +580,8 @@ def write_glb(path, rest, body, flames, motion):
             nodes[NODES.index(parent)].setdefault("children", []).append(index)
     inverse = [(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, *scaled(mul(rest[n], -1)), 1) for n in NODES]
 
-    meshes = [{"name": "dragon", "primitives": [primitive(n, t, True) for n, t in body.items() if t]},
-              {"name": "fire", "primitives": [primitive(n, t, False, rest["skull"]) for n, t in flames.items() if t]}]
+    meshes = [{"name": "dragon", "primitives": [primitive(n, t) for n, t in body.items() if t]}]
     nodes.append({"name": "dragon", "mesh": 0, "skin": 0})
-    nodes.append({"name": "fire", "mesh": 1, "scale": [HIDDEN] * 3})
-    fire_node = len(nodes) - 1
-    nodes[NODES.index("skull")].setdefault("children", []).append(fire_node)
 
     animations = []
     for action, frames in motion.items():
@@ -628,8 +600,6 @@ def write_glb(path, rest, body, flames, motion):
             if any(name in pose for pose in frames):
                 track(index, "rotation", [quaternion(pose.get(name, (0, 0, 0))) for pose in frames], "VEC4")
         track(0, "translation", [scaled(add(rest["hips"], pose.get("root", (0, 0, 0)))) for pose in frames])
-        grown = FIRE_SIZE if action == "Cast" else [0]
-        track(fire_node, "scale", [(max(grown[k % len(grown)], HIDDEN),) * 3 for k in range(len(frames))])
         animations.append({"name": action, "samplers": samplers, "channels": channels})
 
     skin = {"joints": list(range(len(NODES))), "inverseBindMatrices": accessor(inverse, "MAT4")}
@@ -645,8 +615,7 @@ def write_glb(path, rest, body, flames, motion):
         "images": [{"bufferView": len(views) - 1, "mimeType": "image/png"}],
         "textures": [{"source": 0}],
         "materials": [{"name": n, "pbrMetallicRoughness": {"baseColorFactor": [*c, 1.0], "metallicFactor": 0.0,
-                                                           **({"baseColorTexture": {"index": 0}} if n in MATERIALS else {})}}
-                      for n, c in materials.items()],
+                                                           "baseColorTexture": {"index": 0}}} for n, c in MATERIALS.items()],
         "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(buffer)}],
     }
     text = json.dumps(gltf, separators=(",", ":")).encode()
@@ -660,13 +629,10 @@ def write_glb(path, rest, body, flames, motion):
 def main():
     _, stand = poses.stands()
     rest = rig.rest_positions(stand)
-    triangles.update({name: [] for name in FIRE})
     build({k: tuple(v) for k, v in stand.items()}, rest)
     body = {name: list(triangles[name]) for name in MATERIALS}
-    fire(tuple(stand["snout"]), tuple(stand["skull"]))
-    flames = {name: triangles[name] for name in FIRE}
     motion = json.loads((HERE / "motion.json").read_text())
-    write_glb(HERE / "skeletal_dragon.glb", rest, body, flames, motion)
+    write_glb(HERE / "skeletal_dragon.glb", rest, body, motion)
     print("Wrote skeletal_dragon.glb:", ", ".join(f"{k} {len(v)}" for k, v in motion.items()))
 
 

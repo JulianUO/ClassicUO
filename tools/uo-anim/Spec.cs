@@ -64,6 +64,10 @@ namespace UoAnim
         public float CreaseDepth { get; set; }
         public float Crease { get; set; } = 0.55f;
 
+        // How much each pixel inside the silhouette takes of its neighbours, 0 to 1: the soft,
+        // flat look of the original sprites instead of the crisp facets of a low-polygon render.
+        public float Soften { get; set; }
+
         // Grayscale output, for items the server colours with a hue.
         public bool Gray { get; set; }
 
