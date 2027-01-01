@@ -2,7 +2,7 @@
 
     python3 pipeline/run.py creatures/<nombre>
 
-Cada criatura es una carpeta. El comando escribe todo en `creatures/<nombre>/build/`: el `.vd` con las acciones en las 8 orientaciones, vistas previas (`walk.png`, `stand.png`, `cast.png`), un instalador y `report.txt` con los hashes. La misma carpeta da siempre los mismos bytes.
+Cada criatura es una carpeta. El comando escribe todo en `creatures/<nombre>/build/`: el `.vd` con las acciones en las 8 orientaciones, vistas previas (`walk.png`, `stand.png`, `cast.png`), la entrega y `report.txt` con los hashes. La misma carpeta da siempre los mismos bytes.
 
 Necesita Python 3 y el SDK de .NET 10. No usa paquetes de Python.
 
@@ -73,8 +73,8 @@ Una familia (`families/<nombre>.json`) es un esqueleto con sus movimientos. Hay 
 
 ## Monturas
 
-Una criatura con `"mount": {"item": "0x3402", "name": "..."}` en `creature.json` sale además como paquete en `build/instalar/`: el instalador agrega la animación y el ítem a copias de `anim.mul`, `anim.idx` y `tiledata.mul` en `<UO>\uoa-armas` (los archivos del juego no se tocan) y trae el script de Sphere. El cliente no necesita cambios: un ítem de montura que no está en su tabla usa como body el `AnimID` de tiledata. `creatures/caballo-esqueleto/` es el ejemplo.
+Una criatura con `"mount": {"item": "0x3402", "name": "..."}` en `creature.json` sale además como `build/uoa-custom/<nombre>/` (el `.vd` y el manifiesto que agrega la animación y el ítem, ver `docs/custom-content.md`) y `build/sphere/<slug>.scp` (las stats salen del `sphere.scp` de la carpeta, o de `mount_sphere.scp`). El flujo completo, desde la imagen de referencia, está en [`tools/flujos/montura.md`](../../flujos/montura.md). `creatures/caballo-esqueleto/` es el ejemplo.
 
-## Instalar
+## Instalar (monstruos)
 
 `build/instalar/` se copia dentro de la carpeta del juego y se corre `Instalar.bat`: deja la copia modificada en `listo/` y el respaldo en `originales/`, sin tocar los archivos del juego.

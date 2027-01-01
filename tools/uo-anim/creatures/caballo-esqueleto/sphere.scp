@@ -1,0 +1,56 @@
+// {label}: generado por tools/uo-anim/pipeline/mount.py
+// En el juego: .add {chardef}   (como GM, doble clic para montarlo)
+
+[ITEMDEF 0{item:x}]
+DEFNAME={itemdef}
+NAME={label}
+TYPE=t_eq_horse
+LAYER=layer_horse
+TDATA3={chardef}
+WEIGHT=0
+
+[CHARDEF 0{body:x}]
+DEFNAME={chardef}
+NAME={label}
+ICON=i_pet_skeletalmount
+SOUND=snd_monster_skletn1
+CAN=MT_WALK|MT_RUN
+DAM=8,13
+ARMOR=50
+DESIRES=r_graveyards,t_coin,t_gold
+AVERSIONS=r_civilization,e_carnivores3
+FOODTYPE=t_meat_raw
+MAXFOOD=35
+RESOURCES=1 i_ribs_raw, 2 i_hide
+TAG.Barding.Diff=49.1
+FOLLOWERSLOTS=1
+DAMCOLD=50
+TAG.SlayerGroup=UNDEAD
+TEVENTS=e_horses
+CATEGORY=Mounts
+SUBSECTION=Wild
+DESCRIPTION={label}
+
+ON=@Create
+   NPC=brain_animal
+   FAME={1500 1999}
+   KARMA={-1500 -1999}
+   STR={91 100}
+   MAXHITS={41 50}
+   DEX={46 60}
+   MAXSTAM={46 60}
+   INT={46 55}
+   MAXMANA={46 55}
+   MAGICRESISTANCE={95.0 100.0}
+   TACTICS={45.0 55.0}
+   WRESTLING={70.0 80.0}
+   RESPHYSICAL={0 10}
+   RESCOLD={90 95}
+   RESENERGY={10 15}
+   RESFIRE=0
+   RESPOISON=100
+
+[DEFNAME mount_items_{slug}]
+mount_0x{body:x} {itemdef}
+
+[EOF]

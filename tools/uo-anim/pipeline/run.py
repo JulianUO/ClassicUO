@@ -147,12 +147,12 @@ def main():
     for preview, action in family.get("previews", {"walk": 0, "stand": 1, "cast": 12}).items():
         uoanim("sheet", output, "-o", build / f"{preview}.png", "--action", action, "--scale", 2)
 
-    print("5/5  Installer")
+    print("5/5  Delivery")
     body = creature["body"]
     if creature["mount"]:
         if kind != "animal" or body is None or not 200 <= body < 400:
             raise SystemExit("creature.json: a mount needs an animal family and a \"body\" from 200 to 399")
-        mount.package(build / "instalar", output, name, body, creature["mount"])
+        mount.package(build, output, folder, name, body, creature["mount"])
     elif kind == "monster" and body is not None and 0 <= body < 200:
         package = build / "instalar"
         package.mkdir(exist_ok=True)

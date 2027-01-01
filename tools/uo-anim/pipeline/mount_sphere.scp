@@ -1,0 +1,49 @@
+// {label}: generado por tools/uo-anim/pipeline/mount.py
+// En el juego: .add {chardef}   (como GM, doble clic para montarlo)
+
+[ITEMDEF 0{item:x}]
+DEFNAME={itemdef}
+NAME={label}
+TYPE=t_eq_horse
+LAYER=layer_horse
+TDATA3={chardef}
+WEIGHT=0
+
+[CHARDEF 0{body:x}]
+DEFNAME={chardef}
+NAME={label}
+CAN=MT_WALK|MT_RUN
+DAM=8,13
+ARMOR=50
+FOODTYPE=t_fruit,t_crops,t_grain,t_grass
+MAXFOOD=35
+TAG.Barding.Diff=49.1
+FOLLOWERSLOTS=1
+TEVENTS=e_horses
+CATEGORY=Mounts
+SUBSECTION=Wild
+DESCRIPTION={label}
+
+ON=@Create
+   NPC=brain_animal
+   FAME=0
+   KARMA=0
+   STR={91 100}
+   MAXHITS={41 50}
+   DEX={46 60}
+   MAXSTAM={46 60}
+   INT={46 55}
+   MAXMANA={46 55}
+   MAGICRESISTANCE={95.0 100.0}
+   TACTICS={45.0 55.0}
+   WRESTLING={70.0 80.0}
+   RESPHYSICAL={0 10}
+   RESCOLD={10 15}
+   RESENERGY={10 15}
+   RESFIRE=0
+   RESPOISON={10 15}
+
+[DEFNAME mount_items_{slug}]
+mount_0x{body:x} {itemdef}
+
+[EOF]

@@ -2,6 +2,7 @@
   "rig": "../../models/skeletal_horse",
   "motion": "../../models/skeletal_horse/motion.json",
   "type": "animal",
+  "original": 200,
   "shift": [-1, 0, 0],
   "finish": {"edge": 0.18, "crease": 0.52, "soften": 0.45, "shadow": 0.25, "depth": 0.15, "levels": [30, 108, 180]},
   "previews": {"walk": 0, "run": 1, "stand": 2},
