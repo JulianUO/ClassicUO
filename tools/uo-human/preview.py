@@ -10,6 +10,7 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw
 
+import design as designs
 from uofiles import PEOPLE_ACTIONS, UoFiles
 from weapon import Maker
 
@@ -134,8 +135,7 @@ def main():
         base = json.load(f)
     makers = []
     for path in args.designs:
-        with open(path) as f:
-            makers.append(Maker(uo, base, json.load(f)))
+        makers.append(Maker(uo, base, designs.load(path)))
     os.makedirs(args.out, exist_ok=True)
     poses_sheet(uo, makers, os.path.join(args.out, "equipada.png"))
     paperdoll(uo, makers, os.path.join(args.out, "gump.png"))

@@ -113,7 +113,7 @@ def metal(color, design):
     return np.clip(color * np.array(design.get("tint", [1, 1, 1])), 8, 255).astype(np.uint8)
 
 
-def paint(donor, line, design, length_scale, width_scale, colors, visible_everywhere=False, ends=("tip", "butt")):
+def paint(donor, line, design, length_scale, width_scale, colors, visible_everywhere=False):
     """donor: RGBA with the axis `line`. Returns a new RGBA of the same size."""
     skin = HeadSkin(donor, line, design["donor"]["head_length"] * length_scale)
     h, w = donor.shape[:2]
@@ -130,7 +130,7 @@ def paint(donor, line, design, length_scale, width_scale, colors, visible_everyw
     poly = [tuple(p) for p in half] + [(u, -v) for u, v in half[::-1]]
     offsets = (np.arange(SAMPLES) + 0.5) / SAMPLES - 0.5
 
-    for end in ends:
+    for end in design.get("ends", ("tip", "butt")):
         from_end = t if end == "tip" else line.length - t
         zone = (from_end < head_length) & (from_end > -PAD) & (np.abs(s) < 14 * max(width_scale, 1))
         out[zone & (from_end < head_length - 0.5)] = 0

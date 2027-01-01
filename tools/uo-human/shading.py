@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image
 
 import camera
+import design as designs
 from uofiles import DIRECTIONS, PEOPLE_ACTIONS, UoFiles
 from weapon import Maker, fit_line
 
@@ -44,6 +45,24 @@ def crop(frame, centre, size=28):
     return cell
 
 
+def report(uo, base, maker):
+    """Prints, per facing, the brightness of the original tip and of each new head."""
+    length = maker.design["donor"]["head_length"]
+    ends = ("butt",) if maker.design.get("mirror") else tuple(maker.design.get("ends", ("tip", "butt")))
+    values = [{key: [] for key in ("original",) + ends} for _ in range(DIRECTIONS)]
+    for a, action in enumerate(PEOPLE_ACTIONS):
+        for d in range(DIRECTIONS):
+            for i, old in enumerate(uo.block(maker.anim, a, d)):
+                pose = base["actions"][action][i]
+                new = maker.frame(action, i, d, old)
+                values[d]["original"].extend(head_luma(pose, d, old, "tip", length))
+                for end in ends:
+                    values[d][end].extend(head_luma(pose, d, new, end, length))
+    print("brightness mean/p90 per facing")
+    for d, by_key in enumerate(values):
+        print(f"  {d}: " + "   ".join(f"{k} {np.mean(v):.0f}/{np.percentile(v, 90):.0f}" for k, v in by_key.items()))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("design")
@@ -54,23 +73,9 @@ def main():
     uo = UoFiles(args.uo)
     with open(args.base) as f:
         base = json.load(f)
-    with open(args.design) as f:
-        design = json.load(f)
+    design = designs.load(args.design)
     maker = Maker(uo, base, design)
-    length = design["donor"]["head_length"]
-
-    values = [([], []) for _ in range(DIRECTIONS)]
-    for a, action in enumerate(PEOPLE_ACTIONS):
-        for d in range(DIRECTIONS):
-            for i, old in enumerate(uo.block(maker.anim, a, d)):
-                pose = base["actions"][action][i]
-                new = maker.frame(action, i, d, old)
-                values[d][0].extend(head_luma(pose, d, old, "tip", length))
-                values[d][1].extend(head_luma(pose, d, new, "butt", length))
-    print("facing  original mean/p90   new mean/p90")
-    for d, (old, new) in enumerate(values):
-        print(f"{d:6d}  {np.mean(old):6.1f} / {np.percentile(old, 90):5.1f}     "
-              f"{np.mean(new):6.1f} / {np.percentile(new, 90):5.1f}")
+    report(uo, base, maker)
 
     if args.out:
         rows = []
