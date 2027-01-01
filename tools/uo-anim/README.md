@@ -52,6 +52,10 @@ Los nombres de las acciones son los de `UoFormat.cs`, iguales a los del cliente.
   "contrast": 0,                    // tope de contraste entre 0 y 255, medido con el modelo parado (0: sin tope)
   "edge": 0.4,                      // brillo del borde de la silueta (1: sin borde)
   "creaseDepth": 0, "crease": 0.55, // líneas internas entre piezas superpuestas (0: sin)
+  "shadow": 0,                      // 0 a 1: sombra propia (lo que queda bajo un ala o la panza)
+  "shadowLight": [0.25, 0.85, 0.45],// desde dónde cae esa sombra (espacio de cámara, como la luz)
+  "depth": 0,                       // 0 a 1: oscurece el lado lejano frente al cercano
+  "round": 0,                       // 0 a 1: oscurece el borde de cada forma para darle volumen
   "actions": {
     "WalkUnarmed": "walk",          // acción de UO -> nombre del clip
     "Die1": { "clip": "death", "frames": 6, "loop": false, "inPlace": false }

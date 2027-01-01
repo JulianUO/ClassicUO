@@ -54,6 +54,19 @@ No está probada con un modelo de un generador de verdad: se probó con el drag�
 
 `style_uo.json` es el acabado: pintado y suave, sin aspecto de 3D de pocos polígonos, con negros marcados y algunas luces. El negro puro y el blanco puro están prohibidos (`uoanim` no los dibuja). Tiene además un tope de contraste (`contrast`) para que un modelo con luces horneadas no se despegue del resto del juego. El fuego es la llama del dragón del juego.
 
+### Sombras de volumen
+
+Las animaciones originales tienen zonas en sombra que un render parejo no tiene. Medido sobre el dragón del juego (cuerpos 12 y 59) en las 5 orientaciones: la luz viene de cerca de la cámara y un poco de arriba (no de arriba a la izquierda), el lado lejano es cerca de 15 % más oscuro, cada forma se apaga hacia su borde y lo que queda bajo un ala o la panza está en sombra. `style_uo.json` lo reproduce con cuatro valores, que sirven para cualquier criatura y para los wearables:
+
+| Valor | Qué hace | En el estilo |
+|---|---|---|
+| `light.direction` | Luz principal, casi de frente | `[-0.3, 0.6, 0.72]` |
+| `shadow` + `shadowLight` | Sombra que una parte tira sobre otra | `0.4`, desde `[0.1, 0.8, 0.6]` |
+| `depth` | Oscurece lo lejano | `0.3` |
+| `round` | Oscurece los 2 píxeles pegados al borde | `0.2` |
+
+Es todo determinista. En un wearable el cuerpo (`occluder`) también tira sombra sobre la prenda.
+
 ## Familias
 
 Una familia (`families/<nombre>.json`) es un esqueleto con sus movimientos. Hoy hay una: `dragon`, las 17 acciones del body 12. Sirve para dragones y bestias de cuatro patas con cuello y cola, con o sin alas. Los humanoides necesitan su propia familia (pendiente, junto con los wearables).

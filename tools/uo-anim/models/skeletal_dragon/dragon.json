@@ -9,7 +9,12 @@
   "crease": 0.52,
   // Painted like the sprites of the game: each pixel softened towards its neighbours, with real darks.
   "soften": 0.45,
-  "light": { "direction": [-0.55, 0.65, 0.5], "ambient": 0.68, "diffuse": 0.5 },
+  "light": { "direction": [-0.3, 0.6, 0.72], "ambient": 0.72, "diffuse": 0.54 },
+  // Shaded areas like those of the game's dragon (see pipeline/style_uo.json).
+  "shadow": 0.4,
+  "shadowLight": [0.1, 0.8, 0.6],
+  "depth": 0.3,
+  "round": 0.2,
   "actions": {
     "Walk": { "frames": 10, "loop": false, "inPlace": false },
     "Stand": { "frames": 1, "loop": false, "inPlace": false },
