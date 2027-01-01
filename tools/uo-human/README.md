@@ -43,6 +43,14 @@ Los originales no tienen la misma luz en cada orientación, y una pieza nueva ti
 sale siempre del arte original del molde, nunca de una luz calculada. `shading.py` compara, por orientación,
 el brillo de la punta nueva con el de la original.
 
+## Armaduras (solo la muestra)
+
+    python3 armor.py --uo "C:\Games\Ascension UO" --base base.json --out muestra.png
+
+Quitina, nómade, Rohan y Mordor parados, al lado del platemail original. Cada pieza es el arte de una prenda
+original con otro color, más detalles chicos pintados. Falta: las 35 acciones, los gumps, los ítems y el
+`.scp` (después de la aprobación de la muestra).
+
 ## Entregar al juego
 
     python3 build.py weapons/lanza-gemela.json --uo "C:\Games\Ascension UO" --base base.json --out lanza-gemela
