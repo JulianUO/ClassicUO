@@ -1,7 +1,9 @@
 {
-  // The skeletal dragon of the reference picture, built by code (model.py). It replaces body 104,
-  // which is body 13 of anim2. "uo" lets the fire be taken from the game's dragon.
-  "body": 13,
-  "file": "anim2",
+  // The skeletal dragon of the reference picture, built by code (model.py). It replaces body 104.
+  // It is held against the game's dragon (body 12), whose fire it breathes.
+  "body": 104,
+  "like": 12,
+  // Bone reads lighter than the dragon's scales: the approved brightness.
+  "levels": [36, 84, 144],
   "uo": "C:\\Games\\Ascension UO"
 }

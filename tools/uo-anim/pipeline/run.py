@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """From a creature's 3D model to its UO animation, in one command:
 
-    python3 pipeline/run.py <creature folder>
+    python3 pipeline/run.py <creature folder> [--stand] [--uo <game folder>]
+
+--stand bakes only the standing pose and build/compare.png, to be approved before the rest.
+--uo overrides creature.json's "uo" (where the original to compare with and the fire come from).
 
 The folder holds creature.json, the model (a static .glb, standing, as made from
 the picture) and, once checked by hand, marks.json. Everything else is written to
@@ -23,10 +26,12 @@ sys.path.insert(0, str(PIPELINE))
 
 import glb
 import marks as marks_page
+import original as game
 import rigging
 
 SETTINGS = {"model": "model.glb", "family": "dragon", "turn": 0, "height": None, "without": [], "pose": None,
-            "body": None, "file": "anim2", "uo": None, "fireArt": None, "fire": True, "style": "uo"}
+            "body": None, "uo": None, "fireArt": None, "fire": True, "style": "uo",
+            "like": None, "likeFile": "anim", "original": None, "levels": None, "finish": {}}
 
 
 def commented_json(path):
@@ -50,9 +55,19 @@ def uoanim(*args):
 
 
 def main():
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    stand_only = "--stand" in args
+    args = [a for a in args if a != "--stand"]
+    uo = None
+    if "--uo" in args:
+        at = args.index("--uo")
+        uo = args[at + 1] if at + 1 < len(args) else None
+        del args[at:at + 2]
+        if uo is None:
+            raise SystemExit(__doc__)
+    if len(args) != 1:
         raise SystemExit(__doc__)
-    folder = Path(sys.argv[1]).resolve()
+    folder = Path(args[0]).resolve()
     build = folder / "build"
     build.mkdir(parents=True, exist_ok=True)
     given = commented_json(folder / "creature.json")
@@ -120,20 +135,43 @@ def main():
     for action, posed in frames.items():
         tracks = rigging.tracks(rig, posed)
         clips[action] = {i: (r, [unit(t) for t in moved] if moved else None) for i, (r, moved) in tracks.items()}
-    glb.write(build / "rigged.glb", primitives, look, [(n, parent, unit(at)) for n, parent, at in bones], clips)
+    # a run with --stand keeps its own files, so that it leaves a finished build alone
+    stem = "stand" if stand_only else "rigged"
+    if stand_only:
+        clips = {"Stand": clips["Stand"]}
+    glb.write(build / f"{stem}.glb", primitives, look, [(n, parent, unit(at)) for n, parent, at in bones], clips)
 
     print("4/5  Sprites")
-    style = commented_json(PIPELINE / f"style_{creature['style']}.json")
-    spec = {"type": "monster", "model": "rigged.glb", **style,
-            "actions": {a: {"frames": n, "loop": False, "inPlace": False} for a, n in family["actions"].items()}}
-    (build / "spec.json").write_text(json.dumps(spec, indent=1) + "\n")
-    output = build / f"{name}.vd"
+    uo = uo or creature["uo"]
+    uo = uo if uo and Path(uo).is_dir() else None
+    like = creature["like"] if creature["like"] is not None else creature["body"]
+    held = folder / creature["original"] if creature["original"] else None
+    if held and not held.exists():
+        raise SystemExit(f"creature.json: there is no {creature['original']}")
+    if not held and like is not None:
+        held = build / f"original-{creature['likeFile']}-{like}.vd"
+        if not held.exists() and uo:
+            uoanim("extract", "--uo", uo, "--body", like, "--file", creature["likeFile"], "-o", held)
+        held = held if held.exists() else None
+    previews = family.get("previews", {"walk": 0, "stand": 1, "cast": 12})
+    finish = {**commented_json(PIPELINE / f"style_{creature['style']}.json"), **family.get("finish", {})}
+    if held and "levels" not in family.get("finish", {}):
+        finish["levels"] = game.levels(held, previews["stand"])  # as bright as the one it is held against
+    finish.update(creature["finish"])
+    if creature["levels"]:
+        finish["levels"] = creature["levels"]
+    actions = {"Stand": family["actions"]["Stand"]} if stand_only else family["actions"]
+    spec = {"type": family.get("type", "monster"), "model": f"{stem}.glb", **finish,
+            "actions": {a: {"frames": n, "loop": False, "inPlace": False} for a, n in actions.items()}}
+    spec_file = build / ("stand.json" if stand_only else "spec.json")
+    spec_file.write_text(json.dumps(spec, indent=1) + "\n")
+    output = build / (f"{name}-stand.vd" if stand_only else f"{name}.vd")
     effects = []
-    fire = family.get("fire") if creature["fire"] else None
+    fire = family.get("fire") if creature["fire"] and not stand_only else None
     if fire:
         art = folder / creature["fireArt"] if creature["fireArt"] else build / f"body{fire['fromBody']}.vd"
-        if not art.exists() and creature["uo"]:
-            uoanim("extract", "--uo", creature["uo"], "--body", fire["fromBody"], "-o", art)
+        if not art.exists() and uo:
+            uoanim("extract", "--uo", uo, "--body", fire["fromBody"], "-o", art)
         if art.exists():
             sys.path.insert(0, str(TOOL / "models" / "skeletal_dragon"))
             import fire as flame
@@ -141,26 +179,27 @@ def main():
             effects = ["--overlay", build / "fire_over.vd", "--underlay", build / "fire_under.vd"]
         else:
             print(f"     No fire: give \"uo\" (the game folder) or \"fireArt\" (body {fire['fromBody']} as .vd) in creature.json")
-    uoanim("bake", build / "spec.json", "-o", output, *effects)
-    actions = list(family["actions"])
-    for preview, action in (("walk", 0), ("stand", 1), ("cast", 12)):
-        if preview != "cast" or "Cast" in actions:
-            uoanim("sheet", output, "-o", build / f"{preview}.png", "--action", action, "--scale", 2)
+    uoanim("bake", spec_file, "-o", output, *effects)
+    game.compare(output, previews["stand"], build / "compare.png", held)
+    print(f"     {build / 'compare.png'}: " + ("the original, the new one, and the new one under the original's outline"
+                                              if held else "the new one alone: give \"uo\" or \"original\" to set it beside the game's"))
+    print(f"     brightness {game.levels(output, previews['stand'])}" + (f", the original {game.levels(held, previews['stand'])}" if held else ""))
+    if stand_only:
+        print("\nOnce the standing pose is approved, run again without --stand.")
+        return
+    for preview, action in previews.items():
+        uoanim("sheet", output, "-o", build / f"{preview}.png", "--action", action, "--scale", 2)
 
-    print("5/5  Installer")
+    print("5/5  Package for uoa-custom")
     body = creature["body"]
-    if body is not None and 0 <= body < 200:
-        package = build / "instalar"
-        package.mkdir(exist_ok=True)
-        shutil.copyfile(output, package / f"{name}.vd")
-        script = (PIPELINE / "instalar.ps1.in").read_text(encoding="utf-8")
-        for key, value in (("{NAME}", name), ("{BODY}", str(body)), ("{FILE}", creature["file"])):
-            script = script.replace(key, value)
-        (package / "instalar.ps1").write_text(script, encoding="utf-8-sig", newline="\r\n")
-        (package / "Instalar.bat").write_text('@echo off\npowershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0instalar.ps1"\npause\n',
-                                              encoding="ascii", newline="\r\n")
+    if body is None:
+        print("     No package: give \"body\" in creature.json")
     else:
-        print("     No installer: give a monster \"body\" below 200 in creature.json")
+        package = build / "uoa-custom" / name
+        package.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(output, package / f"{name}.vd")
+        manifest = {"animations": [{"body": body, "vd": f"{name}.vd"}]}
+        (package / "manifest.json").write_text(json.dumps(manifest) + "\n")
 
     report = [f"{'checked' if checked else 'GUESSED'} joints", f"model  {digest(model)}  {model.name}"]
     if checked:
