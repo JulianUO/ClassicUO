@@ -31,10 +31,10 @@ namespace ClassicUO.Renderer.Animations
         private ref AnimationDirection GetSprite(int body, int action, int dir)
         {
             if (_cache == null)
-                _cache = new AnimationDirection[Math.Max(body + 1, MAX_ANIMATIONS_DATA_INDEX_COUNT)][][];
+                _cache = new AnimationDirection[Math.Max(body, MAX_ANIMATIONS_DATA_INDEX_COUNT)][][];
 
             if (body >= _cache.Length)
-                Array.Resize(ref _cache, body + 1);
+                Array.Resize(ref _cache, body);
 
             if (_cache[body] == null)
                 _cache[body] = new AnimationDirection[AnimationsLoader.MAX_ACTIONS][];
