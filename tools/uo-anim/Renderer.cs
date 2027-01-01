@@ -107,6 +107,8 @@ namespace UoAnim
             Array.Fill(rgb, Nothing);
 
             var light = Vector3.Normalize(new Vector3(s.Light.Direction[0], s.Light.Direction[1], s.Light.Direction[2]));
+            var shadows = s.Shadow > 0 ? ShadowMap.Build(view, ppu, s.ShadowLight) : null;
+            var (far, near) = s.Depth > 0 ? DepthRange(triangles, view) : (0f, 0f);
 
             for (int i = 0; i < triangles.Count; i++)
             {
@@ -159,6 +161,10 @@ namespace UoAnim
                         if (n.Z < 0) n = -n;
 
                         float shade = s.Light.Ambient + s.Light.Diffuse * MathF.Max(0, Vector3.Dot(n, light));
+                        if (shadows != null && shadows.Covers(left + px / ss, top + py / ss, z))
+                            shade *= 1 - s.Shadow;
+                        if (near > far)
+                            shade *= 1 - s.Depth * (1 - Math.Clamp((z - far) / (near - far), 0f, 1f));
                         int r = ToByte(color.X * shade), g = ToByte(color.Y * shade), bl = ToByte(color.Z * shade);
                         if (s.Gray) r = g = bl = (r * 299 + g * 587 + bl * 114 + 500) / 1000;
                         rgb[at] = (r << 16) | (g << 8) | bl;
@@ -212,6 +218,31 @@ namespace UoAnim
             bool Behind(int x, int y, float z) =>
                 s.CreaseDepth > 0 && !Open(x, y) && drawn[y * width + x] >= 0 && front[y * width + x] - z > s.CreaseDepth;
 
+            // 1 for the outline and the inner lines, then 2 and 3 for the pixels next inwards
+            var ring = new byte[width * height];
+            if (s.Round > 0)
+            {
+                for (int y = cropTop; y <= cropBottom; y++)
+                    for (int x = cropLeft; x <= cropRight; x++)
+                    {
+                        float z = front[y * width + x];
+                        if (drawn[y * width + x] >= 0 &&
+                            (Open(x - 1, y) || Open(x + 1, y) || Open(x, y - 1) || Open(x, y + 1) ||
+                             Behind(x - 1, y, z) || Behind(x + 1, y, z) || Behind(x, y - 1, z) || Behind(x, y + 1, z)))
+                            ring[y * width + x] = 1;
+                    }
+                for (byte next = 2; next <= 3; next++)
+                    for (int y = cropTop; y <= cropBottom; y++)
+                        for (int x = cropLeft; x <= cropRight; x++)
+                        {
+                            int at = y * width + x;
+                            if (drawn[at] < 0 || ring[at] != 0) continue;
+                            bool Reached(int i, int j) => i >= 0 && j >= 0 && i < width && j < height && ring[j * width + i] == next - 1;
+                            if (Reached(x - 1, y) || Reached(x + 1, y) || Reached(x, y - 1) || Reached(x, y + 1))
+                                ring[at] = next;
+                        }
+            }
+
             for (int y = cropTop; y <= cropBottom; y++)
             {
                 for (int x = cropLeft; x <= cropRight; x++)
@@ -222,6 +253,8 @@ namespace UoAnim
                     float k = Open(x - 1, y) || Open(x + 1, y) || Open(x, y - 1) || Open(x, y + 1) ? s.Edge
                         : Behind(x - 1, y, z) || Behind(x + 1, y, z) || Behind(x, y - 1, z) || Behind(x, y + 1, z) ? s.Crease
                         : 1f;
+                    if (ring[y * width + x] == 2) k *= 1 - s.Round;
+                    else if (ring[y * width + x] == 3) k *= 1 - s.Round * 0.45f;
                     colors[y * width + x] = Palette.To555(Scale(p >> 16, k), Scale(p >> 8, k), Scale(p, k));
                 }
             }
@@ -235,6 +268,17 @@ namespace UoAnim
             sprite.CenterX = -(left + cropLeft) + s.Camera.AnchorX;
             sprite.CenterY = -(top + cropTop + sprite.Height) + s.Camera.AnchorY;
             return sprite;
+        }
+
+        // The depths that bound nearly all of the model, leaving out its furthest and nearest tips.
+        // The body under a wearable counts too, so the garment is shaded as a part of the whole.
+        private static (float Far, float Near) DepthRange(IReadOnlyList<Triangle> triangles, Vector3[] view)
+        {
+            var depths = new List<float>();
+            for (int i = 0; i < triangles.Count; i++)
+                depths.Add((view[i * 3].Z + view[i * 3 + 1].Z + view[i * 3 + 2].Z) / 3);
+            depths.Sort();
+            return (depths[(int)(0.05f * (depths.Count - 1))], depths[(int)(0.95f * (depths.Count - 1))]);
         }
 
         // Blends every drawn pixel with the drawn pixels around it, corners counting half.

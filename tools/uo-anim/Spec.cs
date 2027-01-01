@@ -72,6 +72,18 @@ namespace UoAnim
         // have; a model with more is squeezed towards its middle tone. 0 turns it off.
         public float Contrast { get; set; }
 
+        // The painted volume of the game's creatures. All three are 0 (off) to 1.
+        // Shadow: how much darker a part is when another stands between it and ShadowLight (camera
+        // space, like the light) - under the wings, under the belly.
+        public float Shadow { get; set; }
+        public float[] ShadowLight { get; set; } = { 0.25f, 0.85f, 0.45f };
+
+        // Depth: how much darker the far side of the creature is than its near side.
+        public float Depth { get; set; }
+
+        // Round: how much each shape darkens towards its rim, over the pixels next to the outline.
+        public float Round { get; set; }
+
         // Grayscale output, for items the server colours with a hue.
         public bool Gray { get; set; }
 
