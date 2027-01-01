@@ -25,6 +25,10 @@ def package(build, animation, creature_folder, name, body, settings):
                            "layer": MOUNT_LAYER, "count": 0, "anim": body, "hue": 0, "light": 0, "height": 1}]}
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
+    # Sphere needs to know it is an animal: one line in a file shared by every addition, so it is
+    # printed to be added to what is there rather than written over it.
+    print(f"     Add this line to <game>\\uoa-custom\\mobtypes.txt: {body} ANIMAL 0")
+
     # The creature's own sphere.scp if it has one (its stats and sounds), or the plain horse's.
     template = creature_folder / "sphere.scp"
     if not template.exists():

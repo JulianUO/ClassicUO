@@ -3,9 +3,10 @@
 
     python3 pipeline/libre.py --uo "<UO folder>"
 
-A new monster (22 actions) has to sit below 200: Sphere reads the game's own mobtypes.txt
-and animates a body from 200 up with no line there as an animal. Needs anim.idx, Body.def,
-Bodyconv.def, mobtypes.txt and the uoa-custom manifests. Standard library only.
+Sphere animates a body with no line in mobtypes.txt as a monster (22 actions), whatever its
+number, so a new one needs a number that nothing uses. From 370 on they are left to mounts and
+from 400 on to people and equipment. Needs anim.idx, Body.def, Bodyconv.def, mobtypes.txt and
+the uoa-custom folder. Standard library only.
 """
 
 import json
@@ -14,7 +15,12 @@ import struct
 import sys
 from pathlib import Path
 
-MONSTERS = range(1, 200)
+MONSTERS = range(1, 370)
+
+
+def entries_of(body):
+    """Where anim.idx keeps a body: 22 actions below 200, 13 from there to 399."""
+    return range(body * 110, body * 110 + 110) if body < 200 else range(22000 + (body - 200) * 65, 22000 + (body - 199) * 65)
 
 
 def find(folder, name):
@@ -28,7 +34,7 @@ def commented_json(path):
 
 
 def users(uo, mine=None):
-    """{body: who has it} below 200. "mine" is the name of the creature asking, whose own
+    """{body: who has it}. "mine" is the name of the creature asking, whose own
     delivery does not count."""
     uo = Path(uo)
     taken = {}
@@ -37,7 +43,7 @@ def users(uo, mine=None):
         raise SystemExit(f"No anim.idx in {uo}")
     index = index.read_bytes()
     for body in MONSTERS:
-        entries = (struct.unpack_from("<iii", index, (body * 110 + i) * 12) for i in range(110))
+        entries = (struct.unpack_from("<iii", index, i * 12) for i in entries_of(body))
         if any(at >= 0 and length > 0 for at, length, _ in entries):
             taken[body] = "anim.mul"
     for name in ("mobtypes.txt", "Bodyconv.def", "Body.def"):
@@ -47,6 +53,11 @@ def users(uo, mine=None):
         for number in re.findall(r"(?m)^\s*(\d+)", file.read_text(errors="ignore")):
             taken.setdefault(int(number), name)
     custom = find(uo, "uoa-custom")
+    mobtypes = find(custom, "mobtypes.txt") if custom else None
+    if mobtypes:
+        for number in re.findall(r"(?m)^\s*(\d+)", mobtypes.read_text(errors="ignore")):
+            if int(number) not in taken:
+                taken[int(number)] = "uoa-custom/mobtypes.txt"
     for manifest in custom.rglob("*.json") if custom else ():
         if manifest.parent.name.lower() == (mine or "").lower():
             continue
@@ -65,10 +76,7 @@ def main():
         raise SystemExit(__doc__)
     taken = users(sys.argv[2])
     free = [b for b in MONSTERS if b not in taken]
-    spare = [b for b in MONSTERS if taken.get(b) == "Body.def"]
-    print("libres:", ", ".join(map(str, free)) or "ninguno")
-    if spare:
-        print("solo los usa Body.def como reemplazo (sirven si ningún CHARDEF de Sphere los usa):", ", ".join(map(str, spare[:20])))
+    print(f"libres: {len(free)}, los primeros:", ", ".join(map(str, free[:20])) or "ninguno")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ Herramienta: `tools/uo-anim/pipeline` (detalle en su `README.md`). Las reglas de
 ## Antes de empezar
 
 - Es una criatura **nueva** salvo que se pida reemplazar una. Elegí `like`, la del juego más parecida (contra ella se compara y de ella sale el brillo), y un `body` libre: `python3 pipeline/libre.py --uo "<UO>"`.
-- **Quedan muy pocos números de monstruo.** Tiene que ser menor a 200 (el server anima como animal lo que está más arriba) y casi todos están tomados. Si no hay uno libre, decilo antes de empezar: hace falta un cambio en el server.
+- Números de monstruo: de 1 a 369, que no usen el juego ni `uoa-custom`. Sphere anima como monstruo todo body sin línea en `mobtypes.txt`, así que no hay que tocar nada más en el server. (Un animal, de 13 acciones, sí lleva su línea en `<UO>\uoa-custom\mobtypes.txt`; ver `montura.md`.)
 - ¿Qué forma tiene? Hoy hay un solo esqueleto de criatura, la familia `dragon` (cuatro patas, cuello, cola, con o sin alas). Otra forma (bípedo, araña, serpiente) pide una familia nueva con sus movimientos: es desarrollo aparte y mucho más caro. Avisalo antes de empezar.
 
 ## Archivos del juego
@@ -17,7 +17,7 @@ Las de los dragones (bodies 12 y 59) ya están extraídas en `/mnt/project-files
 1. `tools/uo-anim/creatures/<nombre>/creature.json`:
 
    ```jsonc
-   { "body": 32,           // número libre (ver libre.py)
+   { "body": 201,          // número libre (ver libre.py)
      "name": "wyrm de hueso", // cómo se llama en el juego
      "like": 12,           // original contra la que se compara (y de la que sale el brillo)
      "likeFile": "anim",

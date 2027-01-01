@@ -78,6 +78,7 @@ Mandá `build/acciones.gif` y `build/con-jinete.gif`. Los cuadros tienen que ser
 ## 6. Entrega
 
 - `build/uoa-custom/<nombre>/` → `<UO>\uoa-custom\<nombre>\` (formato en `docs/custom-content.md`).
+- Sumá la línea `<body> ANIMAL 0` a `<UO>\uoa-custom\mobtypes.txt` (traelo primero: es compartido, no lo pises; si no existe, crealo). Sin ella Sphere la anima como monstruo. Lo lee el Sphere de UOAscension desde el cambio en `CUOMobtypes.cpp`, que tiene que estar compilado (`docs/custom-content.md`, rama `claude/project-thread-0rv3gj`, «El server»).
 - `build/sphere/<slug>.scp` → la carpeta `scripts\items\custom\` de su Sphere (la ruta está en la memoria del proyecto), como archivo nuevo.
 - Se reinician cliente y Sphere y se escribe `.add c_<slug>`. Si no aparece, mirá las líneas `PROBLEM` de `uoa-custom\uoa-custom.log`. El cliente tiene que estar compilado con soporte de `uoa-custom`.
 - Anotá body e ítem usados en la memoria del proyecto.

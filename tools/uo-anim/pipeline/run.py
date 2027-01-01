@@ -162,7 +162,8 @@ def main():
     # a creature is added under a number of its own unless it says it takes the place of one
     adds = not creature["replace"] and not creature["mount"]
     if adds and uo and creature["body"] is not None and family.get("type", "monster") == "monster":
-        owner = "no monster number (200 or more)" if creature["body"] >= 200 else libre.users(uo, name).get(creature["body"])
+        number = creature["body"]
+        owner = libre.users(uo, name).get(number) if number in libre.MONSTERS else "monsters go from 1 to 369"
         if owner:
             raise SystemExit(f"creature.json: body {creature['body']} is taken ({owner}). See pipeline/libre.py, "
                              "or say \"replace\": true if it is meant to take its place")

@@ -15,6 +15,7 @@ Si falta algo de eso, preguntalo una sola vez, todo junto, antes de empezar.
 | Criatura (monstruo) | [criatura.md](criatura.md) | Probado con el dragón esqueleto (aprobado) |
 | Montura | [montura.md](montura.md) | Probado con el caballo esqueleto; sin probar en juego |
 | Arma o ropa | [arma-ropa.md](arma-ropa.md) | Probado solo con armas de asta a dos manos |
+| Aura (montura o boss) | [aura.md](aura.md) | Muestra probada en la nube; sin probar en juego. Su vista previa compila contra `src/ClassicUO.Client/Game/Auras/`, que por ahora está en la rama `claude/project-thread-ykw3p3`: corré ese flujo desde ella |
 | Raza | `raza.md` | Se escribe cuando cierre el cambio de los orcos |
 
 ## Gastar pocos tokens
