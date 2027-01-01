@@ -50,8 +50,13 @@ Los nombres de las acciones son los de `UoFormat.cs`, iguales a los del cliente.
   "camera": { "elevation": 27, "pixelsPerUnit": 34, "yaw": 0, "anchorX": 0, "anchorY": 0 },
   "soften": 0,                      // 0 a 1: suaviza cada píxel con sus vecinos (aspecto plano, como el arte de UO)
   "contrast": 0,                    // tope de contraste entre 0 y 255, medido con el modelo parado (0: sin tope)
+  "levels": [36, 76, 116],          // brillo del 5% más oscuro, del medio y del 5% más claro; reemplaza a contrast
   "edge": 0.4,                      // brillo del borde de la silueta (1: sin borde)
   "creaseDepth": 0, "crease": 0.55, // líneas internas entre piezas superpuestas (0: sin)
+  "shadow": 0,                      // 0 a 1: sombra propia (lo que queda bajo un ala o la panza)
+  "shadowLight": [0.25, 0.85, 0.45],// desde dónde cae esa sombra (espacio de cámara, como la luz)
+  "depth": 0,                       // 0 a 1: oscurece el lado lejano frente al cercano
+  "round": 0,                       // 0 a 1: oscurece el borde de cada forma para darle volumen
   "actions": {
     "WalkUnarmed": "walk",          // acción de UO -> nombre del clip
     "Die1": { "clip": "death", "frames": 6, "loop": false, "inPlace": false }
@@ -124,7 +129,7 @@ La luz es una aproximación a ojo.
 
 El fuego de Cast no se modela: un fuego en 3D queda como un objeto sólido y desentona. `fire.py` recorta la llama del dragón del juego y la pone en la boca del esqueleto (en las vistas de espalda, la de costado girada y por detrás). `--overlay` y `--underlay` dibujan cualquier `.vd` de efectos delante o detrás del modelo. Esos dos archivos contienen arte del juego y no se suben al repositorio.
 
-El acabado copia al del juego, que es pintado y de poco contraste: luz casi pareja (`ambient` alto, `diffuse` bajo), `soften` y manchas en la textura.
+El acabado copia al del juego, que es pintado: `soften`, manchas en la textura y contraste moderado, sin negro ni blanco puros.
 
 El que está en el juego es el body 104, que `Bodyconv.def` manda al body 13 de `anim2`. Para reemplazarlo en una copia:
 

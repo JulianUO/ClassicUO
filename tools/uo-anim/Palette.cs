@@ -11,10 +11,14 @@ namespace UoAnim
 {
     public static class Palette
     {
+        // Pure black and pure white are never drawn: 0 means "transparent" to most UO tools, and the
+        // game's art stops short of both.
+        private const ushort White = 0x7FFF, NearBlack = 0x0421, NearWhite = 0x7BDE;
+
         public static ushort To555(byte r, byte g, byte b)
         {
             int c = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-            return (ushort)(c == 0 ? 0x0421 : c); // 0 means "transparent" to most UO tools
+            return c == 0 ? NearBlack : (ushort)c;
         }
 
         public static List<IndexedFrame> Index(IReadOnlyList<Sprite> sprites, out ushort[] palette)
@@ -30,6 +34,9 @@ namespace UoAnim
 
             var entries = colors.Count <= UoFormat.PaletteSize ? colors.ConvertAll(x => x.C) : MedianCut(colors, UoFormat.PaletteSize);
             palette = entries.ToArray();
+            for (int i = 0; i < palette.Length; i++)
+                if (palette[i] == 0) palette[i] = NearBlack;
+                else if (palette[i] == White) palette[i] = NearWhite;
 
             var lookup = new Dictionary<ushort, short>();
             foreach (var (c, _) in colors) lookup[c] = Nearest(palette, c);

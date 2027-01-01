@@ -24,8 +24,8 @@ HERE = Path(__file__).parent
 PIXELS_PER_UNIT = 34.0  # joints are in UO pixels; uoanim draws one unit as this many
 
 MATERIALS = {
-    "bone": (0.78, 0.78, 0.725),
-    "bone_shade": (0.66, 0.66, 0.61),
+    "bone": (0.835, 0.835, 0.775),
+    "bone_shade": (0.69, 0.69, 0.635),
     "bone_old": (0.49, 0.49, 0.45),
     "dark": (0.13, 0.11, 0.09),
     "claw": (0.24, 0.21, 0.17),
@@ -147,6 +147,12 @@ def ball(centre, radii, material="bone", axis=(0.0, 0.0, 1.0), lat=8, lon=10):
 def spike(base, tip, radius, material="claw", bend=(0.0, 0.0, 0.0)):
     path = spline([base, add(mix(base, tip, 0.55), bend), tip], 4)
     tube(path, [radius * (1 - i / (len(path) - 1)) + 0.15 for i in range(len(path))], material, 6)
+
+
+def curve(a, b, toward, share=0.07):
+    """A bow for the bone from a to b: this share of its length, across it, as near as can be to toward."""
+    axis = unit(sub(b, a))
+    return mul(unit(sub(toward, mul(axis, dot(toward, axis)))), math.dist(a, b) * share)
 
 
 def bone(a, b, radius, material="bone", knob=1.18, bow=(0.0, 0.0, 0.0)):
@@ -299,7 +305,8 @@ def build(j, at_rest):
         joint = add(lift(j["shoulders"], -8, 6), (sx * 10, 0, 0))
         # shoulder blade: a long plate with a ridge, collar bone and coracoid down to the keel
         ball(add(s, (sx * 9, -5, -5)), (1.9, 5.0, 11.0), "bone_shade", (0.15 * sx, 0.5, -1.0))
-        tube([add(s, (sx * 10, 0, -13)), add(s, (sx * 11, -5, -3)), joint], (1.2, 1.9, 2.5), "bone")
+        tube(spline([add(s, (sx * 10, 0, -13)), add(s, (sx * 11.5, -5, -3)), joint], 5),
+             [1.2 + 1.3 * k / 10 for k in range(11)], "bone")
         bone(joint, add(front, (sx * 2, 3, 2)), 1.9, "bone", bow=(sx * 2, -2, 4))
         bone(joint, add(sternum[2], (sx * 3, 1, 0)), 1.6, "bone_shade", bow=(sx * 3, -3, 2))
         ball(joint, 3.6, "bone")
@@ -323,7 +330,7 @@ def build(j, at_rest):
             limb(shoulder, elbow, 3.2, bow=(sx * 1.5, 0, 1.0))
         with on(f"f_elbow_{tag}"):
             spike(elbow, add(elbow, (sx * 1, 2, -6)), 1.8, "bone")               # point of the elbow
-            split(elbow, wrist, 2.3, 1.45, (sx * 2.2, 0, -2.0), bow=(0, 0, 1.2))
+            split(elbow, wrist, 2.3, 1.45, (sx * 2.2, 0, -2.0), bow=(0, 0, 2.4))
         with on(f"f_wrist_{tag}"):
             carpals(wrist)
             paw(wrist, foot, sx)
@@ -339,7 +346,7 @@ def build(j, at_rest):
             limb(hip, knee, 3.5, bow=(sx * 1.5, 1.0, 1.5))
         with on(f"h_knee_{tag}"):
             ball(add(knee, (0, 0, 3.0)), (1.5, 1.8, 1.4), "bone_old")            # kneecap
-            split(knee, ankle, 2.4, 1.35, (sx * 2.6, 0, 0.9), bow=(0, -1.0, -1.0))
+            split(knee, ankle, 2.4, 1.35, (sx * 2.6, 0, 0.9), bow=(0, -2.0, -2.2))
         with on(f"h_ankle_{tag}"):
             spike(ankle, add(ankle, (0, 2, -6)), 1.7, "bone")                    # heel
             carpals(ankle)
@@ -351,9 +358,9 @@ def build(j, at_rest):
         elbow, wrist = j[f"w_elbow_{tag}"], j[f"w_wrist_{tag}"]
         middle, tip, web = j[f"w_mid_{tag}"], j[f"w_tip_{tag}"], j[f"w_web_{tag}"]
         with on(f"wing_{tag}"):
-            bone(root, elbow, 4.1, knob=1.05)
+            bone(root, elbow, 4.1, knob=1.05, bow=curve(root, elbow, (sx * 0.6, 0.0, 0.8), 0.09))
         with on(f"w_elbow_{tag}"):
-            bone(elbow, wrist, 3.6, knob=1.15)
+            bone(elbow, wrist, 3.6, knob=1.15, bow=curve(elbow, wrist, (sx * 0.5, 0.4, -0.8), 0.08))
             tube([add(elbow, (0, 0, -3.5)), add(mix(elbow, wrist, 0.6), (0, 0, -1.6))], (1.1, 0.8), "bone_shade")
         with on(f"w_wrist_{tag}"):
             ball(wrist, 3.4)
@@ -361,9 +368,9 @@ def build(j, at_rest):
 
         # the fingers go through the joints that bend them
         lead = (spline([wrist, mix(add(wrist, (0, -4, -14)), middle, 0.5), middle], 8)
-                + spline([middle, mix(middle, tip, 0.55), tip], 8)[1:])
+                + spline([middle, add(mix(middle, tip, 0.55), curve(middle, tip, (sx * 0.7, 0.7, -0.2), 0.09)), tip], 8)[1:])
         second_end = at_rest[f"w_second_end_{tag}"]
-        second = spline([wrist, add(mix(wrist, second_end, 0.5), (sx * 3, 6, 0)), second_end], 10)
+        second = spline([wrist, add(mix(wrist, second_end, 0.5), (sx * 5, 10, 0)), second_end], 10)
         inner = spline([wrist, add(mix(wrist, web, 0.5), (sx * 1, 3, -4)), web], 10)
         flank = at_rest[f"flank_{tag}"]
         trailing = spline([wrist, elbow, root, flank], 8)
@@ -393,7 +400,7 @@ def build(j, at_rest):
 
 def limb(a, b, radius, bow=(0.0, 0.0, 0.0)):
     """An upper leg bone: curved, waisted, with two rounded heads at each end."""
-    path = spline([a, add(mix(a, b, 0.5), bow), b], 10)
+    path = spline([a, add(mix(a, b, 0.5), mul(bow, 2.2)), b], 10)
     n = len(path) - 1
     tube(path, [radius * (0.68 + 0.75 * abs(2 * i / n - 1) ** 2.5) for i in range(n + 1)], "bone")
     for end in (a, b):
