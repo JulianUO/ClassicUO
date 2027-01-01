@@ -1,8 +1,8 @@
 // {label}: generado por tools/uo-anim/pipeline/run.py
-// En el juego: .add {chardef}   (como GM)
+// En el juego: .add c_tarantula_desierto   (como GM)
 
 [CHARDEF 0{body:x}]
-DEFNAME={chardef}
+DEFNAME=c_tarantula_desierto
 NAME={label}
 ICON=i_pet_spider_giant
 SOUND=snd_monster_gispidr1
