@@ -7,14 +7,14 @@ Gastá pocos tokens: mirá solo `sheet.png`, no abras `base.json` ni vuelques ar
 
 | | |
 |---|---|
-| Arma de asta a dos manos sobre la lanza larga, puntas iguales a ambos lados del eje | Probado. La lanza gemela está aprobada por Julian |
+| Arma de asta a dos manos sobre la lanza larga, puntas iguales a ambos lados del eje | Probado. La lanza gemela está aprobada |
 | Sacar la forma desde una imagen (`outline.py`) | Probado solo con una imagen dibujada de prueba |
 | Espada, hacha, maza, arco, bastón, escudo, puntas asimétricas | **No hecho**: cada tipo necesita su molde y medir su eje |
 | Ropa y armaduras | **No hecho**: `base.py` ya ubica cabeza, pecho, cadera, manos y pies, pero no hay generador |
 
 No prometas lo que está en "no hecho". Decí que es desarrollo nuevo y mostrá una muestra antes de seguir.
 
-## Qué pedirle a Julian (en un solo mensaje, en castellano)
+## Qué pedir (en un solo mensaje, en castellano)
 
 1. Imagen de referencia del arma, o solo de la punta, sobre fondo liso o transparente, con la punta hacia arriba.
 2. Nombre.
@@ -40,7 +40,7 @@ python3 outline.py referencia.png --name "Lanza X" --out weapons/lanza-x.json   
 python3 make.py weapons/lanza-x.json --uo "$UO" --out $OUT --sample             # 1. muestra: gump, parado y suelo
 ```
 
-Mandale `$OUT/lanza-x/sheet.png` a Julian y **esperá su OK antes de animar**. Los ajustes van en el `.json`:
+Mandá `$OUT/lanza-x/sheet.png` y **esperá su OK antes de animar**. Los ajustes van en el `.json`:
 `head` (`[distancia desde la punta, medio ancho]` en píxeles de animación), `tint`, `ends`.
 
 ```bash
@@ -55,13 +55,13 @@ Revisá `sheet.png` y la tabla de brillo: lo nuevo tiene que estar cerca del ori
 | De `$OUT/lanza-x/` | A |
 |---|---|
 | `uoa-custom\lanza-x\` (vd, gumps, art, `manifest.json`) | `C:\Games\Ascension UO\uoa-custom\lanza-x\` |
-| `sphere\iLanzaX.scp` | `C:\Users\jrnic\Documents\UOAscension-IA\SphereServer\scripts\items\custom\` |
+| `sphere\iLanzaX.scp` | la carpeta `scripts\items\custom\` de su Sphere (la ruta está en la memoria del proyecto) |
 
-No se parchea ningún `.mul` y no hay instalador. Julian cierra y abre el cliente (tiene que ser uno que lea
+No se parchea ningún `.mul` y no hay instalador. Se cierra y abre el cliente (tiene que ser uno que lea
 `uoa-custom`, ver `docs/custom-content.md` en la rama `claude/project-thread-0rv3gj`), hace `.resync` y
 `.add i_lanza_x`. En el suelo rota con `.flip`. Resultado de la carga: `uoa-custom\uoa-custom.log`.
 
-## Reglas fijas (salieron de correcciones de Julian)
+## Reglas fijas (salieron de correcciones)
 
 - Estilo pixel de UO: plano y apagado. Nada que parezca 3D de pocos polígonos.
 - Sombras como las originales **en cada orientación**. Por eso el sombreado sale del arte del molde, no de una
