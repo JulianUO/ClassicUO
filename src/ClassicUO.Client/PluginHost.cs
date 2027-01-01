@@ -1,4 +1,4 @@
-﻿using ClassicUO.Configuration;
+using ClassicUO.Configuration;
 using ClassicUO.Game;
 using ClassicUO.Network;
 using Microsoft.Xna.Framework.Graphics;
@@ -262,10 +262,40 @@ namespace ClassicUO
                     var args = Unsafe.AsRef<(int, int, int, int, int)>(cmd.ToPointer());
                     bool started = Client.Game.UO?.World?.Player?.Pathfinder?.WalkTo(args.Item2, args.Item3, args.Item4, args.Item5) ?? false;
                     return (IntPtr)Unsafe.AsPointer(ref started);
+                case 10:
+                    var idleCmd = Unsafe.AsRef<(int, sbyte)>(cmd.ToPointer());
+                    var idleMgr = Client.Game.UO?.World?.IdleManager;
+                    if (idleMgr == null) return IntPtr.Zero;
+
+                    switch (idleCmd.Item2)
+                    {
+                        case -1: // Query IsActive
+                            _idleActiveResult = idleMgr.IsActive;
+                            return (IntPtr)Unsafe.AsPointer(ref _idleActiveResult);
+                        case -2: // Query CurrentStatus
+                            _idleStatusResult = (byte)idleMgr.CurrentStatus;
+                            return (IntPtr)Unsafe.AsPointer(ref _idleStatusResult);
+                        case 0:  // Stop
+                            idleMgr.Stop();
+                            break;
+                        case 1:  // Pause (e.g., Combat started by bot)
+                            idleMgr.Pause(true);
+                            break;
+                        case 2:  // Resume (e.g., Combat finished by bot)
+                            idleMgr.Pause(false);
+                            break;
+                        case 3:  // Start
+                            idleMgr.Start();
+                            break;
+                    }
+                    break;
             }
 
             return IntPtr.Zero;
         }
+
+        private static bool _idleActiveResult;
+        private static byte _idleStatusResult;
 
         public void Initialize()
         {

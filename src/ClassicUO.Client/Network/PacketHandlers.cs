@@ -2332,14 +2332,10 @@ namespace ClassicUO.Network
             }
 
             WeatherType type = (WeatherType)p.ReadUInt8();
+            byte count = p.ReadUInt8();
+            byte temp = p.ReadUInt8();
 
-            if (world.Weather.CurrentWeather != type)
-            {
-                byte count = p.ReadUInt8();
-                byte temp = p.ReadUInt8();
-
-                world.Weather.Generate(type, count, temp);
-            }
+            world.Weather.Generate(type, count, temp);
         }
 
         private static void BookData(World world, ref StackDataReader p)
@@ -4722,9 +4718,44 @@ namespace ClassicUO.Network
 
                     break;
 
+                case 0x00FE: // Mobile Visual Scale: [serial: 4][scaleX: 2][scaleY: 2]
+                    {
+                        serial = p.ReadUInt32BE();
+                        ushort scaleXRaw = p.ReadUInt16BE();
+                        ushort scaleYRaw = p.ReadUInt16BE();
+
+                        Mobile m = world.Mobiles.Get(serial);
+                        if (m != null)
+                        {
+                            float sx = scaleXRaw > 0 ? scaleXRaw / 100f : 1f;
+                            float sy = scaleYRaw > 0 ? scaleYRaw / 100f : 1f;
+                            m.VisualScale = new Vector2(sx, sy);
+                        }
+                    }
+                    break;
+
                 case 0xBEEF: // ClassicUO commands
 
                     type = p.ReadUInt16BE();
+
+                    switch (type)
+                    {
+                        case 0x0005: // Mobile Visual Scale: [serial: 4][scaleX: 2][scaleY: 2]
+                        {
+                            serial = p.ReadUInt32BE();
+                            ushort scaleXRaw = p.ReadUInt16BE();
+                            ushort scaleYRaw = p.ReadUInt16BE();
+
+                            Mobile m = world.Mobiles.Get(serial);
+                            if (m != null)
+                            {
+                                float sx = scaleXRaw > 0 ? scaleXRaw / 100f : 1f;
+                                float sy = scaleYRaw > 0 ? scaleYRaw / 100f : 1f;
+                                m.VisualScale = new Vector2(sx, sy);
+                            }
+                            break;
+                        }
+                    }
 
                     break;
 
@@ -5635,18 +5666,22 @@ namespace ClassicUO.Network
         private static void UniversalCommandHandler(World world, ref StackDataReader p)
         {
             ushort cmd = p.ReadUInt16BE();
-            string text = p.ReadASCII();
 
             switch (cmd)
             {
                 case 0x01: // Current Place
+                {
+                    string text = p.ReadASCII();
                     if (!string.IsNullOrEmpty(text))
                     {
                         TopBarGump.SetCurrentPlace(world, text);
                     }
                     break;
+                }
 
                 case 0x02: // Discovered Place
+                {
+                    string text = p.ReadASCII();
                     if (!string.IsNullOrEmpty(text))
                     {
                         var discoveredGump = UIManager.GetGump<DiscoveredPlaceGump>();
@@ -5655,6 +5690,192 @@ namespace ClassicUO.Network
                         UIManager.Add(new DiscoveredPlaceGump(world, text));
                     }
                     break;
+                }
+
+                case 0x20: // Region mood: the server says what kind of place this is
+                {
+                    if (p.Remaining <= 0)
+                    {
+                        break;
+                    }
+
+                    // Text "<type> [seconds]", or binary [type id][seconds] for scripts.
+                    if (p.Buffer[p.Position] >= 0x20)
+                    {
+                        string[] parts = p.ReadASCII().Split(new[] { ' ', ',', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries);
+                        int seconds = parts.Length > 1 && int.TryParse(parts[1], out int s) ? s : 0;
+                        world.RegionMood.SetServerMood(parts.Length > 0 ? parts[0] : string.Empty, seconds);
+                    }
+                    else
+                    {
+                        byte typeId = p.ReadUInt8();
+                        byte seconds = p.Remaining > 0 ? p.ReadUInt8() : (byte)0;
+                        world.RegionMood.SetServerMood(typeId, seconds);
+                    }
+                    break;
+                }
+
+                case 0x10: // Idle Set State (Start / Stop)
+                {
+                    if (p.Remaining <= 0)
+                    {
+                        break;
+                    }
+
+                    byte first = p.Buffer[p.Position];
+                    if (first >= 0x20)
+                    {
+                        string text = p.ReadASCII();
+                        string[] parts = text.Split(new[] { ' ', ',', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries);
+                        int active = parts.Length > 0 && int.TryParse(parts[0], out int a) ? a : 0;
+                        int flags = parts.Length > 1 && int.TryParse(parts[1], out int f) ? f : 1;
+                        if (active != 0)
+                        {
+                            bool run = (flags & 1) != 0;
+                            bool lockInput = (flags & 2) != 0;
+                            world.IdleManager.Start(run, lockInput);
+                        }
+                        else
+                        {
+                            world.IdleManager.Stop((byte)flags);
+                        }
+                    }
+                    else
+                    {
+                        byte active = p.ReadUInt8();
+                        byte flags = p.Remaining > 0 ? p.ReadUInt8() : (byte)1;
+                        if (active != 0)
+                        {
+                            bool run = (flags & 1) != 0;
+                            bool lockInput = (flags & 2) != 0;
+                            world.IdleManager.Start(run, lockInput);
+                        }
+                        else
+                        {
+                            byte reason = p.Remaining > 0 ? p.ReadUInt8() : (byte)0;
+                            world.IdleManager.Stop(reason);
+                        }
+                    }
+                    break;
+                }
+
+                case 0x11: // Idle Set Waypoints (Batch)
+                {
+                    if (p.Remaining <= 0)
+                    {
+                        break;
+                    }
+
+                    byte first = p.Buffer[p.Position];
+                    if (first >= 0x20)
+                    {
+                        string text = p.ReadASCII();
+                        string[] parts = text.Split(new[] { ' ', ',', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries);
+                        if (parts.Length >= 5)
+                        {
+                            int clearPrev = int.TryParse(parts[0], out int cp) ? cp : 1;
+                            var list = new List<IdleWaypoint>();
+                            for (int i = 1; i + 2 < parts.Length; i += 4)
+                            {
+                                if (ushort.TryParse(parts[i], out ushort wx) &&
+                                    ushort.TryParse(parts[i + 1], out ushort wy) &&
+                                    sbyte.TryParse(parts[i + 2], out sbyte wz))
+                                {
+                                    byte radius = (i + 3 < parts.Length && byte.TryParse(parts[i + 3], out byte r)) ? r : (byte)2;
+                                    list.Add(new IdleWaypoint(wx, wy, wz, radius));
+                                }
+                            }
+
+                            if (clearPrev != 0)
+                            {
+                                world.IdleManager.SetWaypoints(list);
+                            }
+                            else
+                            {
+                                foreach (var wp in list)
+                                {
+                                    world.IdleManager.AddWaypoint(wp);
+                                }
+                            }
+                        }
+                    }
+                    else if (p.Remaining >= 3)
+                    {
+                        byte clearPrevious = p.ReadUInt8();
+                        ushort count = p.ReadUInt16BE();
+                        var list = new List<IdleWaypoint>(count);
+
+                        for (int i = 0; i < count && p.Remaining >= 6; i++)
+                        {
+                            ushort wx = p.ReadUInt16BE();
+                            ushort wy = p.ReadUInt16BE();
+                            sbyte wz = p.ReadInt8();
+                            byte radius = p.ReadUInt8();
+                            list.Add(new IdleWaypoint(wx, wy, wz, radius));
+                        }
+
+                        if (clearPrevious != 0)
+                        {
+                            world.IdleManager.SetWaypoints(list);
+                        }
+                        else
+                        {
+                            foreach (var wp in list)
+                            {
+                                world.IdleManager.AddWaypoint(wp);
+                            }
+                        }
+                    }
+                    break;
+                }
+
+                case 0x12: // Idle Add Single Waypoint
+                {
+                    if (p.Remaining <= 0)
+                    {
+                        break;
+                    }
+
+                    bool isAscii = p.Remaining != 6 || p.Buffer[p.Position + p.Remaining - 1] == 0;
+                    if (isAscii)
+                    {
+                        string text = p.ReadASCII();
+                        string[] parts = text.Split(new[] { ' ', ',', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries);
+                        if (parts.Length >= 2 &&
+                            ushort.TryParse(parts[0], out ushort wx) &&
+                            ushort.TryParse(parts[1], out ushort wy))
+                        {
+                            sbyte wz = parts.Length > 2 && sbyte.TryParse(parts[2], out sbyte zVal) ? zVal : (sbyte)(world.Player?.Z ?? 0);
+                            byte radius = parts.Length > 3 && byte.TryParse(parts[3], out byte rVal) ? rVal : (byte)2;
+                            world.IdleManager.AddWaypoint(new IdleWaypoint(wx, wy, wz, radius));
+                        }
+                    }
+                    else if (p.Remaining >= 6)
+                    {
+                        ushort wx = p.ReadUInt16BE();
+                        ushort wy = p.ReadUInt16BE();
+                        sbyte wz = p.ReadInt8();
+                        byte radius = p.ReadUInt8();
+                        world.IdleManager.AddWaypoint(new IdleWaypoint(wx, wy, wz, radius));
+                    }
+                    break;
+                }
+
+                case 0x13: // Idle Clear Waypoints
+                {
+                    world.IdleManager.ClearWaypoints();
+                    break;
+                }
+
+                case 0x14: // Idle Pause / Resume
+                {
+                    if (p.Remaining > 0)
+                    {
+                        byte pause = p.ReadUInt8();
+                        world.IdleManager.Pause(pause == 1 || pause == (byte)'1');
+                    }
+                    break;
+                }
             }
         }
 

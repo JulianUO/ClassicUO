@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: BSD-2-Clause
 
 using System.Collections.Generic;
 using System.Linq;
@@ -48,6 +48,8 @@ namespace ClassicUO.Game
             CommandManager = new CommandManager(this);
             Weather = new Weather(this);
             InfoBars = new InfoBarManager(this);
+            IdleManager = new IdleManager(this);
+            RegionMood = new RegionMoodManager(this);
         }
 
         public Point RangeSize;
@@ -99,6 +101,9 @@ namespace ClassicUO.Game
         public Weather Weather { get; }
 
         public InfoBarManager InfoBars { get; }
+
+        public IdleManager IdleManager { get; }
+        public RegionMoodManager RegionMood { get; }
 
         public Dictionary<uint, Item> Items { get; } = new Dictionary<uint, Item>();
 
@@ -816,6 +821,9 @@ namespace ClassicUO.Game
             Journal.Clear();
             WorldTextManager.Clear();
             ActiveSpellIcons.Clear();
+            IdleManager?.Stop();
+            IdleManager?.ClearWaypoints();
+            RegionMood?.Reset();
 
             SkillsRequested = false;
         }

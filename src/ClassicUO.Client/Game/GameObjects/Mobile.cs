@@ -211,6 +211,37 @@ namespace ClassicUO.Game.GameObjects
         public int StepSoundOffset;
         public string Title = string.Empty;
 
+        private Vector2 _visualScale = Vector2.One;
+
+        public Vector2 VisualScale
+        {
+            get => _visualScale;
+            set
+            {
+                float x = value.X <= 0.01f ? 0.01f : value.X;
+                float y = value.Y <= 0.01f ? 0.01f : value.Y;
+                _visualScale = new Vector2(x, y);
+            }
+        }
+
+        public float ScaleX
+        {
+            get => _visualScale.X;
+            set => VisualScale = new Vector2(value, _visualScale.Y);
+        }
+
+        public float ScaleY
+        {
+            get => _visualScale.Y;
+            set => VisualScale = new Vector2(_visualScale.X, value);
+        }
+
+        public float UniformScale
+        {
+            get => _visualScale.X;
+            set => VisualScale = new Vector2(value, value);
+        }
+
         public static Mobile Create(World world, uint serial)
         {
             Mobile mobile = new Mobile(world); // _pool.GetOne();

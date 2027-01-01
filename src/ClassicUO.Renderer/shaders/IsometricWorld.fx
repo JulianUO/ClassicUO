@@ -9,6 +9,8 @@
 #define SHADOW 8
 #define LIGHTS 9
 #define EFFECT_HUED 10
+#define TERRAIN_3D 11
+#define TERRAIN_3D_HUED 12
 #define GUMP 20
 
 const static float3 LIGHT_DIRECTION = float3(0.0f, 1.0f, 1.0f);
@@ -73,6 +75,35 @@ float3 get_colored_light(float shader, float gray)
 	float2 texcoord = float2(gray, (shader - 0.5) / 63);
 
 	return tex2D(HueSampler1, texcoord).rgb;
+}
+
+const static float3 SUN_DIRECTION = float3(-0.4f, 0.7f, 0.8f);
+
+float3 get_terrain3d_light(float3 norm, float ao)
+{
+	float3 light = normalize(SUN_DIRECTION);
+	float3 normal = normalize(norm);
+	
+	// Half-Lambert diffuse with directional sun
+	float NdotL = max(dot(normal, light), 0.0f);
+	float diffuse = NdotL * 0.6f + 0.4f;
+	
+	// Sky ambient hemisphere (normal.z is up vector in UO)
+	float skyAmbient = (normal.z * 0.5f + 0.5f) * 0.35f + 0.65f;
+	
+	// Ambient Occlusion from vertex concavity (valleys & crevices)
+	float ambientOcclusion = ao > 0.0f ? ao : 1.0f;
+	
+	// Slope factor: how far normal deviates from flat (0,0,1)
+	float slope = saturate(1.0f - normal.z);
+	float slopeContrast = 1.0f - (slope * 0.20f);
+	
+	// Combined lighting with dynamic contrast based on Terrain Shadows Level
+	float lightVal = diffuse * skyAmbient * ambientOcclusion * slopeContrast;
+	float contrastFactor = max(Brightlight, 0.5f);
+	lightVal = pow(max(lightVal, 0.0001f), contrastFactor);
+	
+	return float3(lightVal, lightVal, lightVal);
 }
 
 PS_INPUT VertexShaderFunction(VS_INPUT IN)
@@ -169,6 +200,14 @@ float4 PixelShader_Hue(PS_INPUT IN) : COLOR0
 	else if (mode == EFFECT_HUED)
 	{
 		color.rgb = get_rgb(color.g, hue);
+	}
+	else if (mode == TERRAIN_3D)
+	{
+		color.rgb *= get_terrain3d_light(IN.Normal, IN.TexCoord.z);
+	}
+	else if (mode == TERRAIN_3D_HUED)
+	{
+		color.rgb = get_rgb(color.r, hue) * get_terrain3d_light(IN.Normal, IN.TexCoord.z);
 	}
 
 	if (useTrans && CircleOfTransparencyRadius > 0)

@@ -226,7 +226,8 @@ namespace ClassicUO.Renderer.Arts
             if (spriteIdx < (uint)_spriteInfos.Length)
             {
                 ref var sprite = ref _spriteInfos[spriteIdx];
-                if (sprite.LogicalSize.X > 0 && sprite.UV.Width > 0 && sprite.LogicalSize.X != sprite.UV.Width)
+                if (sprite.LogicalSize.X > 0 && sprite.UV.Width > 0
+                    && (sprite.LogicalSize.X != sprite.UV.Width || sprite.LogicalSize.Y != sprite.UV.Height))
                 {
                     x = x * sprite.UV.Width / sprite.LogicalSize.X;
                     y = y * sprite.UV.Height / sprite.LogicalSize.Y;
@@ -285,7 +286,7 @@ namespace ClassicUO.Renderer.Arts
             if (maxX < minX)
                 return Rectangle.Empty;
 
-            if (logicalSize.X > 0 && width != logicalSize.X)
+            if (logicalSize.X > 0 && (width != logicalSize.X || height != logicalSize.Y))
             {
                 minX = minX * logicalSize.X / width;
                 maxX = maxX * logicalSize.X / width;

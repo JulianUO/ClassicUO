@@ -37,6 +37,11 @@ namespace ClassicUO.Game.GameObjects
                 return false;
             }
 
+            if (ProfileManager.CurrentProfile?.Water3D == true && ItemData.IsWet)
+            {
+                return false;
+            }
+
             ushort graphic = Graphic;
             ushort hue = Hue;
             bool partial = ItemData.IsPartialHue;

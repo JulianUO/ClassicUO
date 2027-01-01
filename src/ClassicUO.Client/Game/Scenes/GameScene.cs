@@ -652,9 +652,26 @@ namespace ClassicUO.Game.Scenes
                     if (chunk == null || chunk.IsDestroyed)
                         continue;
 
-                    // Build chunk mesh if dirty or terrain smoothing changed
+                    // Build chunk mesh if dirty or terrain smoothing/3D/subdivision/shading changed
                     bool smoothTerrain = ProfileManager.CurrentProfile?.SmoothTerrain == true;
-                    if (chunk.Mesh.IsDirty || chunk.Mesh.BuiltWithSmoothTerrain != smoothTerrain)
+                    bool water3D = ProfileManager.CurrentProfile?.Water3D == true;
+                    bool terrain3D = ProfileManager.CurrentProfile?.Terrain3D == true;
+                    int subdivLevel = Math.Clamp(ProfileManager.CurrentProfile?.TerrainSubdivisionLevel ?? 3, 1, 4);
+                    int curveTension = Math.Clamp(ProfileManager.CurrentProfile?.TerrainCurveTension ?? 85, 0, 100);
+                    int normalRelief = Math.Clamp(ProfileManager.CurrentProfile?.TerrainNormalRelief ?? 110, 0, 250);
+                    int transitionSoftness = Math.Clamp(ProfileManager.CurrentProfile?.TerrainTransitionSoftness ?? 75, 0, 100);
+                    int ambientOcclusion = Math.Clamp(ProfileManager.CurrentProfile?.TerrainAmbientOcclusion ?? 45, 0, 100);
+                    int blendStrength = Math.Clamp(ProfileManager.CurrentProfile?.TerrainBlendStrength ?? 36, 0, 80);
+                    if (chunk.Mesh.IsDirty
+                        || chunk.Mesh.BuiltWithSmoothTerrain != smoothTerrain
+                        || chunk.Mesh.BuiltWithWater3D != water3D
+                        || chunk.Mesh.BuiltWithTerrain3D != terrain3D
+                        || chunk.Mesh.BuiltWithSubdivisionLevel != subdivLevel
+                        || chunk.Mesh.BuiltWithCurveTension != curveTension
+                        || chunk.Mesh.BuiltWithNormalRelief != normalRelief
+                        || chunk.Mesh.BuiltWithTransitionSoftness != transitionSoftness
+                        || chunk.Mesh.BuiltWithAmbientOcclusion != ambientOcclusion
+                        || chunk.Mesh.BuiltWithBlendStrength != blendStrength)
                     {
                         chunk.Mesh.Build(chunk, _world, Client.Game.GraphicsDevice);
                     }
@@ -664,6 +681,8 @@ namespace ClassicUO.Game.Scenes
                     chunk.Mesh.Land.ResetAlpha();
                     chunk.Mesh.LandBlends.ResetVisibility();
                     chunk.Mesh.LandBlends.ResetAlpha();
+                    chunk.Mesh.SubmergedStatics.ResetVisibility();
+                    chunk.Mesh.SubmergedStatics.ResetAlpha();
                     chunk.Mesh.Statics.ResetVisibility();
                     chunk.Mesh.Statics.ResetAlpha();
 
@@ -767,6 +786,7 @@ namespace ClassicUO.Game.Scenes
             _animatedStaticsManager.Process();
             _world.BoatMovingManager.Update();
             _world.Player.Pathfinder.ProcessAutoWalk();
+            _world.IdleManager.Update();
 
             int curScreenW = Camera.Bounds.Width > 0 ? Camera.Bounds.Width : Client.Game.ClientBounds.Width;
             int curScreenH = Camera.Bounds.Height > 0 ? Camera.Bounds.Height : Client.Game.ClientBounds.Height;
@@ -799,9 +819,17 @@ namespace ClassicUO.Game.Scenes
                     _flags[3]
                 );
 
-                if (_world.InGame && !_world.Player.Pathfinder.AutoWalking && dir != Direction.NONE)
+                if (_world.InGame && dir != Direction.NONE)
                 {
-                    _world.Player.Walk(dir, currentProfile.AlwaysRun);
+                    if (_world.IdleManager.IsActive)
+                    {
+                        _world.IdleManager.Stop((byte)IdleStatus.CancelledByUser);
+                    }
+
+                    if (!_world.Player.Pathfinder.AutoWalking)
+                    {
+                        _world.Player.Walk(dir, currentProfile.AlwaysRun);
+                    }
                 }
             }
 
@@ -975,10 +1003,13 @@ namespace ClassicUO.Game.Scenes
             float worldScale = renderTargets.WorldRenderScale;
             if (worldScale != 1f)
             {
-                matrix *= Matrix.CreateScale(worldScale);
+                matrix *= Matrix.CreateScale(worldScale, worldScale, 1f);
             }
 
             bool can_draw_lights = false;
+
+            float night = UseLights || UseAltLights ? (1f - _world.Light.IsometricLevel) * 1.25f : 0f;
+            renderTargets.SetMood(_world.RegionMood.Update(Camera, night));
 
             can_draw_lights = PrepareLightsRendering(batcher, ref matrix, renderTargets);
             batcher.GraphicsDevice.Viewport = camera_viewport;
@@ -1016,7 +1047,7 @@ namespace ClassicUO.Game.Scenes
                 var prevChunk = _world.Map.GetChunk(_prevMeshHighlight.X, _prevMeshHighlight.Y);
                 if (prevChunk?.Mesh != null)
                 {
-                    var prevLayer = _prevMeshHighlight is Land ? prevChunk.Mesh.Land : prevChunk.Mesh.Statics;
+                    var prevLayer = _prevMeshHighlight is Land ? prevChunk.Mesh.Land : (_prevMeshHighlight.InSubmergedMesh ? prevChunk.Mesh.SubmergedStatics : prevChunk.Mesh.Statics);
                     ApplyMeshHue(_prevMeshHighlight, prevLayer);
                 }
             }
@@ -1031,16 +1062,20 @@ namespace ClassicUO.Game.Scenes
                 var chunk = _world.Map.GetChunk(selObj.X, selObj.Y);
                 if (chunk?.Mesh != null)
                 {
-                    var layer = selObj is Land ? chunk.Mesh.Land : chunk.Mesh.Statics;
+                    var layer = selObj is Land ? chunk.Mesh.Land : (selObj.InSubmergedMesh ? chunk.Mesh.SubmergedStatics : chunk.Mesh.Statics);
                     float shaderType = selObj is Land land
-                        && land.ShouldDrawTexmap(ProfileManager.CurrentProfile?.SmoothTerrain == true)
-                        ? ShaderHueTranslator.SHADER_LAND_HUED
+                        && land.ShouldDrawTexmap(ProfileManager.CurrentProfile?.SmoothTerrain == true, ProfileManager.CurrentProfile?.Terrain3D == true)
+                        ? (ProfileManager.CurrentProfile?.Terrain3D == true ? ShaderHueTranslator.SHADER_TERRAIN_3D_HUED : ShaderHueTranslator.SHADER_LAND_HUED)
                         : ShaderHueTranslator.SHADER_HUED;
-                    layer.SetHue(
-                        selObj.MeshSpriteIndex,
-                        Constants.HIGHLIGHT_CURRENT_OBJECT_HUE - 1,
-                        shaderType
-                    );
+                    int spriteCount = selObj is Land selLand ? selLand.MeshSpriteCount : 1;
+                    for (int s = 0; s < spriteCount; s++)
+                    {
+                        layer.SetHue(
+                            selObj.MeshSpriteIndex + s,
+                            Constants.HIGHLIGHT_CURRENT_OBJECT_HUE - 1,
+                            shaderType
+                        );
+                    }
                     _prevMeshHighlight = selObj;
                 }
             }
@@ -1090,8 +1125,10 @@ namespace ClassicUO.Game.Scenes
                 );
             }
 
-            // draw weather
-            _world.Weather.Draw(batcher, 0, 0, MAX_LAYER_DEPTH - 1);
+            // draw weather (with DepthStencilState.None and layerDepth 0f so translucent particles, splashes, clouds, and bolts render on top of the world without Z-clipping)
+            batcher.SetStencil(DepthStencilState.None);
+            _world.Weather.Draw(batcher, 0, 0, 0f);
+            batcher.SetStencil(DepthStencilState.Default);
 
             // Fog of War overlay
             if (_world.Map != null && (ProfileManager.CurrentProfile.EnableFogOfWar || UltimaLive.UltimaLiveActive || FogOfWarManager.Instance.IsActive))
@@ -1203,6 +1240,25 @@ namespace ClassicUO.Game.Scenes
                     hue,
                     0f
                 );
+
+                // Gloomy areas let torches and lamps break through harder.
+                float boost = ProfileManager.CurrentProfile.EnableRegionMood && !UseAltLights
+                    ? (_world.RegionMood.LampBoost - 1f) * ProfileManager.CurrentProfile.RegionMoodStrength / 100f
+                    : 0f;
+
+                if (boost > 0.01f)
+                {
+                    batcher.Draw(
+                        lightInfo.Texture,
+                        new Vector2(
+                            l.DrawX - lightInfo.UV.Width * 0.5f,
+                            l.DrawY - lightInfo.UV.Height * 0.5f
+                        ),
+                        lightInfo.UV,
+                        new Vector3(hue.X, hue.Y, Math.Min(boost, 1f)),
+                        0f
+                    );
+                }
             }
 
             _lightCount = 0;

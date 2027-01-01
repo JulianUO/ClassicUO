@@ -101,7 +101,7 @@ namespace ClassicUO.Game.UI.Gumps
                           _enableCaveBorder,
                           _enableFogOfWar,
                           _enableFogMistEffect;
-        private Checkbox _holdShiftForContext, _holdShiftToSplitStack, _reduceFPSWhenInactive, _sallosEasyGrab, _partyInviteGump, _objectsFading, _textFading, _holdAltToMoveGumps;
+        private Checkbox _holdShiftForContext, _holdShiftToSplitStack, _reduceFPSWhenInactive, _vsyncCheckBox, _sallosEasyGrab, _partyInviteGump, _objectsFading, _textFading, _holdAltToMoveGumps;
         private Combobox _hpComboBox, _healtbarType, _fieldsType, _hpComboBoxShowWhen;
 
         // infobar
@@ -146,11 +146,14 @@ namespace ClassicUO.Game.UI.Gumps
         private NiceButton _setAsNewDefault;
 
         // video
-        private Checkbox _use_old_status_gump, _statusGumpBarMutuallyExclusive, _windowBorderless, _enableDeathScreen, _enableBlackWhiteEffect, _altLights, _enableLight, _enableShadows, _enableShadowsStatics, _auraMouse, _runMouseInSeparateThread, _useColoredLights, _darkNights, _partyAura, _hideChatGradient, _animatedWaterEffect;
+        private Checkbox _use_old_status_gump, _statusGumpBarMutuallyExclusive, _windowBorderless, _enableDeathScreen, _enableBlackWhiteEffect, _altLights, _enableLight, _enableShadows, _enableShadowsStatics, _auraMouse, _runMouseInSeparateThread, _useColoredLights, _darkNights, _partyAura, _hideChatGradient, _animatedWaterEffect, _water3D, _terrain3D;
         private Combobox _lightLevelType;
         private Checkbox _use_smooth_boat_movement;
         private HSliderBar _terrainShadowLevel;
-        private Combobox _antiAliasing, _worldFilter;
+        private Combobox _antiAliasing, _worldFilter, _terrainSubdivision;
+        private Checkbox _regionMood;
+        private HSliderBar _regionMoodStrength;
+        private HSliderBar _terrainCurveTension, _terrainNormalRelief, _terrainTransitionSoftness, _terrainAmbientOcclusion, _terrainBlendStrength;
         private Checkbox _smoothTerrain;
 
         private Checkbox _use_tooltip;
@@ -333,6 +336,19 @@ namespace ClassicUO.Game.UI.Gumps
                     10 + 30 * i++,
                     140,
                     25,
+                    ButtonAction.SwitchPage,
+                    "Exp. Graphics"
+                ) { ButtonParameter = 13 }
+            );
+
+            Add
+            (
+                new NiceButton
+                (
+                    10,
+                    10 + 30 * i++,
+                    140,
+                    25,
                     ButtonAction.Activate,
                     ResGumps.IgnoreListManager
                 )
@@ -394,6 +410,7 @@ namespace ClassicUO.Game.UI.Gumps
             BuildInfoBar();
             BuildContainers();
             BuildExperimental();
+            BuildExpGraphics();
 
             ChangePage(1);
         }
@@ -1575,6 +1592,17 @@ namespace ClassicUO.Game.UI.Gumps
 
             startY += _reduceFPSWhenInactive.Height + 2;
 
+            _vsyncCheckBox = AddCheckBox
+            (
+                rightArea,
+                "VSync (Vertical Sync)",
+                Settings.GlobalSettings.VSync,
+                startX,
+                startY
+            );
+
+            startY += _vsyncCheckBox.Height + 2;
+
             startX = 5;
             startY += 20;
 
@@ -1905,29 +1933,7 @@ namespace ClassicUO.Game.UI.Gumps
                 )
             );
 
-            section4.Add
-            (
-                _enableFogOfWar = AddCheckBox
-                (
-                    null,
-                    "Enable Fog of War",
-                    _currentProfile.EnableFogOfWar,
-                    startX,
-                    startY
-                )
-            );
-
-            section4.Add
-            (
-                _enableFogMistEffect = AddCheckBox
-                (
-                    null,
-                    "Enable Mist Effect",
-                    _currentProfile.EnableFogMistEffect,
-                    startX,
-                    startY
-                )
-            );
+            // Realistic 3D water / terrain, Fog of War and Mist live in Options > Exp. Graphics.
 
 
             SettingsSection section5 = AddSettingsSection(box, "Shadows");
@@ -1964,29 +1970,51 @@ namespace ClassicUO.Game.UI.Gumps
             section5.Add(AddLabel(null, ResGumps.TerrainShadowsLevel, startX, startY));
             section5.AddRight(_terrainShadowLevel = AddHSlider(null, Constants.MIN_TERRAIN_SHADOWS_LEVEL, Constants.MAX_TERRAIN_SHADOWS_LEVEL, _currentProfile.TerrainShadowsLevel, startX, startY, 200));
 
-            SettingsSection section6 = AddSettingsSection(box, "Graphics");
-            section6.Y = section5.Bounds.Bottom + 40;
+            Add(rightArea, PAGE);
+        }
 
-            section6.Add(AddLabel(null, "Anti-aliasing", startX, startY));
-            section6.AddRight(
-                _antiAliasing = AddCombobox(
-                    null,
-                    new[] { ResGumps.OFF, "SSAA 2x" },
-                    _currentProfile.UseSsaa ? 1 : 0,
-                    startX,
-                    startY,
-                    150
-                )
+        // ── Exp. Graphics ────────────────────────────────────────────────────
+        private HSliderBar _waterOpacity, _waterWaveStrength, _waterCaustics, _waterSpecular, _waterReflection;
+        private HSliderBar _waterShoreFade, _waterFoamIntensity, _waterFoamWidth, _waterFoamSpeed;
+        private HSliderBar _waterRimIntensity, _waterRimDistance, _waterRimThickness, _waterRimWobble, _waterRimBrightness;
+        private HSliderBar _fogMistDensity, _fogBorderSmooth, _fogMistSpeed;
+
+        private void BuildExpGraphics()
+        {
+            const int PAGE = 13;
+            const int SLIDER_W = 190;
+
+            ScrollArea rightArea = new ScrollArea(170, 20, WIDTH - 190, 410, true);
+
+            int startX = 5;
+            int startY = 5;
+
+            DataBox box = new DataBox(startX, startY, rightArea.Width - 15, 1);
+            box.WantUpdateSize = true;
+            rightArea.Add(box);
+
+            void Slider(SettingsSection s, string label, ref HSliderBar field, int min, int max, int value)
+            {
+                s.Add(AddLabel(null, label, startX, startY));
+                s.AddRight(field = AddHSlider(null, min, max, Math.Clamp(value, min, max), startX, startY, SLIDER_W));
+            }
+
+            // 1) Rendering / filters
+            SettingsSection sRender = AddSettingsSection(box, "Rendering");
+
+            sRender.Add(AddLabel(null, "Anti-aliasing", startX, startY));
+            sRender.AddRight(
+                _antiAliasing = AddCombobox(null, new[] { ResGumps.OFF, "SSAA 2x" }, _currentProfile.UseSsaa ? 1 : 0, startX, startY, 150)
             );
 
-            section6.Add(AddLabel(null, "World filter", startX, startY));
+            sRender.Add(AddLabel(null, "World filter", startX, startY));
             int filterIndex = _currentProfile.WorldFilterType;
-            if (filterIndex < 0 || filterIndex > 3)
+            if (filterIndex < 0 || filterIndex > 4)
                 filterIndex = 0;
-            section6.AddRight(
+            sRender.AddRight(
                 _worldFilter = AddCombobox(
                     null,
-                    new[] { "Point", ResGumps.LinearClamp, ResGumps.UseXBREffectBETA, "CRT (1998)" },
+                    new[] { "Point", ResGumps.LinearClamp, ResGumps.UseXBREffectBETA, "CRT (1998)", "AMD FidelityFX CAS" },
                     filterIndex,
                     startX,
                     startY,
@@ -1994,15 +2022,74 @@ namespace ClassicUO.Game.UI.Gumps
                 )
             );
 
-            section6.Add(
-                _smoothTerrain = AddCheckBox(
+            sRender.Add(_regionMood = AddCheckBox(null, "Regional mood (colour grade by area)", _currentProfile.EnableRegionMood, startX, startY));
+            Slider(sRender, "Mood strength %", ref _regionMoodStrength, 0, 150, _currentProfile.RegionMoodStrength);
+
+            // 2) Terrain
+            SettingsSection sTerrain = AddSettingsSection(box, "Terrain");
+            sTerrain.Y = sRender.Bounds.Bottom + 40;
+
+            sTerrain.Add(_terrain3D = AddCheckBox(null, "Realistic 3D terrain (Normal relief, AO & lighting)", _currentProfile.Terrain3D, startX, startY));
+            sTerrain.Add(_smoothTerrain = AddCheckBox(null, "Smooth terrain transitions", _currentProfile.SmoothTerrain, startX, startY));
+
+            sTerrain.Add(AddLabel(null, "Mesh subdivision (Adaptive)", startX, startY));
+            int subdivIndex = Math.Clamp(_currentProfile.TerrainSubdivisionLevel - 1, 0, 3);
+            sTerrain.AddRight(
+                _terrainSubdivision = AddCombobox(
                     null,
-                    "Smooth terrain transitions",
-                    _currentProfile.SmoothTerrain,
+                    new[] { "1x1 (1 Quad - Classic)", "2x2 (4 Quads)", "3x3 (9 Quads - Default)", "4x4 (16 Quads - Ultra)" },
+                    subdivIndex,
                     startX,
-                    startY
+                    startY,
+                    SLIDER_W
                 )
             );
+
+            Slider(sTerrain, "Curve smoothness (Tension)", ref _terrainCurveTension, 0, 100, _currentProfile.TerrainCurveTension);
+            Slider(sTerrain, "Shadow / Normal relief %", ref _terrainNormalRelief, 0, 250, _currentProfile.TerrainNormalRelief);
+            Slider(sTerrain, "Border transition softness %", ref _terrainTransitionSoftness, 0, 100, _currentProfile.TerrainTransitionSoftness);
+            Slider(sTerrain, "Valley ambient occlusion %", ref _terrainAmbientOcclusion, 0, 100, _currentProfile.TerrainAmbientOcclusion);
+            Slider(sTerrain, "Texture blend opacity %", ref _terrainBlendStrength, 0, 80, _currentProfile.TerrainBlendStrength);
+
+            // 3) Water surface
+            SettingsSection sWater = AddSettingsSection(box, "Water - Surface");
+            sWater.Y = sTerrain.Bounds.Bottom + 40;
+
+            sWater.Add(_water3D = AddCheckBox(null, "Realistic 3D water (shore blending, depth, shadows)", _currentProfile.Water3D, startX, startY));
+            Slider(sWater, "Opacity %", ref _waterOpacity, 20, 150, _currentProfile.WaterOpacity);
+            Slider(sWater, "Wave strength %", ref _waterWaveStrength, 0, 200, _currentProfile.WaterWaveStrength);
+            Slider(sWater, "Caustics %", ref _waterCaustics, 0, 300, _currentProfile.WaterCausticStrength);
+            Slider(sWater, "Sun specular %", ref _waterSpecular, 0, 300, _currentProfile.WaterSpecularStrength);
+            Slider(sWater, "Sky reflection %", ref _waterReflection, 0, 200, _currentProfile.WaterReflectionStrength);
+
+            // 4) Shoreline (soft fade + soft foam)
+            SettingsSection sShore = AddSettingsSection(box, "Water - Shore blend (25 = 1 tile)");
+            sShore.Y = sWater.Bounds.Bottom + 40;
+
+            Slider(sShore, "Edge fade width", ref _waterShoreFade, 0, 50, _currentProfile.WaterShoreFadeWidth);
+            Slider(sShore, "Soft foam intensity", ref _waterFoamIntensity, 0, 100, _currentProfile.WaterShoreFoamIntensity);
+            Slider(sShore, "Soft foam width", ref _waterFoamWidth, 1, 100, _currentProfile.WaterShoreFoamWidth);
+            Slider(sShore, "Foam animation speed %", ref _waterFoamSpeed, 0, 300, _currentProfile.WaterFoamSpeed);
+
+            // 5) Classic UO rim line
+            SettingsSection sRim = AddSettingsSection(box, "Water - Classic UO shore line");
+            sRim.Y = sShore.Bounds.Bottom + 40;
+
+            Slider(sRim, "Line intensity (0 = off)", ref _waterRimIntensity, 0, 100, _currentProfile.WaterShoreRimIntensity);
+            Slider(sRim, "Distance from bank", ref _waterRimDistance, 0, 40, _currentProfile.WaterShoreRimDistance);
+            Slider(sRim, "Line thickness", ref _waterRimThickness, 1, 20, _currentProfile.WaterShoreRimThickness);
+            Slider(sRim, "Line wobble", ref _waterRimWobble, 0, 200, _currentProfile.WaterShoreRimWobble);
+            Slider(sRim, "Line brightness %", ref _waterRimBrightness, 30, 120, _currentProfile.WaterShoreRimBrightness);
+
+            // 6) Fog of war & mist
+            SettingsSection sFog = AddSettingsSection(box, "Fog of War & Mist");
+            sFog.Y = sRim.Bounds.Bottom + 40;
+
+            sFog.Add(_enableFogOfWar = AddCheckBox(null, "Enable Fog of War", _currentProfile.EnableFogOfWar, startX, startY));
+            sFog.Add(_enableFogMistEffect = AddCheckBox(null, "Enable Mist Effect", _currentProfile.EnableFogMistEffect, startX, startY));
+            Slider(sFog, "Mist density %", ref _fogMistDensity, 0, 100, (int)MathF.Round(_currentProfile.FogMistDensity * 100f));
+            Slider(sFog, "Border smoothness (0 = off)", ref _fogBorderSmooth, 0, 4, _currentProfile.FogBorderSmoothBlocks);
+            Slider(sFog, "Mist drift speed %", ref _fogMistSpeed, 0, 300, _currentProfile.FogMistSpeed);
 
             Add(rightArea, PAGE);
         }
@@ -3623,6 +3710,7 @@ namespace ClassicUO.Game.UI.Gumps
                 case 1: // general
                     _sliderFPS.Value = 60;
                     _reduceFPSWhenInactive.IsChecked = true;
+                    _vsyncCheckBox.IsChecked = true;
                     _highlightObjects.IsChecked = true;
                     _enableTopbar.IsChecked = false;
                     _newTargetSystem.IsChecked = true;
@@ -3732,13 +3820,10 @@ namespace ClassicUO.Game.UI.Gumps
                     _enableShadows.IsChecked = true;
                     _enableShadowsStatics.IsChecked = true;
                     _terrainShadowLevel.Value = 15;
-                    _antiAliasing.SelectedIndex = 0;
-                    _worldFilter.SelectedIndex = 0;
-                    _smoothTerrain.IsChecked = true;
                     _runMouseInSeparateThread.IsChecked = true;
                     _auraMouse.IsChecked = true;
                     _partyAura.IsChecked = true;
-                    _animatedWaterEffect.IsChecked = false;
+                    _animatedWaterEffect.IsChecked = true;
                     _partyAuraColorPickerBox.Hue = 0x0044;
 
                     break;
@@ -3850,6 +3935,38 @@ namespace ClassicUO.Game.UI.Gumps
                     _disableAutoMove.IsChecked = false;
 
                     break;
+
+                case 13: // exp. graphics
+                    _antiAliasing.SelectedIndex = 1;
+                    _worldFilter.SelectedIndex = 4;
+                    _regionMood.IsChecked = true;
+                    _regionMoodStrength.Value = 100;
+                    _terrain3D.IsChecked = true;
+                    _smoothTerrain.IsChecked = false;
+                    _terrainSubdivision.SelectedIndex = 2;
+                    _terrainCurveTension.Value = 85;
+                    _water3D.IsChecked = true;
+                    _waterOpacity.Value = 100;
+                    _waterWaveStrength.Value = 75;
+                    _waterCaustics.Value = 100;
+                    _waterSpecular.Value = 100;
+                    _waterReflection.Value = 100;
+                    _waterShoreFade.Value = 10;
+                    _waterFoamIntensity.Value = 22;
+                    _waterFoamWidth.Value = 55;
+                    _waterFoamSpeed.Value = 235;
+                    _waterRimIntensity.Value = 10;
+                    _waterRimDistance.Value = 4;
+                    _waterRimThickness.Value = 10;
+                    _waterRimWobble.Value = 68;
+                    _waterRimBrightness.Value = 75;
+                    _enableFogOfWar.IsChecked = true;
+                    _enableFogMistEffect.IsChecked = true;
+                    _fogMistDensity.Value = 60;
+                    _fogBorderSmooth.Value = 2;
+                    _fogMistSpeed.Value = 100;
+
+                    break;
             }
         }
 
@@ -3861,6 +3978,11 @@ namespace ClassicUO.Game.UI.Gumps
             if (Settings.GlobalSettings.FPS != _sliderFPS.Value)
             {
                 Client.Game.SetRefreshRate(_sliderFPS.Value);
+            }
+
+            if (_vsyncCheckBox != null && Settings.GlobalSettings.VSync != _vsyncCheckBox.IsChecked)
+            {
+                Client.Game.SetVSync(_vsyncCheckBox.IsChecked);
             }
 
             _currentProfile.HighlightGameObjects = _highlightObjects.IsChecked;
@@ -4176,16 +4298,43 @@ namespace ClassicUO.Game.UI.Gumps
             _currentProfile.TerrainShadowsLevel = _terrainShadowLevel.Value;
             _currentProfile.UseSsaa = _antiAliasing.SelectedIndex == 1;
             _currentProfile.WorldFilterType = _worldFilter.SelectedIndex;
+            _currentProfile.EnableRegionMood = _regionMood.IsChecked;
+            _currentProfile.RegionMoodStrength = _regionMoodStrength.Value;
             _currentProfile.UseXBR = _worldFilter.SelectedIndex == 2;
             _currentProfile.SmoothTerrain = _smoothTerrain.IsChecked;
+            _currentProfile.TerrainSubdivisionLevel = Math.Clamp(_terrainSubdivision.SelectedIndex + 1, 1, 4);
+            _currentProfile.TerrainCurveTension = _terrainCurveTension.Value;
+            _currentProfile.TerrainNormalRelief = _terrainNormalRelief.Value;
+            _currentProfile.TerrainTransitionSoftness = _terrainTransitionSoftness.Value;
+            _currentProfile.TerrainAmbientOcclusion = _terrainAmbientOcclusion.Value;
+            _currentProfile.TerrainBlendStrength = _terrainBlendStrength.Value;
             _currentProfile.AuraUnderFeetType = _auraType.SelectedIndex;
 
             Client.Game.IsMouseVisible = Settings.GlobalSettings.RunMouseInASeparateThread = _runMouseInSeparateThread.IsChecked;
 
             _currentProfile.AuraOnMouse = _auraMouse.IsChecked;
             _currentProfile.AnimatedWaterEffect = _animatedWaterEffect.IsChecked;
+            _currentProfile.Water3D = _water3D.IsChecked;
+            _currentProfile.Terrain3D = _terrain3D.IsChecked;
             _currentProfile.EnableFogOfWar = _enableFogOfWar.IsChecked;
             _currentProfile.EnableFogMistEffect = _enableFogMistEffect.IsChecked;
+            _currentProfile.FogMistDensity = _fogMistDensity.Value / 100f;
+            _currentProfile.FogBorderSmoothBlocks = _fogBorderSmooth.Value;
+            _currentProfile.FogMistSpeed = _fogMistSpeed.Value;
+            _currentProfile.WaterOpacity = _waterOpacity.Value;
+            _currentProfile.WaterWaveStrength = _waterWaveStrength.Value;
+            _currentProfile.WaterCausticStrength = _waterCaustics.Value;
+            _currentProfile.WaterSpecularStrength = _waterSpecular.Value;
+            _currentProfile.WaterReflectionStrength = _waterReflection.Value;
+            _currentProfile.WaterShoreFadeWidth = _waterShoreFade.Value;
+            _currentProfile.WaterShoreFoamIntensity = _waterFoamIntensity.Value;
+            _currentProfile.WaterShoreFoamWidth = _waterFoamWidth.Value;
+            _currentProfile.WaterFoamSpeed = _waterFoamSpeed.Value;
+            _currentProfile.WaterShoreRimIntensity = _waterRimIntensity.Value;
+            _currentProfile.WaterShoreRimDistance = _waterRimDistance.Value;
+            _currentProfile.WaterShoreRimThickness = _waterRimThickness.Value;
+            _currentProfile.WaterShoreRimWobble = _waterRimWobble.Value;
+            _currentProfile.WaterShoreRimBrightness = _waterRimBrightness.Value;
             _currentProfile.PartyAura = _partyAura.IsChecked;
             _currentProfile.PartyAuraHue = _partyAuraColorPickerBox.Hue;
             _currentProfile.HideChatGradient = _hideChatGradient.IsChecked;

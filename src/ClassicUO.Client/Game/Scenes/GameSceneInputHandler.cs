@@ -40,6 +40,11 @@ namespace ClassicUO.Game.Scenes
         {
             if ((_rightMousePressed || _continueRunning) && _world.InGame) // && !Pathfinder.AutoWalking)
             {
+                if (_world.IdleManager.IsActive)
+                {
+                    _world.IdleManager.Stop((byte)Managers.IdleStatus.CancelledByUser);
+                }
+
                 if (_world.Player.Pathfinder.AutoWalking)
                 {
                     _world.Player.Pathfinder.StopAutoWalk();
@@ -335,6 +340,11 @@ namespace ClassicUO.Game.Scenes
             if (!UIManager.IsMouseOverWorld)
             {
                 return false;
+            }
+
+            if (_world.IdleManager.IsActive)
+            {
+                _world.IdleManager.Stop((byte)Managers.IdleStatus.CancelledByUser);
             }
 
             if (_world.CustomHouseManager != null)
@@ -824,6 +834,11 @@ namespace ClassicUO.Game.Scenes
                 return false;
             }
 
+            if (_world.IdleManager.IsActive)
+            {
+                _world.IdleManager.Stop((byte)Managers.IdleStatus.CancelledByUser);
+            }
+
             _rightMousePressed = true;
             _continueRunning = false;
             StopFollowing();
@@ -857,6 +872,11 @@ namespace ClassicUO.Game.Scenes
             if (!UIManager.IsMouseOverWorld)
             {
                 return false;
+            }
+
+            if (_world.IdleManager.IsActive)
+            {
+                _world.IdleManager.Stop((byte)Managers.IdleStatus.CancelledByUser);
             }
 
             if (ProfileManager.CurrentProfile.EnablePathfind && !_world.Player.Pathfinder.AutoWalking)
@@ -1147,7 +1167,11 @@ namespace ClassicUO.Game.Scenes
             {
                 case SDL.SDL_Keycode.SDLK_ESCAPE:
 
-                    if (_world.Player.Pathfinder.AutoWalking && _world.Player.Pathfinder.PathindingCanBeCancelled)
+                    if (_world.IdleManager.IsActive)
+                    {
+                        _world.IdleManager.Stop((byte)Managers.IdleStatus.CancelledByUser);
+                    }
+                    else if (_world.Player.Pathfinder.AutoWalking && _world.Player.Pathfinder.PathindingCanBeCancelled)
                     {
                         _world.Player.Pathfinder.StopAutoWalk();
                     }

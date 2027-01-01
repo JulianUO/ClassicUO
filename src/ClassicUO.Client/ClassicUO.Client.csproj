@@ -78,7 +78,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="$(ProjectDir)..\..\Data\Client\regionmoods.json" CopyToOutputDirectory="PreserveNewest" Link="Data\Client\regionmoods.json" />
     <None Include="$(ProjectDir)..\..\Data\Client\Fonts\**\*.*" CopyToOutputDirectory="PreserveNewest" Link="Data\Client\Fonts\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="$(ProjectDir)..\..\Data\Client\CustomArt\**\*.*" CopyToOutputDirectory="PreserveNewest" Link="Data\Client\CustomArt\%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(ProjectDir)Resources\Fonts\Avatar.ttf" LogicalName="Avatar.ttf" />
     <EmbeddedResource Include="$(ProjectDir)Resources\Fonts\CLF-UoClassic.ttf" LogicalName="CLF-UoClassic.ttf" />
     <Reference Include="cuoapi">
@@ -112,5 +114,12 @@
     <Copy SourceFiles="@(MonockickstartPath)" DestinationFolder="$(PublishDir)\" SkipUnchangedFiles="true" Condition="'$(_IsLinux)' == 'true' Or '$(_IsMacOS)' == 'true'" />
 
   </Target>
+
+  <ItemGroup>
+    <None Include="..\ClassicUO.Renderer\shaders\Water.fxc">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <TargetPath>shaders\Water.fxc</TargetPath>
+    </None>
+  </ItemGroup>
 
 </Project>

@@ -52,13 +52,15 @@ namespace ClassicUO.Game.UI.Controls
             {
                 var texture = artInfo.Texture;
                 var sourceRectangle = artInfo.UV;
+                int width = artInfo.DrawWidth;
+                int height = artInfo.DrawHeight;
                 renderLists.AddGumpWithAtlas
                 (
                     (batcher) =>
                     {
                         batcher.Draw(
                             texture,
-                            new Vector2(x + _tileX, y + _tileY),
+                            new Rectangle(x + _tileX, y + _tileY, width, height),
                             sourceRectangle,
                             hueVector,
                             layerDepth

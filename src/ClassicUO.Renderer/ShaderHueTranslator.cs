@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: BSD-2-Clause
 
 using Microsoft.Xna.Framework;
 using System.Runtime.CompilerServices;
@@ -18,6 +18,8 @@ namespace ClassicUO.Renderer
         public const byte SHADER_SHADOW = 8;
         public const byte SHADER_LIGHTS = 9;
         public const byte SHADER_EFFECT_HUED = 10;
+        public const byte SHADER_TERRAIN_3D = 11;
+        public const byte SHADER_TERRAIN_3D_HUED = 12;
 
         private const byte GUMP_OFFSET = 20;
 

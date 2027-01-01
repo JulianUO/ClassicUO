@@ -64,14 +64,12 @@ namespace ClassicUO.Renderer
             if (!TryReadImage(path, out pixels, out width, out height))
                 return false;
 
-            bool missingOriginal = originalWidth <= 0 || originalHeight <= 0;
-            bool larger =
-                width >= originalWidth
-                && height >= originalHeight
-                && (width > originalWidth || height > originalHeight);
-
-            if (!missingOriginal && !larger)
+            if (!IsSizeAccepted(width, height, originalWidth, originalHeight))
             {
+                Log.Warn(
+                    $"CustomArt: ignoring {path}: {width}x{height} is smaller than the original {originalWidth}x{originalHeight}"
+                );
+
                 pixels = null;
                 width = 0;
                 height = 0;
@@ -80,6 +78,14 @@ namespace ClassicUO.Renderer
 
             return true;
         }
+
+        /// <summary>
+        /// A replacement must be at least as big as the original. Ids with no original accept any size.
+        /// </summary>
+        public static bool IsSizeAccepted(int width, int height, int originalWidth, int originalHeight)
+            => originalWidth <= 0
+               || originalHeight <= 0
+               || (width >= originalWidth && height >= originalHeight);
 
         private static void EnsureIndex()
         {
@@ -121,7 +127,10 @@ namespace ClassicUO.Renderer
                 }
 
                 if (!TryParseId(Path.GetFileNameWithoutExtension(file), out int id))
+                {
+                    Log.Warn($"CustomArt: ignoring {file}: the name is not an id (use 0x0F51 or 3921)");
                     continue;
+                }
 
                 if (!map.TryGetValue(id, out string existing))
                 {

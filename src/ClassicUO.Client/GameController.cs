@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: BSD-2-Clause
 
 using ClassicUO.Configuration;
 using ClassicUO.Game;
@@ -51,7 +51,7 @@ namespace ClassicUO
             };
 
             GraphicManager.PreferredDepthStencilFormat = DepthFormat.Depth24Stencil8;
-            SetVSync(false);
+            SetVSync(Settings.GlobalSettings.VSync);
 
             Window.ClientSizeChanged += WindowOnClientSizeChanged;
             Window.AllowUserResizing = true;
@@ -99,6 +99,7 @@ namespace ClassicUO
                 GraphicManager.GraphicsProfile = GraphicsProfile.HiDef;
             }
 
+            GraphicManager.SynchronizeWithVerticalRetrace = Settings.GlobalSettings.VSync;
             GraphicManager.ApplyChanges();
 
             SetRefreshRate(Settings.GlobalSettings.FPS);
@@ -202,7 +203,12 @@ namespace ClassicUO
 
         public void SetVSync(bool value)
         {
+            Settings.GlobalSettings.VSync = value;
             GraphicManager.SynchronizeWithVerticalRetrace = value;
+            if (GraphicManager.GraphicsDevice != null)
+            {
+                GraphicManager.ApplyChanges();
+            }
         }
 
         public void SetRefreshRate(int rate)
@@ -427,7 +433,13 @@ namespace ClassicUO
             ];
             _suppressedDraw = false;
 
-            if (_totalElapsed > x)
+            if (GraphicManager.SynchronizeWithVerticalRetrace && IsActive && Settings.GlobalSettings.FPS >= 60)
+            {
+                // When hardware VSync is active and window is focused,
+                // vertical blanking interval paces the frames smoothly without tearing or stutter.
+                _totalElapsed = 0;
+            }
+            else if (_totalElapsed > x)
             {
                 _totalElapsed %= x;
             }
@@ -485,6 +497,9 @@ namespace ClassicUO
             _totalFrames++;
 
             GraphicsDevice.Clear(Color.Black);
+
+            // Only the game scene grades the world; it sets this again each frame.
+            _renderTargets.SetMood(null);
 
             if (Scene != null && Scene.IsLoaded && !Scene.IsDestroyed)
             {

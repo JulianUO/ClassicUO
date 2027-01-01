@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: BSD-2-Clause
 
 using System;
 using System.IO;
@@ -55,6 +55,8 @@ namespace ClassicUO.Configuration
         [JsonPropertyName("last_server_name")] public string LastServerName { get; set; } = string.Empty;
 
         [JsonPropertyName("fps")] public int FPS { get; set; } = 60;
+
+        [JsonPropertyName("vsync")] public bool VSync { get; set; } = true;
 
         [JsonPropertyName("screen_scale")] public float ScreenScale { get; set; } = 1f;
 

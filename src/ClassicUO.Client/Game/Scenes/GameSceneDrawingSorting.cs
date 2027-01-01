@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: BSD-2-Clause
+// SPDX-License-Identifier: BSD-2-Clause
 
 using System.Collections.Generic;
 using ClassicUO.Assets;
@@ -590,8 +590,9 @@ namespace ClassicUO.Game.Scenes
                     return 0;
                 }
 
-                mesh.Statics.SetVisible(obj.MeshSpriteIndex, obj.AlphaHue, cot);
-                ApplyMeshHue(obj, mesh.Statics);
+                var targetLayer = obj.InSubmergedMesh ? mesh.SubmergedStatics : mesh.Statics;
+                targetLayer.SetVisible(obj.MeshSpriteIndex, obj.AlphaHue, cot);
+                ApplyMeshHue(obj, targetLayer);
 
                 if (itemData.IsLight)
                 {
@@ -664,25 +665,34 @@ namespace ClassicUO.Game.Scenes
                 partial = m.ItemData.IsPartialHue;
             }
 
+            bool smoothTerrain = profile.SmoothTerrain;
+            bool terrain3D = profile.Terrain3D;
+            byte landShader = terrain3D ? ShaderHueTranslator.SHADER_TERRAIN_3D : ShaderHueTranslator.SHADER_LAND;
+            byte landHuedShader = terrain3D ? ShaderHueTranslator.SHADER_TERRAIN_3D_HUED : ShaderHueTranslator.SHADER_LAND_HUED;
+
             float hueX, hueY;
             if (hue != 0)
             {
                 hueX = hue - 1;
-                if (obj is Land land && land.IsStretched)
-                    hueY = ShaderHueTranslator.SHADER_LAND_HUED;
+                if (obj is Land land && land.ShouldDrawTexmap(smoothTerrain, terrain3D))
+                    hueY = landHuedShader;
                 else
                     hueY = partial ? ShaderHueTranslator.SHADER_PARTIAL_HUED : ShaderHueTranslator.SHADER_HUED;
             }
             else
             {
                 hueX = 0;
-                if (obj is Land land && land.IsStretched)
-                    hueY = ShaderHueTranslator.SHADER_LAND;
+                if (obj is Land land)
+                    hueY = land.ShouldDrawTexmap(smoothTerrain, terrain3D) ? landShader : (terrain3D ? ShaderHueTranslator.SHADER_TERRAIN_3D : ShaderHueTranslator.SHADER_NONE);
                 else
                     hueY = ShaderHueTranslator.SHADER_NONE;
             }
 
-            layer.SetHue(obj.MeshSpriteIndex, hueX, hueY);
+            int spriteCount = obj is Land l ? l.MeshSpriteCount : 1;
+            for (int s = 0; s < spriteCount; s++)
+            {
+                layer.SetHue(obj.MeshSpriteIndex + s, hueX, hueY);
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -894,8 +904,9 @@ namespace ClassicUO.Game.Scenes
                         continue;
                     }
 
-                    mesh.Statics.SetVisible(obj.MeshSpriteIndex, obj.AlphaHue, meshCot);
-                    ApplyMeshHue(obj, mesh.Statics);
+                    var targetLayer = obj.InSubmergedMesh ? mesh.SubmergedStatics : mesh.Statics;
+                    targetLayer.SetVisible(obj.MeshSpriteIndex, obj.AlphaHue, meshCot);
+                    ApplyMeshHue(obj, targetLayer);
 
                     if (meshItemData.IsLight)
                     {

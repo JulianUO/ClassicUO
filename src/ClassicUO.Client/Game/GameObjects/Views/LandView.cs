@@ -24,7 +24,8 @@ namespace ClassicUO.Game.GameObjects
 
             ushort hue = Hue;
             bool smoothTerrain = ProfileManager.CurrentProfile?.SmoothTerrain == true;
-            bool useTexmap = ShouldDrawTexmap(smoothTerrain);
+            bool terrain3D = ProfileManager.CurrentProfile?.Terrain3D == true;
+            bool useTexmap = ShouldDrawTexmap(smoothTerrain, terrain3D);
 
             if (ProfileManager.CurrentProfile.HighlightGameObjects && SelectedObject.Object == this)
             {
@@ -42,20 +43,23 @@ namespace ClassicUO.Game.GameObjects
                 hue = Constants.DEAD_RANGE_COLOR;
             }
 
+            byte landShader = terrain3D ? ShaderHueTranslator.SHADER_TERRAIN_3D : ShaderHueTranslator.SHADER_LAND;
+            byte landHuedShader = terrain3D ? ShaderHueTranslator.SHADER_TERRAIN_3D_HUED : ShaderHueTranslator.SHADER_LAND_HUED;
+
             Vector3 hueVec;
             if (hue != 0)
             {
                 hueVec.X = hue - 1;
                 hueVec.Y = useTexmap
-                    ? ShaderHueTranslator.SHADER_LAND_HUED
+                    ? landHuedShader
                     : ShaderHueTranslator.SHADER_HUED;
             }
             else
             {
                 hueVec.X = 0;
                 hueVec.Y = useTexmap
-                    ? ShaderHueTranslator.SHADER_LAND
-                    : ShaderHueTranslator.SHADER_NONE;
+                    ? landShader
+                    : (terrain3D ? ShaderHueTranslator.SHADER_TERRAIN_3D : ShaderHueTranslator.SHADER_NONE);
             }
             hueVec.Z = 1f;
 
@@ -178,7 +182,7 @@ namespace ClassicUO.Game.GameObjects
 
         public override bool CheckMouseSelection()
         {
-            if (IsStretched || ShouldDrawTexmap(ProfileManager.CurrentProfile?.SmoothTerrain == true))
+            if (IsStretched || ShouldDrawTexmap(ProfileManager.CurrentProfile?.SmoothTerrain == true, ProfileManager.CurrentProfile?.Terrain3D == true))
             {
                 return SelectedObject.IsPointInStretchedLand(
                     ref YOffsets,
