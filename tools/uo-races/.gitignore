@@ -1,0 +1,9 @@
+__pycache__/
+*.png
+*.gif
+*.vd
+*.gump
+base.json
+razas*/
+build/
+ref*/
