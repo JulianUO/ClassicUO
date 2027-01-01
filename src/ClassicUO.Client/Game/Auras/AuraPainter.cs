@@ -95,9 +95,6 @@ namespace ClassicUO.Game.Auras
         public const int STEPS = 20;
         public const int STEP_MS = 100;
 
-        /// <summary>Length of the charge that plays when an aura gathers on a mount.</summary>
-        public const int GATHER_MS = 1400;
-
         // [level] for levels 0 to 5: 4 is the look that was first approved, 5 is a boss.
         private static readonly float[] TINT = { 0, 0.7f, 0.85f, 0.95f, 1, 1 };
         private static readonly float[] REACH = { 0, 0, 0.6f, 0.75f, 1, 1.6f };
@@ -195,8 +192,7 @@ namespace ClassicUO.Game.Auras
 
         /// <param name="trailX">Screen direction behind the figure (-1, 0 or 1).</param>
         /// <param name="trailY">Screen direction behind the figure (-1, 0 or 1).</param>
-        /// <param name="gather">Progress of the charge from 0 to 1, or negative when none is playing.</param>
-        public static void Paint(AuraCanvas c, AuraDefinition aura, int level, int step, int trailX, int trailY, float gather = -1)
+        public static void Paint(AuraCanvas c, AuraDefinition aura, int level, int step, int trailX, int trailY)
         {
             Array.Clear(c.Pixels, 0, c.Length);
             level = Math.Clamp(level, 1, AuraCatalog.MAX_LEVEL);
@@ -209,14 +205,6 @@ namespace ClassicUO.Game.Auras
 
             var k = new Context(c, aura, level, step, trailX, trailY, box);
             Distances(c);
-
-            // before the charge bursts, only the motes falling in are seen
-            if (gather >= 0 && gather < 0.6f)
-            {
-                GatherMotes(k, gather / 0.6f);
-
-                return;
-            }
 
             foreach (AuraEffect e in aura.Effects)
             {
@@ -240,11 +228,6 @@ namespace ClassicUO.Game.Auras
                 {
                     Front(k, e);
                 }
-            }
-
-            if (gather >= 0.6f)
-            {
-                GatherBurst(k, (gather - 0.6f) / 0.4f);
             }
         }
 
@@ -859,84 +842,6 @@ namespace ClassicUO.Game.Auras
                     x += (int)(Random(y - c.AnchorY + 300, 9) * 3) - 1;
                     Dot(c, x, y, e.Color(0), 0.95f);
                     Dot(c, x + 1, y, e.Color(1), 0.5f);
-                }
-            }
-        }
-
-        // ------------------------------------------------------------ mounting
-
-        private static void GatherMotes(in Context k, float q)
-        {
-            AuraCanvas c = k.C;
-            int total = 0;
-
-            for (int i = 0; i < c.Length; i++)
-            {
-                if (c.Subject[i] >> 24 != 0) total++;
-            }
-
-            for (int n = 0; n < 90; n++)
-            {
-                float along = Math.Clamp(q * 1.5f - Random(n, 4) * 0.5f, 0, 1);
-
-                if (along <= 0 || along >= 1 || total == 0)
-                {
-                    continue;
-                }
-
-                int pick = (int)(Random(n, 2) * total), tx = 0, ty = 0;
-
-                for (int i = 0; i < c.Length; i++)
-                {
-                    if (c.Subject[i] >> 24 != 0 && pick-- == 0)
-                    {
-                        tx = i % c.Width;
-                        ty = i / c.Width;
-
-                        break;
-                    }
-                }
-
-                float angle = Random(n, 1) * MathF.Tau;
-                float from = 26 + Random(n, 3) * 34;
-
-                for (int tail = 0; tail < 3; tail++)
-                {
-                    float a = MathF.Pow(Math.Max(0, along - tail * 0.05f), 1.6f);
-                    float x = tx + MathF.Cos(angle) * from * (1 - a);
-                    float y = ty + MathF.Sin(angle) * from * 0.75f * (1 - a);
-                    Dot(c, x, y, k.Aura.Rim, (tail == 0 ? 1f : tail == 1 ? 0.6f : 0.3f) * Math.Min(1, along * 3));
-                }
-            }
-        }
-
-        private static void GatherBurst(in Context k, float q)
-        {
-            AuraCanvas c = k.C;
-            float cx = (k.Box.X0 + k.Box.X1) / 2f, cy = (k.Box.Y0 + k.Box.Y1) / 2f;
-
-            for (int y = 0; y < c.Height; y++)
-            {
-                for (int x = 0; x < c.Width; x++)
-                {
-                    float dx = (x - cx) / 1.25f, dy = y - cy;
-                    float r = MathF.Sqrt(dx * dx + dy * dy) + k.Dither(x, y) * 3;
-
-                    if (MathF.Abs(r - (8 + q * 52)) < 2.6f - q * 1.6f)
-                    {
-                        Blend(c, x, y, k.Aura.Rim, 0.9f * (1 - q));
-                    }
-
-                    int d = c.Distance[y * c.Width + x];
-
-                    if (d is > 0 and <= 2)
-                    {
-                        Blend(c, x, y, k.Aura.Rim, 0.9f * (1 - q));
-                    }
-                    else if (d == 0)
-                    {
-                        Blend(c, x, y, k.Aura.Rim, 0.75f * (1 - q) * (1 - q));
-                    }
                 }
             }
         }

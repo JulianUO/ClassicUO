@@ -32,13 +32,16 @@ Paquete `0xFE`, comando `0x0021`, longitud 12:
 
     [0xFE][0x000C][0x0021][serial u32][aura u8][nivel u8][flags u8]
 
-- `serial`: el personaje sobre el que se dibuja. Para una montura, el del jinete.
+- `serial`: el personaje sobre el que se dibuja. Una montura suelta tiene el suyo; con jinete, se manda
+  al serial del jinete (y también al de la montura, para que al desmontar no haya corte).
 - `aura` o `nivel` en 0: la quita.
 - `flags` bit 0: de montura, se muestra solo mientras se lo ve montado.
 
-El cliente olvida el aura a los 6 segundos de no recibirla, así que el server la repite (cada 2 s).
-El script de Sphere es `custom/uoa_auras.scp`: `TAG.AURA`, `TAG.AURA_LV`, `TAG.AURA_FIJA` y los
-comandos de GM `.aura` y `.aurafija`.
+El aura es fija: es parte de la criatura y no tiene animación de entrada. El server la repite cada 2 s
+y avisa cuando se la quitan; el cliente solo la olvida si pasa un minuto sin noticias.
+
+El script de Sphere es `custom/uoa_auras.scp`: `TAG.AURA` y `TAG.AURA_LV` en la criatura, los comandos de
+GM `.aura` y `.aurafija`, y dos líneas en `sphere_events_players.scp` (`@LogIn` y `@Mount`).
 
 ## Cambiar o agregar auras
 

@@ -142,5 +142,28 @@ namespace ClassicUO.UnitTests.Game.Auras
             auras.TryGet(0x20, false, out aura).Should().BeTrue();
             aura.Definition.Name.Should().Be("sombra");
         }
+
+        [Fact]
+        public void A_server_aura_does_not_blink_out_between_repeats()
+        {
+            MobileAuraManager auras = Manager();
+            uint before = Time.Ticks;
+
+            try
+            {
+                Time.Ticks = 1_000;
+                auras.SetServer(0x30, 1, 3, 0);
+
+                Time.Ticks = 1_000 + 30_000;
+                auras.TryGet(0x30, false, out _).Should().BeTrue();
+
+                Time.Ticks = 1_000 + MobileAuraManager.SERVER_TTL_MS + 1;
+                auras.TryGet(0x30, false, out _).Should().BeFalse();
+            }
+            finally
+            {
+                Time.Ticks = before;
+            }
+        }
     }
 }

@@ -164,7 +164,6 @@ namespace ClassicUO.Game.GameObjects
             sbyte mountOffsetY = 0;
 
             bool ridden = isHuman && mount != null && mount.Graphic != 0x3E96;
-            uint mountedAt = TrackMounting(ridden);
             MobileAuraManager auras = World.Auras;
             ActiveAura aura = default;
 
@@ -494,7 +493,6 @@ namespace ClassicUO.Game.GameObjects
                     Serial,
                     aura,
                     (byte)(layerDir & 7),
-                    mountedAt,
                     VisualScale,
                     AlphaHue / 255f,
                     depth

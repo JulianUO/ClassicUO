@@ -78,8 +78,7 @@ imagen quieta: el movimiento se ve en el juego.
 2. `python3 tools/aura/ver.py sphere manifest.json` y copiar `build/sphere/aura_<nombre>.scp` a
    `SphereServer\scripts\custom\`. Sin eso el server no conoce el nombre.
 3. Probar: `-aura reload` y `-aura <nombre> 4` en el cliente; con server, `.aura <nombre> 4`
-   (montura) o `.aurafija <nombre> 5` (boss). Un boss o montura que nazca con ella: en un CHARDEF
-   **nuevo**, `ON=@Create` con `TAG.AURA=aura_<nombre>`, `TAG.AURA_LV=5` y, si es boss,
-   `TAG.AURA_FIJA=1`.
+   o `.aurafija <nombre> 5` (boss). Un boss o montura que nazca con ella: en un CHARDEF **nuevo**,
+   `ON=@Create` con `TAG.AURA=aura_<nombre>` y `TAG.AURA_LV=5`. El aura se ve siempre, montada o no.
 
 Para mejorar una de fábrica (solo si lo piden): mismo `name` en el manifest, y su mismo `id`.

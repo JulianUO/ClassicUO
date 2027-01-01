@@ -28,8 +28,11 @@ namespace ClassicUO.Game.Auras
     /// </summary>
     internal sealed class MobileAuraManager
     {
-        /// <summary>The server repeats what it says; without that an aura fades out after this long.</summary>
-        public const int SERVER_TTL_MS = 6000;
+        /// <summary>
+        /// The server repeats what it says and says so when an aura is taken off. This only forgets what
+        /// it stopped talking about, far enough out that a late repeat never makes an aura blink.
+        /// </summary>
+        public const int SERVER_TTL_MS = 60_000;
 
         /// <summary>Flag of the server message: only while the mobile is mounted.</summary>
         public const byte FLAG_MOUNT_ONLY = 1;
@@ -45,16 +48,12 @@ namespace ClassicUO.Game.Auras
             public int Left, Top;
             public long Key;
             public uint LastUsed;
-            public byte AuraId;
-            public uint GatherStart, GatheredMount;
-            public bool Gathering;
         }
 
         private readonly Dictionary<uint, Server> _server = new Dictionary<uint, Server>();
         private readonly Dictionary<uint, Local> _local = new Dictionary<uint, Local>();
         private readonly Dictionary<uint, Sprite> _sprites = new Dictionary<uint, Sprite>();
         private readonly Dictionary<long, Animations.FramePixels[]> _frames = new Dictionary<long, Animations.FramePixels[]>();
-        private readonly HashSet<uint> _gatherNext = new HashSet<uint>();
         private readonly List<AuraPiece> _pieces = new List<AuraPiece>(16);
         private readonly Func<AuraCatalog> _loadCatalog;
         private readonly Func<ushort, byte, byte, bool, Animations.FramePixels[]> _readFrames;
@@ -106,7 +105,6 @@ namespace ClassicUO.Game.Auras
         {
             _server.Clear();
             _local.Clear();
-            _gatherNext.Clear();
             _frames.Clear();
             ClearSprites();
         }
@@ -132,7 +130,6 @@ namespace ClassicUO.Game.Auras
         public void SetLocal(uint serial, AuraDefinition aura, int level, bool mountOnly)
         {
             _local[serial] = new Local(aura.Name, (byte)Math.Clamp(level, 1, AuraCatalog.MAX_LEVEL), mountOnly);
-            _gatherNext.Add(serial);
         }
 
         /// <summary>Forgets the local aura; what the server says applies again.</summary>
@@ -196,7 +193,6 @@ namespace ClassicUO.Game.Auras
             uint serial,
             in ActiveAura aura,
             byte facing,
-            uint mountedAt,
             Vector2 scale,
             float alpha,
             float depth
@@ -216,7 +212,6 @@ namespace ClassicUO.Game.Auras
                 _sprites[serial] = sprite = new Sprite();
             }
 
-            float gather = Gather(sprite, serial, aura, mountedAt);
             int step = (int)(Time.Ticks / AuraPainter.STEP_MS % AuraPainter.STEPS);
             bool mounted = false;
             var hash = new HashCode();
@@ -231,13 +226,12 @@ namespace ClassicUO.Game.Auras
             hash.Add(aura.Definition);
             hash.Add(aura.Level);
             hash.Add(facing);
-            hash.Add(gather < 0 ? -1 : (int)(gather * 28));
             long key = hash.ToHashCode();
 
             // repainted ten times a second, or when the pose changes; the rest of the frames reuse it
             if (key != sprite.Key || sprite.Texture == null || sprite.Texture.IsDisposed)
             {
-                if (!Paint(batcher.GraphicsDevice, sprite, aura, mounted, facing, step, gather))
+                if (!Paint(batcher.GraphicsDevice, sprite, aura, mounted, facing, step))
                 {
                     return;
                 }
@@ -249,38 +243,7 @@ namespace ClassicUO.Game.Auras
             Draw(batcher, sprite, scale, alpha, depth);
         }
 
-        private float Gather(Sprite sprite, uint serial, in ActiveAura aura, uint mountedAt)
-        {
-            uint now = Time.Ticks;
-            bool justMounted = mountedAt != 0 && mountedAt != sprite.GatheredMount && now - mountedAt < 4000;
-
-            if (_gatherNext.Remove(serial) || justMounted)
-            {
-                sprite.GatherStart = now;
-                sprite.GatheredMount = mountedAt;
-                sprite.Gathering = true;
-            }
-
-            sprite.AuraId = aura.Definition.Id;
-
-            if (!sprite.Gathering)
-            {
-                return -1;
-            }
-
-            float progress = (now - sprite.GatherStart) / (float)AuraPainter.GATHER_MS;
-
-            if (progress >= 1)
-            {
-                sprite.Gathering = false;
-
-                return -1;
-            }
-
-            return progress;
-        }
-
-        private bool Paint(GraphicsDevice device, Sprite sprite, in ActiveAura aura, bool mounted, byte facing, int step, float gather)
+        private bool Paint(GraphicsDevice device, Sprite sprite, in ActiveAura aura, bool mounted, byte facing, int step)
         {
             int minX = 0, minY = 0, maxX = 0, maxY = 0;
             bool any = false;
@@ -346,7 +309,7 @@ namespace ClassicUO.Game.Auras
             }
 
             (int trailX, int trailY) = Behind(facing);
-            AuraPainter.Paint(canvas, aura.Definition, aura.Level, step, trailX, trailY, gather);
+            AuraPainter.Paint(canvas, aura.Definition, aura.Level, step, trailX, trailY);
 
             if (sprite.Texture == null || sprite.Texture.IsDisposed || sprite.Texture.Width < width || sprite.Texture.Height < height)
             {
