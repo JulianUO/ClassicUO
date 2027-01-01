@@ -313,6 +313,11 @@ namespace ClassicUO.Configuration
         public int RegionMoodStrength { get; set; } = 100;
 
         /// <summary>
+        /// Auras of mounts and creatures (Data/Client/auras.json and the server's messages).
+        /// </summary>
+        public bool ShowMobileAuras { get; set; } = true;
+
+        /// <summary>
         /// Use texmaps on flat land, linear filtering on terrain, and blend neighboring land types.
         /// Wet / water tiles are excluded from forced texmaps and edge blends.
         /// </summary>

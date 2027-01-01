@@ -79,6 +79,7 @@
 
   <ItemGroup>
     <None Include="$(ProjectDir)..\..\Data\Client\regionmoods.json" CopyToOutputDirectory="PreserveNewest" Link="Data\Client\regionmoods.json" />
+    <None Include="$(ProjectDir)..\..\Data\Client\auras.json" CopyToOutputDirectory="PreserveNewest" Link="Data\Client\auras.json" />
     <None Include="$(ProjectDir)..\..\Data\Client\Fonts\**\*.*" CopyToOutputDirectory="PreserveNewest" Link="Data\Client\Fonts\%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="$(ProjectDir)..\..\Data\Client\CustomArt\**\*.*" CopyToOutputDirectory="PreserveNewest" Link="Data\Client\CustomArt\%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(ProjectDir)Resources\Fonts\Avatar.ttf" LogicalName="Avatar.ttf" />

@@ -229,28 +229,30 @@ namespace ClassicUO.Renderer.Animations
             return index;
         }
 
-        public Span<SpriteInfo> GetAnimationFrames(
-            ushort id,
-            byte action,
+        // Follows Body.def and the UOP replacements down to the group a body's action is read from.
+        private AnimationGroup ResolveGroup(
+            ref ushort id,
+            ref byte action,
             byte dir,
             out ushort hue,
             out bool useUOP,
-            bool isEquip = false,
-            bool isCorpse = false,
-            bool forceUOP = false
+            out IndexAnimation index,
+            bool isEquip,
+            bool isCorpse
         )
         {
             hue = 0;
             useUOP = false;
+            index = null;
 
             if (action >= AnimationsLoader.MAX_ACTIONS || dir >= AnimationsLoader.MAX_DIRECTIONS)
             {
-                return Span<SpriteInfo>.Empty;
+                return null;
             }
 
-            var index = GetIndexAnim(id, ref hue, isCorpse);
+            index = GetIndexAnim(id, ref hue, isCorpse);
             if (index == null)
-                return Span<SpriteInfo>.Empty;
+                return null;
 
             useUOP = (index.Flags & AnimationFlags.UseUopAnimation) != 0;
 
@@ -262,7 +264,7 @@ namespace ClassicUO.Renderer.Animations
 
                 index = GetIndexAnim(id, ref hue, isCorpse);
                 if (index == null)
-                    return Span<SpriteInfo>.Empty;
+                    return null;
             }
 
 
@@ -277,7 +279,7 @@ namespace ClassicUO.Renderer.Animations
             var currentAnimType = GetAnimType(id);
             if (isEquip && currentAnimType != AnimationGroupsType.Equipment && currentAnimType != AnimationGroupsType.Human)
             {
-                return Span<SpriteInfo>.Empty;
+                return null;
             }
 
             // NOTE:
@@ -286,13 +288,116 @@ namespace ClassicUO.Renderer.Animations
             if (useUOP)
             {
                 if (index.UopGroups == null || action >= index.UopGroups.Length)
-                    return Span<SpriteInfo>.Empty;
+                    return null;
                 groupObj = index.UopGroups[action];
             }
             else if (index.Groups != null && action < index.Groups.Length)
             {
                 groupObj = index.Groups[action];
             }
+
+            return groupObj;
+        }
+
+        private Span<AnimationsLoader.FrameInfo> ReadFrames(ushort id, byte action, byte dir, bool useUOP, IndexAnimation index, AnimationGroup groupObj)
+        {
+            Span<AnimationsLoader.FrameInfo> frames;
+
+            if (useUOP
+            //animDir.IsUOP ||
+            ///* If it's not flagged as UOP, but there is no mul data, try to load
+            //* it as a UOP anyway. */
+            //(animDir.Address == 0 && animDir.Size == 0)
+            )
+            {
+                var uopGroupObj = (AnimationGroupUop)groupObj;
+                var ff = new AnimationsLoader.AnimationDirection()
+                {
+                    Position = uopGroupObj.Offset,
+                    Size = uopGroupObj.CompressedLength,
+                    UncompressedSize = uopGroupObj.DecompressedLength,
+                    CompressionType = uopGroupObj.CompressionType
+                };
+
+                frames = _animationLoader.ReadUOPAnimationFrames(
+                    id,
+                    action,
+                    dir,
+                    index.Type,
+                    index.FileIndex,
+                    ff
+                );
+            }
+            else
+            {
+                var ff = new AnimationsLoader.AnimationDirection()
+                {
+                    Position = groupObj.Direction[dir].Address,
+                    Size = groupObj.Direction[dir].Size,
+                };
+
+                frames = _animationLoader.ReadMULAnimationFrames(index.FileIndex, ff);
+            }
+
+            return frames;
+        }
+
+        /// <summary>The pixels of one frame, for effects that are computed from the shape of a body.</summary>
+        public readonly record struct FramePixels(uint[] Pixels, int Width, int Height, int CenterX, int CenterY);
+
+        /// <summary>
+        /// Reads every frame of one direction again, as copies the caller may keep. Empty when there is
+        /// no such animation. Not meant to be called every draw: cache what it returns.
+        /// </summary>
+        public FramePixels[] ReadFramePixels(ushort id, byte action, byte dir, bool isEquip = false)
+        {
+            if (action >= AnimationsLoader.MAX_ACTIONS || dir >= AnimationsLoader.MAX_DIRECTIONS)
+            {
+                return Array.Empty<FramePixels>();
+            }
+
+            AnimationGroup groupObj = ResolveGroup(ref id, ref action, dir, out _, out bool useUOP, out IndexAnimation index, isEquip, false);
+
+            if (groupObj == null || groupObj.Direction[dir].Address == uint.MaxValue)
+            {
+                return Array.Empty<FramePixels>();
+            }
+
+            Span<AnimationsLoader.FrameInfo> frames = ReadFrames(id, action, dir, useUOP, index, groupObj);
+            var result = new FramePixels[frames.Length];
+
+            for (int i = 0; i < frames.Length; i++)
+            {
+                ref var frame = ref frames[i];
+
+                // the loader reuses its buffers, so the pixels are copied out
+                if (frame.Width > 0 && frame.Height > 0 && frame.Num >= 0 && frame.Num < result.Length)
+                {
+                    result[frame.Num] = new FramePixels(
+                        frame.Pixels.AsSpan(0, frame.Width * frame.Height).ToArray(),
+                        frame.Width,
+                        frame.Height,
+                        frame.CenterX,
+                        frame.CenterY
+                    );
+                }
+            }
+
+            return result;
+        }
+
+        public Span<SpriteInfo> GetAnimationFrames(
+            ushort id,
+            byte action,
+            byte dir,
+            out ushort hue,
+            out bool useUOP,
+            bool isEquip = false,
+            bool isCorpse = false,
+            bool forceUOP = false
+        )
+        {
+            AnimationGroup groupObj = ResolveGroup(ref id, ref action, dir, out hue, out useUOP, out IndexAnimation index, isEquip, isCorpse);
 
             if (groupObj == null)
             {
@@ -306,45 +411,9 @@ namespace ClassicUO.Renderer.Animations
                 return Span<SpriteInfo>.Empty;
             }
 
-            Span<AnimationsLoader.FrameInfo> frames;
-
             if (animDir.FrameCount <= 0 && animDir.SpriteInfos == null)
             {
-                if (useUOP
-                //animDir.IsUOP ||
-                ///* If it's not flagged as UOP, but there is no mul data, try to load
-                //* it as a UOP anyway. */
-                //(animDir.Address == 0 && animDir.Size == 0)
-                )
-                {
-                    var uopGroupObj = (AnimationGroupUop)groupObj;
-                    var ff = new AnimationsLoader.AnimationDirection()
-                    {
-                        Position = uopGroupObj.Offset,
-                        Size = uopGroupObj.CompressedLength,
-                        UncompressedSize = uopGroupObj.DecompressedLength,
-                        CompressionType = uopGroupObj.CompressionType
-                    };
-
-                    frames = _animationLoader.ReadUOPAnimationFrames(
-                        id,
-                        action,
-                        dir,
-                        index.Type,
-                        index.FileIndex,
-                        ff
-                    );
-                }
-                else
-                {
-                    var ff = new AnimationsLoader.AnimationDirection()
-                    {
-                        Position = groupObj.Direction[dir].Address,
-                        Size = groupObj.Direction[dir].Size,
-                    };
-
-                    frames = _animationLoader.ReadMULAnimationFrames(index.FileIndex, ff);
-                }
+                Span<AnimationsLoader.FrameInfo> frames = ReadFrames(id, action, dir, useUOP, index, groupObj);
 
                 if (frames.IsEmpty)
                 {

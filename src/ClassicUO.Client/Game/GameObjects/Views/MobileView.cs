@@ -2,6 +2,7 @@
 
 using ClassicUO.Assets;
 using ClassicUO.Configuration;
+using ClassicUO.Game.Auras;
 using ClassicUO.Game.Data;
 using ClassicUO.Game.Scenes;
 using ClassicUO.Renderer;
@@ -150,6 +151,8 @@ namespace ClassicUO.Game.GameObjects
 
             ProcessSteps(out byte dir);
             byte layerDir = dir;
+            int auraX = drawX;
+            int auraY = drawY;
 
             Client.Game.UO.Animations.GetAnimDirection(ref dir, ref IsFlipped);
 
@@ -159,6 +162,21 @@ namespace ClassicUO.Game.GameObjects
 
             Item mount = FindItemByLayer(Layer.Mount);
             sbyte mountOffsetY = 0;
+
+            bool ridden = isHuman && mount != null && mount.Graphic != 0x3E96;
+            uint mountedAt = TrackMounting(ridden);
+            MobileAuraManager auras = World.Auras;
+            ActiveAura aura = default;
+
+            bool hasAura = ProfileManager.CurrentProfile.ShowMobileAuras
+                && !IsDead
+                && !IsHidden
+                && auras.TryGet(Serial, ridden, out aura);
+
+            if (hasAura)
+            {
+                auras.BeginCapture(auraX, auraY);
+            }
 
             if (isHuman && mount != null && mount.Graphic != 0x3E96)
             {
@@ -468,6 +486,21 @@ namespace ClassicUO.Game.GameObjects
                 }
             }
 
+            if (hasAura)
+            {
+                // drawn last, but tested against the depth of the sprites, so it stays behind them
+                auras.EndCapture(
+                    batcher,
+                    Serial,
+                    aura,
+                    (byte)(layerDir & 7),
+                    mountedAt,
+                    VisualScale,
+                    AlphaHue / 255f,
+                    depth
+                );
+            }
+
             //if (FileManager.Animations.SittingValue != 0)
             //{
             //    ref var sittingData = ref FileManager.Animations.SittingInfos[FileManager.Animations.SittingValue - 1];
@@ -714,6 +747,25 @@ namespace ClassicUO.Game.GameObjects
 
             int unscaledOffsetX = mirror ? -(spriteInfo.UV.Width - spriteInfo.Center.X) : -spriteInfo.Center.X;
             int unscaledOffsetY = -(spriteInfo.UV.Height + spriteInfo.Center.Y);
+
+            MobileAuraManager auras = owner.World.Auras;
+
+            if (auras.Capturing && !hasShadow && !charIsSitting)
+            {
+                auras.Capture(
+                    new AuraPiece(
+                        id,
+                        animGroup,
+                        dir,
+                        (byte)(frameIndex % frames.Length),
+                        isEquip,
+                        mirror,
+                        (int)Math.Round((x - auras.AnchorX) / scaleX) + unscaledOffsetX,
+                        (int)Math.Round((y - auras.AnchorY) / scaleY) + unscaledOffsetY,
+                        isMount
+                    )
+                );
+            }
 
             x = (int)Math.Round(x + (unscaledOffsetX * scaleX));
             y = (int)Math.Round(y + (unscaledOffsetY * scaleY));

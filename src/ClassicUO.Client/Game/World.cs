@@ -3,6 +3,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using ClassicUO.IO.Audio;
+using ClassicUO.Game.Auras;
 using ClassicUO.Game.Data;
 using ClassicUO.Game.GameObjects;
 using ClassicUO.Game.Managers;
@@ -50,6 +51,7 @@ namespace ClassicUO.Game
             InfoBars = new InfoBarManager(this);
             IdleManager = new IdleManager(this);
             RegionMood = new RegionMoodManager(this);
+            Auras = new MobileAuraManager();
         }
 
         public Point RangeSize;
@@ -104,6 +106,7 @@ namespace ClassicUO.Game
 
         public IdleManager IdleManager { get; }
         public RegionMoodManager RegionMood { get; }
+        public MobileAuraManager Auras { get; }
 
         public Dictionary<uint, Item> Items { get; } = new Dictionary<uint, Item>();
 
@@ -824,6 +827,7 @@ namespace ClassicUO.Game
             IdleManager?.Stop();
             IdleManager?.ClearWaypoints();
             RegionMood?.Reset();
+            Auras?.Reset();
 
             SkillsRequested = false;
         }

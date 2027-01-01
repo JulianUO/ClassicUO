@@ -3,6 +3,9 @@
 using ClassicUO.Configuration;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using ClassicUO.Game.Auras;
+using ClassicUO.Game.Data;
 using ClassicUO.Game.GameObjects;
 using ClassicUO.Game.Scenes;
 using ClassicUO.Input;
@@ -107,6 +110,18 @@ namespace ClassicUO.Game.Managers
                         default:
                             GameActions.Print(_world, _world.RegionMood.SetTestMood(arg) ? $"Mood: {arg}." : $"Unknown mood '{arg}'. Try -mood list.", 1154);
                             break;
+                    }
+                }
+            );
+
+            Register
+            (
+                "aura",
+                s =>
+                {
+                    if (_world.Player != null)
+                    {
+                        AuraCommand(s);
                     }
                 }
             );
@@ -270,6 +285,78 @@ namespace ClassicUO.Game.Managers
             {
                 Log.Warn($"Command: '{name}' not exists");
             }
+        }
+
+        // -aura <name> [1-5] [last] | off-list-reload. "last" is the last target, to try it on a creature.
+        private void AuraCommand(string[] s)
+        {
+            Profile profile = ProfileManager.CurrentProfile;
+            string arg = s.Length > 1 ? s[1].ToLowerInvariant() : string.Empty;
+
+            switch (arg)
+            {
+                case "":
+                    GameActions.Print(_world, "Use -aura <name> [1-5] [last] | -aura no [last] | -aura list|reload|on|off", 1154);
+
+                    return;
+
+                case "on":
+                case "off":
+                    profile.ShowMobileAuras = arg == "on";
+                    GameActions.Print(_world, $"Auras {arg}.", 1154);
+
+                    return;
+
+                case "list":
+                    GameActions.Print(_world, "Auras: " + string.Join(", ", _world.Auras.Catalog.All.Select(a => a.Name)), 1154);
+
+                    return;
+
+                case "reload":
+                    _world.Auras.Reload();
+                    GameActions.Print(_world, $"Auras reloaded: {_world.Auras.Catalog.All.Count()}.", 1154);
+
+                    foreach (string problem in _world.Auras.Catalog.Problems)
+                    {
+                        GameActions.Print(_world, problem, 33);
+                    }
+
+                    return;
+            }
+
+            bool last = s.Length > 2 && s[s.Length - 1].Equals("last", StringComparison.OrdinalIgnoreCase);
+            Mobile target = last ? _world.Mobiles.Get(_world.TargetManager.LastTargetInfo.Serial) : _world.Player;
+
+            if (target == null)
+            {
+                GameActions.Print(_world, "Target a creature first, then repeat the command with \"last\".", 33);
+
+                return;
+            }
+
+            if (arg is "no" or "auto")
+            {
+                _world.Auras.ClearLocal(target.Serial);
+                GameActions.Print(_world, "Aura removed.", 1154);
+
+                return;
+            }
+
+            AuraDefinition aura = _world.Auras.Catalog.Find(arg);
+
+            if (aura == null)
+            {
+                GameActions.Print(_world, $"Unknown aura '{arg}'. Try -aura list.", 33);
+
+                return;
+            }
+
+            int level = s.Length > 2 && int.TryParse(s[2], out int parsed) ? Math.Clamp(parsed, 1, AuraCatalog.MAX_LEVEL) : 4;
+            bool mounted = target.FindItemByLayer(Layer.Mount) != null;
+
+            profile.ShowMobileAuras = true;
+            _world.Auras.SetLocal(target.Serial, aura, level, mounted);
+            GameActions.Print(_world, $"Aura {aura.Name} level {level}{(mounted ? " on the mount" : string.Empty)}.", 1154);
         }
 
         public void OnHueTarget(Entity entity)

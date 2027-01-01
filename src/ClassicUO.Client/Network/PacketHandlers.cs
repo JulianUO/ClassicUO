@@ -5692,6 +5692,21 @@ namespace ClassicUO.Network
                     break;
                 }
 
+                case 0x21: // Aura of a mobile or of its mount: serial, aura id, level (1-5), flags
+                {
+                    if (p.Remaining < 6)
+                    {
+                        break;
+                    }
+
+                    uint serial = p.ReadUInt32BE();
+                    byte auraId = p.ReadUInt8();
+                    byte level = p.ReadUInt8();
+                    byte flags = p.Remaining > 0 ? p.ReadUInt8() : (byte)0;
+                    world.Auras.SetServer(serial, auraId, level, flags);
+                    break;
+                }
+
                 case 0x20: // Region mood: the server says what kind of place this is
                 {
                     if (p.Remaining <= 0)

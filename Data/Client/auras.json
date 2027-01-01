@@ -1,0 +1,81 @@
+// Auras de monturas y criaturas. Ver docs/auras.md.
+//
+// id:      el numero que manda el server (TAG.AURA en Sphere)
+// name:    el nombre para "-aura <name> [1-5]"
+// tint:    tono que toma el animal: [oscuro, medio, claro]; "amount" es cuanto lo tapa (0 a 1)
+// rim:     borde de luz
+// effects: lo que lo rodea. "level" (1 a 5) es desde que nivel aparece cada efecto.
+{
+  "auras": [
+    {
+      "id": 1, "name": "brasa",
+      "tint": ["#160a08", "#522212", "#ba6228"], "amount": 0.6, "rim": "#ec8c2c",
+      "effects": [
+        { "type": "ground", "color": "#96380e", "alpha": 0.45 },
+        { "type": "flames", "colors": ["#60160a", "#aa340e", "#dc6818", "#eeb03e"], "height": 17 },
+        { "type": "halo", "color": "#d65c14", "radii": [1, 2, 4], "alphas": [0.8, 0.4, 0.2] },
+        { "type": "embers", "colors": ["#ec9630", "#aa340e"], "count": 16 }
+      ]
+    },
+    {
+      "id": 2, "name": "escarcha",
+      "tint": ["#182642", "#52789e", "#bed6e2"], "amount": 0.75, "rim": "#d4eaf2",
+      "effects": [
+        { "type": "ground", "color": "#96bed6", "alpha": 0.5 },
+        { "type": "halo", "color": "#8cbcde", "radii": [1, 4, 7], "alphas": [0.75, 0.38, 0.16] },
+        { "type": "mist", "colors": ["#8eb4cc", "#b0ccdc", "#cee0e8"] },
+        { "type": "snow", "colors": ["#deecf2"], "count": 22 }
+      ]
+    },
+    {
+      "id": 3, "name": "miasma",
+      "tint": ["#0e1a0c", "#34541e", "#92ac4e"], "amount": 0.7, "rim": "#9ccc3e",
+      "effects": [
+        { "type": "ground", "color": "#4a781e", "alpha": 0.55 },
+        { "type": "cloud", "colors": ["#1e3210", "#40621c", "#70942c"], "radius": 13 },
+        { "type": "halo", "color": "#7eaa28", "radii": [1, 2, 3], "alphas": [0.65, 0.35, 0.15] },
+        { "type": "bubbles", "colors": ["#9cc43c", "#c4d678"], "count": 13 }
+      ]
+    },
+    {
+      "id": 4, "name": "sombra",
+      "tint": ["#08060e", "#1c142c", "#543e78"], "amount": 0.85, "rim": "#845cbc",
+      "effects": [
+        { "type": "ground", "color": "#120a1e", "alpha": 0.65, "rx": 40, "ry": 18 },
+        { "type": "ghosts", "colors": ["#2e1a54", "#482a78", "#603c94"] },
+        { "type": "smoke", "colors": ["#221634", "#160e24", "#0e0a18"], "radius": 10 },
+        { "type": "halo", "color": "#704aaa", "radii": [1, 2, 3], "alphas": [0.7, 0.35, 0.15] },
+        { "type": "sparks", "colors": ["#9668c8"], "count": 9 }
+      ]
+    },
+    {
+      "id": 5, "name": "sagrada",
+      "tint": ["#3c2e18", "#a68c58", "#ecdeb0"], "amount": 0.72, "rim": "#f4e6b0",
+      "effects": [
+        { "type": "ground", "color": "#dec06a", "alpha": 0.55 },
+        { "type": "rays", "colors": ["#e4ca7c", "#ecd68e", "#f2e4aa"], "count": 11 },
+        { "type": "halo", "color": "#f0d684", "radii": [1, 3, 6], "alphas": [0.85, 0.42, 0.18] },
+        { "type": "motes", "colors": ["#f4e8b2", "#eacc74"], "count": 14 }
+      ]
+    },
+    {
+      "id": 6, "name": "tormenta",
+      "tint": ["#0e1428", "#384e80", "#96b2de"], "amount": 0.68, "rim": "#a8cef6",
+      "effects": [
+        { "type": "ground", "color": "#3c5caa", "alpha": 0.4 },
+        { "type": "halo", "color": "#4874d6", "radii": [1, 3, 5], "alphas": [0.7, 0.34, 0.14], "pulse": "flicker" },
+        { "type": "bolts", "colors": ["#d6e8fa", "#4e76de"], "count": 3 }
+      ]
+    },
+    {
+      "id": 7, "name": "sangre",
+      "tint": ["#180408", "#580e14", "#b23c34"], "amount": 0.72, "rim": "#cc2828",
+      "effects": [
+        { "type": "ground", "color": "#6e080e", "alpha": 0.6, "rx": 30, "ry": 13, "pulse": "heartbeat" },
+        { "type": "halo", "color": "#a8121c", "radii": [1, 4, 6], "alphas": [0.85, 0.48, 0.2], "pulse": "heartbeat" },
+        { "type": "veins", "colors": ["#d8342c"] },
+        { "type": "drips", "colors": ["#aa141c", "#780a12"], "count": 11 }
+      ]
+    }
+  ]
+}
