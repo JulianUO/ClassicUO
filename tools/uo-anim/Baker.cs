@@ -30,7 +30,7 @@ namespace UoAnim
                 reference = blocks;
             }
 
-            var tone = s.Contrast > 0 ? Tone.Measure(model, s) : null;
+            var tone = s.Levels != null || s.Contrast > 0 ? Tone.Measure(model, s) : null;
             var front = Effects(over, kind);
             var back = Effects(under, kind);
             var result = new byte[actions.Length * UoFormat.Directions][];
