@@ -4,14 +4,14 @@
   "type": "monster",
   "model": "skeletal_dragon.glb",
   "coverage": 0.38,
-  "edge": 0.18,
+  "edge": 0.23,
   "creaseDepth": 0.08,
-  "crease": 0.52,
+  "crease": 0.62,
   // Painted like the sprites of the game: each pixel softened towards its neighbours, with real darks.
-  "soften": 0.45,
+  "soften": 0.55,
   "light": { "direction": [-0.3, 0.6, 0.72], "ambient": 0.72, "diffuse": 0.54 },
   // No brighter than the game's dragon.
-  "levels": [36, 76, 116],
+  "levels": [36, 84, 144],
   // Shaded areas like those of the game's dragon (see pipeline/style_uo.json).
   "shadow": 0.4,
   "shadowLight": [0.1, 0.8, 0.6],
