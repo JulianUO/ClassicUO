@@ -59,6 +59,11 @@ namespace UoAnim
         // Brightness of the pixels on the silhouette; the original sprites have a dark rim. 1 turns it off.
         public float Edge { get; set; } = 0.4f;
 
+        // Inner lines for layered shapes (ribs, fingers): a pixel this far behind its neighbour, in model
+        // units, is darkened to Crease. 0 turns it off.
+        public float CreaseDepth { get; set; }
+        public float Crease { get; set; } = 0.55f;
+
         // Grayscale output, for items the server colours with a hue.
         public bool Gray { get; set; }
 

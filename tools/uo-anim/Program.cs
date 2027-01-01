@@ -13,7 +13,7 @@ namespace UoAnim
 uoanim inspect <model.glb>
 uoanim info <body.vd>
 uoanim sheet <body.vd> -o out.png [--action N] [--scale N]
-uoanim extract --uo <UO folder> --body N -o body.vd
+uoanim extract --uo <UO folder> --body N -o body.vd [--file anim2]
 uoanim install <body.vd> --uo <UO folder> --body N --out <new folder>";
 
         private static int Main(string[] args)
@@ -99,8 +99,10 @@ uoanim install <body.vd> --uo <UO folder> --body N --out <new folder>";
                 {
                     var uo = Need("uo");
                     int body = int.Parse(Need("body"));
-                    var blocks = UoFormat.ReadMulBody(Path.Combine(uo, "anim.mul"), Path.Combine(uo, "anim.idx"), body);
-                    if (blocks.All(b => b == null)) throw new InvalidOperationException($"anim.mul has nothing at body {body}");
+                    // anim2..anim5 hold the bodies that Bodyconv.def sends there.
+                    var file = options.GetValueOrDefault("file", "anim");
+                    var blocks = UoFormat.ReadMulBody(Path.Combine(uo, file + ".mul"), Path.Combine(uo, file + ".idx"), body);
+                    if (blocks.All(b => b == null)) throw new InvalidOperationException($"{file}.mul has nothing at body {body}");
                     UoFormat.WriteVd(Need("o"), UoFormat.KindOfBody(body), blocks);
                     break;
                 }

@@ -142,12 +142,14 @@ namespace UoAnim
             var solid = new bool[width * height]; // something is there, drawn or hiding
             var drawn = new int[width * height];
             Array.Fill(drawn, -1);
+            var front = new float[width * height]; // nearest drawn depth of each pixel
 
             for (int y = 0; y < height; y++)
             {
                 for (int x = 0; x < width; x++)
                 {
                     int hits = 0, hidden = 0, r = 0, g = 0, b = 0;
+                    float nearest = float.MinValue;
                     for (int v = 0; v < ss; v++)
                     {
                         for (int u = 0; u < ss; u++)
@@ -155,6 +157,7 @@ namespace UoAnim
                             int p = rgb[(y * ss + v) * W + x * ss + u];
                             if (p == Hidden) hidden++;
                             if (p < 0) continue;
+                            nearest = MathF.Max(nearest, depth[(y * ss + v) * W + x * ss + u]);
                             hits++;
                             r += (p >> 16) & 255; g += (p >> 8) & 255; b += p & 255;
                         }
@@ -162,6 +165,7 @@ namespace UoAnim
                     solid[y * width + x] = hits + hidden >= needed;
                     if (hits < needed) continue;
 
+                    front[y * width + x] = nearest;
                     drawn[y * width + x] = (((r + hits / 2) / hits) << 16) | (((g + hits / 2) / hits) << 8) | ((b + hits / 2) / hits);
                     cropLeft = Math.Min(cropLeft, x); cropRight = Math.Max(cropRight, x);
                     cropTop = Math.Min(cropTop, y); cropBottom = Math.Max(cropBottom, y);
@@ -172,13 +176,19 @@ namespace UoAnim
 
             bool Open(int x, int y) => x < 0 || y < 0 || x >= width || y >= height || !solid[y * width + x];
 
+            bool Behind(int x, int y, float z) =>
+                s.CreaseDepth > 0 && !Open(x, y) && drawn[y * width + x] >= 0 && front[y * width + x] - z > s.CreaseDepth;
+
             for (int y = cropTop; y <= cropBottom; y++)
             {
                 for (int x = cropLeft; x <= cropRight; x++)
                 {
                     int p = drawn[y * width + x];
                     if (p < 0) continue;
-                    float k = Open(x - 1, y) || Open(x + 1, y) || Open(x, y - 1) || Open(x, y + 1) ? s.Edge : 1f;
+                    float z = front[y * width + x];
+                    float k = Open(x - 1, y) || Open(x + 1, y) || Open(x, y - 1) || Open(x, y + 1) ? s.Edge
+                        : Behind(x - 1, y, z) || Behind(x + 1, y, z) || Behind(x, y - 1, z) || Behind(x, y + 1, z) ? s.Crease
+                        : 1f;
                     colors[y * width + x] = Palette.To555(Scale(p >> 16, k), Scale(p >> 8, k), Scale(p, k));
                 }
             }

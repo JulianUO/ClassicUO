@@ -45,6 +45,7 @@ Los nombres de las acciones son los de `UoFormat.cs`, iguales a los del cliente.
   "gray": false,                    // true: en grises, para colorear con hue
   "camera": { "elevation": 27, "pixelsPerUnit": 34, "yaw": 0, "anchorX": 0, "anchorY": 0 },
   "edge": 0.4,                      // brillo del borde de la silueta (1: sin borde)
+  "creaseDepth": 0, "crease": 0.55, // líneas internas entre piezas superpuestas (0: sin)
   "actions": {
     "WalkUnarmed": "walk",          // acción de UO -> nombre del clip
     "Die1": { "clip": "death", "frames": 6, "loop": false, "inPlace": false }
