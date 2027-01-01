@@ -126,7 +126,7 @@ def main():
     print("4/5  Sprites")
     style = commented_json(PIPELINE / f"style_{creature['style']}.json")
     kind = family.get("type", "monster")
-    spec = {"type": kind, "model": "rigged.glb", **style,
+    spec = {"type": kind, "model": "rigged.glb", **style, **family.get("finish", {}),
             "actions": {a: {"frames": n, "loop": False, "inPlace": False} for a, n in family["actions"].items()}}
     (build / "spec.json").write_text(json.dumps(spec, indent=1) + "\n")
     output = build / f"{name}.vd"

@@ -422,8 +422,8 @@ def quaternion(angles):
     return times((0, math.sin(y), 0, math.cos(y)), times((math.sin(p), 0, 0, math.cos(p)), (0, 0, math.sin(r), math.cos(r))))
 
 
-# The game's horses are lit from above: their legs are far darker than their backs.
-SHADES = ((10.0, 0.74), (20.0, 0.86), (30.0, 0.94))  # below this height, the colour is this much
+# The game's horses are darker toward the ground; the renderer's own shadow does most of it.
+SHADES = ((12.0, 0.90),)  # below this height, the colour is this much
 
 
 def shaded(body):
