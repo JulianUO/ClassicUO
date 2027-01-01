@@ -1,0 +1,10 @@
+{
+ "body": 1031,
+ "name": "escorpión emperador",
+ "like": 48,
+ "family": "scorpion",
+ "fire": false,
+ "finish": {
+  "gloss": 0.5
+ }
+}

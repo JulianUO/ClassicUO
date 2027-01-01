@@ -6,7 +6,7 @@ Herramienta: `tools/uo-anim/pipeline` (detalle en su `README.md`). Las reglas de
 
 - Es una criatura **nueva** salvo que se pida reemplazar una. Elegí `like`, la del juego más parecida (contra ella se compara y de ella sale el brillo), y un `body` libre: `python3 pipeline/libre.py --uo "<UO>"`.
 - Número: de 1000 a 2047, y anotado en la lista del proyecto (ver «Números» en [README.md](README.md)). Sphere anima como monstruo todo body sin línea en `mobtypes.txt`, así que no hay que tocar nada más en el server.
-- ¿Qué forma tiene? Hoy hay un solo esqueleto de criatura, la familia `dragon` (cuatro patas, cuello, cola, con o sin alas). Otra forma (bípedo, araña, serpiente) pide una familia nueva con sus movimientos: es desarrollo aparte y mucho más caro. Avisalo antes de empezar.
+- ¿Qué forma tiene? Hay dos familias de criatura: `dragon` (cuatro patas, cuello, cola, con o sin alas) y `scorpion` (ocho patas, pinzas, una o dos colas; ver `creatures/escorpion-*`, pintadas con rampas de color de los originales). Otra forma (bípedo, araña, serpiente) pide una familia nueva con sus movimientos: es desarrollo aparte y mucho más caro. Avisalo antes de empezar.
 
 ## Archivos del juego
 

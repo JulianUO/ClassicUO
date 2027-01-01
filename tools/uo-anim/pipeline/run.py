@@ -184,6 +184,17 @@ def main():
     if held and "levels" not in family.get("finish", {}):
         finish["levels"] = game.levels(held, previews["stand"])  # as bright as the one it is held against
     finish.update(creature["finish"])
+    if family.get("ramps"):  # colours taken from the game's own sprites, see the script
+        script = (family_file.parent / family["ramps"]["script"]).resolve()
+        for body in family["ramps"]["bodies"]:
+            art = build / f"original-anim-{body}.vd"
+            if not art.exists():
+                if not uo:
+                    raise SystemExit(f"The colours come from the game's body {body}: give \"uo\" or --uo")
+                uoanim("extract", "--uo", uo, "--body", body, "-o", art)
+        subprocess.run([sys.executable, str(script), str(build), str(build / "ramps.json")], check=True)
+        used = {m["name"] for m in look["materials"]}
+        finish["ramps"] = {k: v for k, v in commented_json(build / "ramps.json").items() if k in used}
     if creature["levels"]:
         finish["levels"] = creature["levels"]
     actions = {"Stand": family["actions"]["Stand"]} if stand_only else family["actions"]

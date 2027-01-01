@@ -1,0 +1,42 @@
+// {label}: generado por tools/uo-anim/pipeline/run.py
+// En el juego: .add {chardef}   (como GM)
+
+[CHARDEF 0{body:x}]
+DEFNAME={chardef}
+NAME={label}
+ICON=i_pet_scorpion
+SOUND=snd_monster_gscorp1
+CAN=MT_WALK|MT_RUN
+DAM=12,20
+ARMOR=30
+DESIRES=r_desert,r_caves
+AVERSIONS=r_civilization
+FOODTYPE=t_meat_raw
+MAXFOOD=15
+RESOURCES=1 i_ribs_raw
+TEVENTS=e_Scorpions
+DESCRIPTION={label}
+CATEGORY=Custom
+SUBSECTION=Monsters
+
+ON=@Create
+	SLAYER=faction_scorpion
+	NPC=brain_monster
+	FAME={3000}
+	KARMA={-3000}
+	STR={110 150}
+	MAXHITS={110 140}
+	DEX={110 125}
+	INT={16 30}
+	MAXMANA=1
+	MAGICRESISTANCE={55.0 70.0}
+	POISONING={80.1 100.0}
+	TACTICS={70.0 85.0}
+	WRESTLING={70.0 85.0}
+	TAMING=47.1
+
+ON=@CreateLoot
+	ITEM=loot_scorpion
+	ITEM=loot_bajo
+
+[EOF]
