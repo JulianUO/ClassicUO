@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using SharpGLTF.Schema2;
+using SkiaSharp;
 using StbImageSharp;
 
 namespace UoAnim
@@ -26,7 +27,7 @@ namespace UoAnim
         public int[] Indices;
         public Vector3[] Positions, Normals;
         public Vector2[] Uvs;
-        public Vector4[] Joints, Weights;
+        public Vector4[] Joints, Weights, Colors; // Colors: one per vertex, if the mesh is painted that way
         public Vector4 Color = Vector4.One;
         public Texture Texture;
         public float AlphaCutoff;
@@ -36,6 +37,7 @@ namespace UoAnim
     {
         public Vector3 P0, P1, P2, N0, N1, N2;
         public Vector2 T0, T1, T2;
+        public Vector4 C0, C1, C2;
         public Part Part;
     }
 
@@ -72,6 +74,7 @@ namespace UoAnim
                         Positions = position.AsVector3Array().ToArray(),
                         Normals = prim.GetVertexAccessor("NORMAL")?.AsVector3Array().ToArray(),
                         Uvs = prim.GetVertexAccessor("TEXCOORD_0")?.AsVector2Array().ToArray(),
+                        Colors = prim.GetVertexAccessor("COLOR_0") is { } painted ? ReadColors(painted) : null,
                         Joints = prim.GetVertexAccessor("JOINTS_0")?.AsVector4Array().ToArray(),
                         Weights = prim.GetVertexAccessor("WEIGHTS_0")?.AsVector4Array().ToArray(),
                         Indices = prim.GetTriangleIndices().SelectMany(t => new[] { t.A, t.B, t.C }).ToArray()
@@ -96,13 +99,33 @@ namespace UoAnim
             return model;
         }
 
+        private static Texture DecodeWebp(byte[] bytes)
+        {
+            using var data = SKData.CreateCopy(bytes);
+            using var codec = SKCodec.Create(data) ?? throw new InvalidOperationException("A texture could not be read");
+            var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+            using var bitmap = SKBitmap.Decode(codec, info);
+            return new Texture { Width = info.Width, Height = info.Height, Rgba = bitmap.Bytes };
+        }
+
+        private static Vector4[] ReadColors(Accessor accessor) =>
+            accessor.Dimensions == DimensionType.VEC3
+                ? accessor.AsVector3Array().Select(c => new Vector4(c, 1)).ToArray()
+                : accessor.AsVector4Array().ToArray();
+
         private Texture LoadTexture(Image image)
         {
             string key = image.LogicalIndex.ToString();
             if (!_textures.TryGetValue(key, out var t))
             {
-                var decoded = ImageResult.FromMemory(image.Content.Content.ToArray(), ColorComponents.RedGreenBlueAlpha);
-                _textures[key] = t = new Texture { Width = decoded.Width, Height = decoded.Height, Rgba = decoded.Data };
+                var bytes = image.Content.Content.ToArray();
+                if (image.Content.IsWebp) // what image-to-3D generators such as TRELLIS.2 write
+                    _textures[key] = t = DecodeWebp(bytes);
+                else
+                {
+                    var decoded = ImageResult.FromMemory(bytes, ColorComponents.RedGreenBlueAlpha);
+                    _textures[key] = t = new Texture { Width = decoded.Width, Height = decoded.Height, Rgba = decoded.Data };
+                }
             }
             return t;
         }
@@ -167,6 +190,7 @@ namespace UoAnim
                     if (normals != null) { t.N0 = normals[a]; t.N1 = normals[b]; t.N2 = normals[c]; }
                     else t.N0 = t.N1 = t.N2 = Vector3.Cross(t.P1 - t.P0, t.P2 - t.P0);
                     if (part.Uvs != null) { t.T0 = part.Uvs[a]; t.T1 = part.Uvs[b]; t.T2 = part.Uvs[c]; }
+                    if (part.Colors != null) { t.C0 = part.Colors[a]; t.C1 = part.Colors[b]; t.C2 = part.Colors[c]; }
                     triangles.Add(t);
                 }
             }

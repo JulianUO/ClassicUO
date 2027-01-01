@@ -34,6 +34,10 @@ de mano en las orientaciones espejadas, igual que en el arte original.
 
 Los nombres de las acciones son los de `UoFormat.cs`, iguales a los del cliente.
 
+## De una imagen a una animación
+
+`python3 pipeline/run.py creatures/<nombre>` hace el recorrido completo, con el estilo del juego: ver [pipeline/README.md](pipeline/README.md).
+
 ## El JSON
 
 ```jsonc
@@ -45,6 +49,7 @@ Los nombres de las acciones son los de `UoFormat.cs`, iguales a los del cliente.
   "gray": false,                    // true: en grises, para colorear con hue
   "camera": { "elevation": 27, "pixelsPerUnit": 34, "yaw": 0, "anchorX": 0, "anchorY": 0 },
   "soften": 0,                      // 0 a 1: suaviza cada píxel con sus vecinos (aspecto plano, como el arte de UO)
+  "contrast": 0,                    // tope de contraste entre 0 y 255, medido con el modelo parado (0: sin tope)
   "edge": 0.4,                      // brillo del borde de la silueta (1: sin borde)
   "creaseDepth": 0, "crease": 0.55, // líneas internas entre piezas superpuestas (0: sin)
   "actions": {

@@ -30,6 +30,7 @@ namespace UoAnim
                 reference = blocks;
             }
 
+            var tone = s.Contrast > 0 ? Tone.Measure(model, s) : null;
             var front = Effects(over, kind);
             var back = Effects(under, kind);
             var result = new byte[actions.Length * UoFormat.Directions][];
@@ -82,7 +83,11 @@ namespace UoAnim
                 Parallel.For(0, UoFormat.Directions, d =>
                 {
                     var sprites = new Sprite[frames];
-                    for (int f = 0; f < frames; f++) sprites[f] = Renderer.Render(poses[f], d, s, shifts[f]);
+                    for (int f = 0; f < frames; f++)
+                    {
+                        sprites[f] = Renderer.Render(poses[f], d, s, shifts[f]);
+                        tone?.Apply(sprites[f]);
+                    }
                     var behind = Layer(back, a * UoFormat.Directions + d);
                     var ahead = Layer(front, a * UoFormat.Directions + d);
                     for (int f = 0; f < frames; f++)

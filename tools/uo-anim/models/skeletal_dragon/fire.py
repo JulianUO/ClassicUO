@@ -148,11 +148,10 @@ def screen(p, facing):
     return x, -(p[1] * math.cos(ELEVATION) - depth * math.sin(ELEVATION))
 
 
-def mouth(rest, pose):
-    """The skeleton's mouth and the way it breathes, in 3D."""
-    at, turn = rig.solve(rest, pose)
+def mouth(rest, at, turn, scale):
+    """The creature's mouth and the way it breathes, in 3D."""
     ahead = [rest["snout"][i] - rest["skull"][i] for i in range(3)]
-    point = rig.apply(turn["skull"], (ahead[0] * 0.75, ahead[1] * 0.75 - 7, ahead[2] * 0.75))
+    point = rig.apply(turn["skull"], (ahead[0] * 0.75, ahead[1] * 0.75 - 7 * scale, ahead[2] * 0.75))
     return tuple(at["skull"][i] + point[i] for i in range(3)), rig.apply(turn["skull"], ahead)
 
 
@@ -249,22 +248,27 @@ def write_vd(path, blocks):
     path.write_bytes(index + data)
 
 
-def main():
-    art = read_cast(sys.argv[1])
-    _, stand = poses.stands()
-    rest = rig.rest_positions(stand)
-    cast = json.loads((HERE / "motion.json").read_text())["Cast"]
-
-    over = [[{} for _ in cast] for _ in range(5)]
-    under = [[{} for _ in cast] for _ in range(5)]
-    for n, pose in enumerate(cast):
-        flames = [flame(art[d][n]) for d in range(3)]
-        mouth_at, ahead = mouth(rest, pose)
+def write_fire(art_path, rest, frames, folder, scale=1.0):
+    """fire_over.vd and fire_under.vd in `folder`, for a creature whose Cast is `frames`:
+    (positions, turns) of its rig in each frame."""
+    art = read_cast(art_path)
+    over = [[{} for _ in frames] for _ in range(5)]
+    under = [[{} for _ in frames] for _ in range(5)]
+    for n, (at, turn) in enumerate(frames):
+        flames = [flame(art[d][n % len(art[d])]) for d in range(3)]
+        mouth_at, ahead = mouth(rest, at, turn, scale)
         for d in range(5):
             (over if d < 3 else under)[d][n] = place(flames, d, mouth_at, ahead)
 
-    write_vd(HERE / "fire_over.vd", {CAST * 5 + d: encode(over[d]) for d in range(3)})
-    write_vd(HERE / "fire_under.vd", {CAST * 5 + d: encode(under[d]) for d in (3, 4)})
+    write_vd(folder / "fire_over.vd", {CAST * 5 + d: encode(over[d]) for d in range(3)})
+    write_vd(folder / "fire_under.vd", {CAST * 5 + d: encode(under[d]) for d in (3, 4)})
+
+
+def main():
+    _, stand = poses.stands()
+    rest = rig.rest_positions(stand)
+    cast = json.loads((HERE / "motion.json").read_text())["Cast"]
+    write_fire(sys.argv[1], rest, [rig.solve(rest, pose) for pose in cast], HERE)
     print("Wrote fire_over.vd and fire_under.vd")
 
 

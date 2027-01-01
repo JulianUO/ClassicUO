@@ -1,0 +1,7 @@
+{
+  // The skeletal dragon of the reference picture, built by code (model.py). It replaces body 104,
+  // which is body 13 of anim2. "uo" lets the fire be taken from the game's dragon.
+  "body": 13,
+  "file": "anim2",
+  "uo": "C:\\Games\\Ascension UO"
+}

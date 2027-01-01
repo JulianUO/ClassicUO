@@ -144,6 +144,8 @@ namespace UoAnim
                         if (z <= depth[at]) continue;
 
                         var color = part.Color;
+                        if (part.Colors != null)
+                            color *= wa * t.C0 + wb * t.C1 + wc * t.C2;
                         if (part.Texture != null)
                             color *= Sample(part.Texture, wa * t.T0 + wb * t.T1 + wc * t.T2);
                         if (part.AlphaCutoff > 0 && color.W < part.AlphaCutoff) continue;

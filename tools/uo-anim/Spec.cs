@@ -68,6 +68,10 @@ namespace UoAnim
         // flat look of the original sprites instead of the crisp facets of a low-polygon render.
         public float Soften { get; set; }
 
+        // The widest spread of brightness (0 to 255, between the 5th and 95th percentile) the body may
+        // have; a model with more is squeezed towards its middle tone. 0 turns it off.
+        public float Contrast { get; set; }
+
         // Grayscale output, for items the server colours with a hue.
         public bool Gray { get; set; }
 

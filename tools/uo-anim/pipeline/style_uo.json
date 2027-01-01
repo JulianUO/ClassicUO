@@ -1,0 +1,12 @@
+{
+  // The finish of the game's own creatures, as approved on the skeletal dragon: flat light,
+  // soft inside, dark rim, and never more contrast than the game has.
+  "supersample": 4,
+  "coverage": 0.38,
+  "edge": 0.24,
+  "creaseDepth": 0.08,
+  "crease": 0.74,
+  "soften": 0.6,
+  "contrast": 150,
+  "light": { "direction": [-0.55, 0.65, 0.5], "ambient": 0.8, "diffuse": 0.31 }
+}
