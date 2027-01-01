@@ -1,11 +1,14 @@
-"""Two ways to a rounder, better defined orc face on the paperdoll, compared side by side."""
+"""An orc's face on the paperdoll: the artist's own human head reshaped, so its soft shading keeps it round."""
 import numpy as np
 from PIL import Image
 from scipy import ndimage
-import uo, race, head as H
-import shape as B
 
-CX, EYE_Y = 91.0, 65.0
+import head as H
+import race
+import shape
+import uo
+
+CX = 91.0
 SS = 8
 
 
@@ -16,8 +19,8 @@ def human_head_gray():
     return gray[44:84, 71:111], alpha[44:84, 71:111]   # 40 x 40 around the head
 
 
-def warp(kind):
-    """Reshapes the artist's own human head: its soft shading keeps the face round and readable."""
+def warp(k):
+    """k: the "face" of a race file, how much wider or bigger than the human's each feature is."""
     gray, alpha = human_head_gray()
     gray = np.where(alpha > 0, gray, 0)
     H_, W_ = gray.shape
@@ -28,8 +31,6 @@ def warp(kind):
     def bump(cx, cy, rx, ry):
         return np.exp(-(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2))
 
-    k = {"mordor": dict(jaw=1.18, nose=1.7, mouth=1.4, skull=1.05, brow=1.5),
-         "uruk": dict(jaw=1.34, nose=1.55, mouth=1.5, skull=1.12, brow=1.8)}[kind]
     # wider jaw and skull, fading out above the neck
     low = np.clip(1 - ((y - 72) / 6.0) ** 2, 0, 1)
     up = np.clip(1 - ((y - 60) / 8.0) ** 2, 0, 1)
@@ -80,52 +81,15 @@ def warp(kind):
     return full_g, full_m
 
 
-def sculpted(kind):
-    """The same face built as a smooth solid: round skull, brow, cheeks, short broad nose, closed lips."""
-    uruk = kind == "uruk"
-
-    def f(p):
-        m = H.mirror(p)
-        el, cap, sm = H.ell, H.cap, H.smin
-        d = el(p, np.array([0, 2.6, -0.6]), np.array([8.0 if uruk else 7.6, 7.8, 8.4]))
-        d = sm(d, el(p, np.array([0, -4.0, 0.8]), np.array([8.0 if uruk else 6.8, 6.0, 6.6])), 3.5)
-        d = sm(d, el(m, np.array([4.4, -2.0, 4.6]), np.array([3.0, 2.4, 2.8])), 2.0)
-        d = sm(d, cap(m, (0.0, 1.8, 7.0), (5.6, 2.6, 5.4), 1.9, 1.5), 1.2)
-        d = H.carve(d, el(m, np.array([3.1, -0.5, 8.2]), np.array([2.2, 1.5, 2.2])), 0.9)
-        d = sm(d, el(m, np.array([3.0, -0.6, 5.9]), np.array([1.6, 1.1, 1.4])), 0.4)   # eyeballs
-        d = sm(d, el(p, np.array([0, -2.9, 7.9]), np.array([2.7, 1.9, 2.1])), 1.0)     # nose
-        d = sm(d, el(m, np.array([1.8, -3.2, 7.5]), np.array([1.4, 1.2, 1.4])), 0.6)
-        d = sm(d, cap(p, (0, 0.8, 7.2), (0, -2.4, 8.6), 0.9, 1.1), 0.8)
-        d = sm(d, cap(m, (0, -5.4, 7.7), (3.6, -5.9, 6.0), 0.95, 0.6), 0.5)            # upper lip
-        d = sm(d, cap(m, (0, -7.0, 7.4), (3.2, -6.5, 6.0), 1.15, 0.6), 0.5)            # lower lip
-        d = H.carve(d, cap(m, (0, -6.2, 8.4), (3.8, -6.1, 6.6), 0.45, 0.35), 0.3)
-        d = sm(d, el(p, np.array([0, -8.8, 4.6]), np.array([3.8 if uruk else 3.0, 2.0, 3.0])), 1.5)
-        ear_tip = (10.0, 2.8, -2.4) if uruk else (11.4, 3.6, -2.8)
-        d = sm(d, cap(m, (7.2, -0.8, -0.8), ear_tip, 2.0, 0.4), 0.9)
-        d = sm(d, cap(p, (0, -6.0, -2.5), (0, -13.0, -2.0), 4.6, 5.0), 1.8)
-        return d, np.full(d.shape, H.SKIN, np.uint8)
-
-    saved = H.noise
-    H.noise = lambda p, s, seed: np.full(p.shape[:-1], 0.5)   # smooth skin
-    try:
-        return H.render(f, 260, 100, (91.0, 65.0), yaw=-8, elevation=4, scale=1.0, gain=1.2,
-                        light=(-0.5, 0.6, 0.62))
-    finally:
-        H.noise = saved
-
-
-IRIS = {"mordor": (200, 150, 40), "uruk": (190, 80, 24)}
-
-
-def accents(a, kind, table):
+def accents(a, k, table):
     """The few pixels that carry the expression, placed by hand."""
     def put(x, y, c):
         a[y, x] = (*[int(v) for v in c], 255)
 
-    dark, mid = table[3], table[9]
+    dark = table[3]
     for s in (-1, 1):
         ex = 91 + 3 * s
-        put(ex, 65, IRIS[kind])
+        put(ex, 65, k["iris"])
         put(ex - s, 65, dark)
         put(ex + s, 65, dark)
         for dx in (-1, 0, 1):
@@ -137,7 +101,7 @@ def accents(a, kind, table):
     for s in (-1, 1):
         put(91 + 3 * s, 72, ivory)
         put(91 + 3 * s, 73, shade)
-        if kind == "uruk":
+        if k["long_tusks"]:
             put(91 + 3 * s, 71, ivory)
 
 
@@ -147,15 +111,15 @@ EAR = {
 }
 
 
-def ears(img, kind, table, half):
+def ears(img, k, table):
     shades = {"H": 21, "M": 16, "S": 9}
     layer = np.zeros((237, 260, 4), np.uint8)
-    for row, line in enumerate(EAR[kind]):
+    for row, line in enumerate(EAR[k["ears"]]):
         for col, c in enumerate(line):
             if c == ".":
                 continue
             rgb = race.OUTLINE[:3] if c == "O" else tuple(table[shades[c]])
-            left = 91 - half - len(line) + 2 + col
+            left = 91 - k["ear_half"] - len(line) + 2 + col
             for x in (left, 182 - left):
                 layer[59 + row, x] = (*rgb, 255)
     under = Image.fromarray(layer)
@@ -163,24 +127,16 @@ def ears(img, kind, table, half):
     return under
 
 
-def gump(kind, hue, method, shape="human"):
-    table = race.ramp(hue)
+def gump(k, table, build):
+    """The paperdoll body of an orc with the skin ramp "table" (race.GREY leaves it to the hue)."""
     grey = uo.gump_img(uo.gump(0x000C))
-    if shape != "human":
-        grey = B.reshape(grey, shape, race.NECK_Y + 4, 221)
-    body = race.tint(np.array(grey), hue)
+    if build != "human":
+        grey = shape.reshape(grey, build, race.NECK_Y + 4, 221)
+    body = race.tint(np.array(grey), table)
     body[:race.NECK_Y + 1, 70:115] = 0
     img = Image.fromarray(body)
-    gray, mat = warp(kind) if method == "warp" else sculpted(kind)
-    gray = np.pad(gray, ((0, 237 - gray.shape[0]), (0, 0)))
-    mat = np.pad(mat, ((0, 237 - mat.shape[0]), (0, 0)))
-    a = race.paint(gray, mat, hue, IRIS[kind])
-    a = race.outline(a)
-    if method == "warp":
-        accents(a, kind, table)
-    else:
-        accents(a, kind, table)
+    gray, mat = warp(k)
+    a = race.outline(race.paint(gray, mat, table, k["iris"]))
+    accents(a, k, table)
     race.over_body(img, Image.fromarray(a), 70)
-    if method == "warp":
-        img = ears(img, kind, table, 8 if kind == "uruk" else 7)
-    return img
+    return ears(img, k, table)

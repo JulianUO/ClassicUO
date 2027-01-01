@@ -25,7 +25,6 @@ ACTIONS = [
 ]
 SIZE, ORIGIN = (200, 200), np.array([100.0, 140.0])   # working canvas and where the anchor is on it
 UNIT = 0.55                                           # animation pixels of build change per paperdoll pixel
-HEAD_SCALE = {"mordor": 0.50, "uruk": 0.53, "elf": 0.52}
 
 
 def point(frame, part, index=0):
@@ -76,13 +75,15 @@ def remove_head(img, j):
 HEAD_LIGHT = dict(light=(0.05, 0.5, 0.85), ambient=-6.0, diffuse=31.0, gain=1.08)
 
 
-def sculpt_head(race_name, d, at, tilt, grey):
+def sculpt_head(head, d, at, tilt, table):
+    """head: the "head" of a race file. An elf only needs ears; an orc gets a whole new head."""
     cx, cy = at
-    gray, mat = H.render(H.elf_ears if race_name == "elf" else (lambda p: H.orc(p, race_name)), 24, 24,
+    elf = head["type"] == "elf"
+    gray, mat = H.render(H.elf_ears if elf else (lambda p: H.orc(p, head)), 24, 24,
                          (12 + cx - np.floor(cx), 12 + cy - np.floor(cy)), yaw=-45.0 * d, elevation=27,
-                         scale=HEAD_SCALE[race_name], tilt=tilt, **HEAD_LIGHT)
-    layer = race.paint(gray, mat, grey, race.EYES[race_name])
-    if race_name != "elf":
+                         scale=head["scale"], tilt=tilt, **HEAD_LIGHT)
+    layer = race.paint(gray, mat, table, head["eyes"])
+    if not elf:
         layer = race.outline(layer)
     full = Image.new("RGBA", SIZE, (0, 0, 0, 0))
     full.alpha_composite(Image.fromarray(layer), (int(np.floor(cx)) - 12, int(np.floor(cy)) - 12))
@@ -104,11 +105,11 @@ def hands_in_front(frame, d, j):
     return mask
 
 
-def compose(race_name, build, action, f, d, source):
+def compose(spec, action, f, d, source, table=race.GREY):
     """One frame on the working canvas, skin in grey so the server's hue colours it."""
     entry = BASE[action][f]
     j = joints(entry, d)
-    grey_ramp = race.GREY
+    build, head = spec["build"], spec["head"]
     img = np.array(uo.layer(SIZE, (int(ORIGIN[0]), int(ORIGIN[1])), source, None, False))
     if build != "human":
         neck = j["head"] + (j["chest"] - j["head"]) * 0.22
@@ -121,15 +122,15 @@ def compose(race_name, build, action, f, d, source):
         img = np.array(shape.warp(img, grow, fixed, UNIT, shape.RELIEF[build]))
     tilt = rotation(REST, spine(entry))
     at = j["head"]
-    if race_name == "elf":
-        out = sculpt_head("elf", d, at, tilt, grey_ramp)       # ears behind the head
+    if head["type"] == "elf":
+        out = sculpt_head(head, d, at, tilt, table)       # ears behind the head
         out.alpha_composite(Image.fromarray(img))
         return np.array(out)
     front = hands_in_front(entry, d, j) & (img[..., 3] > 0)
     body, gone = remove_head(img, j)
     front &= ~(np.linalg.norm(np.stack(np.mgrid[0:SIZE[1], 0:SIZE[0]][::-1], -1) + 0.5 - at, axis=-1) <= 4.0)
     out = Image.fromarray(body)
-    race.over_body(out, sculpt_head(race_name, d, at, tilt, grey_ramp), at[1] + 1)
+    race.over_body(out, sculpt_head(head, d, at, tilt, table), at[1] + 1)
     out = np.array(out)
     out[front] = img[front]
     return out
@@ -148,7 +149,7 @@ class Frame:
         self.cy = int(ORIGIN[1]) - int(top) - self.img.shape[0]
 
 
-def block(race_name, build, a, d):
+def block(spec, a, d):
     """All frames of one action seen from one facing."""
     sources = uo.anim(400, a, d)
-    return [Frame(compose(race_name, build, ACTIONS[a], f, d, source)) for f, source in enumerate(sources)]
+    return [Frame(compose(spec, ACTIONS[a], f, d, source)) for f, source in enumerate(sources)]

@@ -5,3 +5,5 @@ __pycache__/
 *.gump
 base.json
 razas*/
+build/
+ref*/

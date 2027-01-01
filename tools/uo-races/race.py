@@ -1,36 +1,25 @@
-"""Race previews built on the client's own human body and equipment."""
+"""Skin, painting of sculpted heads and the elf's paperdoll."""
 import numpy as np
 from PIL import Image
-import uo
+
 import head as H
-import shape as B
+import shape
+import uo
 
 OUTLINE = (0, 0, 8, 255)  # one step of blue, so no skin hue ever recolours it
-EYES = {"mordor": (178, 132, 34), "moria": (170, 184, 118), "uruk": (168, 66, 22), "elf": (104, 128, 150)}
-
-
-def _make_ramp(stops):
-    idx, cols = zip(*stops)
-    v = np.array([[np.interp(i, idx, [c[k] for c in cols]) for k in range(3)] for i in range(32)])
-    return (v.astype(np.uint8) >> 3 << 3) | (v.astype(np.uint8) >> 5)
-
-
-# A fair skin the client's hue file does not have; it would be added to it as a new hue.
-PALE = _make_ramp([(0, (8, 6, 8)), (5, (74, 54, 52)), (10, (126, 100, 92)), (16, (180, 154, 140)),
-                   (22, (212, 191, 176)), (31, (244, 232, 220))])
-
 
 # Skin left grey: the client colours it with the mobile's hue, as it does a human's.
 GREY = np.array([[(i << 3) | (i >> 2)] * 3 for i in range(32)], np.uint8)
 
 
 def ramp(hue):
+    """hue: 32 colours as they are, or the number of a hue of the client."""
     if isinstance(hue, np.ndarray):
         return hue
     return np.array([uo.c16(v) for v in uo.hue_table(hue)], np.uint8)
 
 
-def paint(gray, material, hue, eye, shade_eye=False):
+def paint(gray, material, hue, eye):
     table = ramp(hue)
     out = np.zeros(gray.shape + (4,), np.uint8)
     for (y, x), m in np.ndenumerate(material):
@@ -66,7 +55,6 @@ def outline(a):
 
 NECK_Y = 77               # last row of the human chin
 
-
 EAR = [
     "O....",
     "OHO..",
@@ -94,12 +82,12 @@ def elf_ear_pixels(hue):
     return Image.fromarray(layer)
 
 
-def elf_gump(hue, shape="human"):
+def elf_gump(table, eyes, build):
+    """The elf's paperdoll: the human body, a slightly narrower face, pointed ears."""
     grey = uo.gump_img(uo.gump(0x000C))
-    if shape != "human":
-        grey = B.reshape(grey, shape, NECK_Y + 4, 221)
-    body = tint(np.array(grey), hue)
-    # a slightly narrower face than the human one
+    if build != "human":
+        grey = shape.reshape(grey, build, NECK_Y + 4, 221)
+    body = tint(np.array(grey), table)
     y0, y1, x0, x1 = 50, 79, 78, 106
     part = np.array(Image.fromarray(body[y0:y1, x0:x1]).resize((x1 - x0 - 2, y1 - y0), Image.BICUBIC))
     part[..., 3] = np.where(part[..., 3] > 110, 255, 0)
@@ -108,9 +96,9 @@ def elf_gump(hue, shape="human"):
     face[y0:y1, x0 + 1:x1 - 1] = part
     img = Image.fromarray(body)
     img.alpha_composite(Image.fromarray(face))
-    img.alpha_composite(elf_ear_pixels(hue))
+    img.alpha_composite(elf_ear_pixels(table))
     for x in (88, 94):
-        img.putpixel((x, 65), (*EYES["elf"], 255))
+        img.putpixel((x, 65), (*eyes, 255))
     return img
 
 
@@ -134,8 +122,6 @@ def tint(img, hue):
     out[grey, :3] = table[out[grey, 0] >> 3]
     return out
 
-
-# ---------------------------------------------------------------- animation
 
 def camera_matrix(d):
     yaw = np.radians(-45.0 * d)

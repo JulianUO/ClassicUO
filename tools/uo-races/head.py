@@ -59,34 +59,29 @@ def noise(p, scale, seed):
     return y0 * (1 - f[..., 2]) + y1 * f[..., 2]
 
 
-def orc(p, kind):
-    """kind: 'mordor' (torn ears, snub nose), 'moria' (small, big eyes, long ears), 'uruk' (heavy jaw, flat ears)."""
+def orc(p, head):
+    """head: the "head" of a race file. jaw = half width of the jaw, tusk = length, ears = where the right
+    ear's tip is, ear_root = (x, radius, tip radius) of the ear, torn_ear = a notch out of one ear."""
     m = mirror(p)
-    goblin, uruk = kind == "moria", kind == "uruk"
     d = ell(p, np.array([0, 3.0, -1.0]), np.array([8.4, 7.8, 8.6]))
-    jaw_w = 6.0 if goblin else (8.2 if uruk else 7.4)
-    d = smin(d, ell(p, np.array([0, -4.2, 0.8]), np.array([jaw_w, 5.8, 6.2])), 2.5)
+    d = smin(d, ell(p, np.array([0, -4.2, 0.8]), np.array([head["jaw"], 5.8, 6.2])), 2.5)
     # cheekbones, brow, chin
     d = smin(d, ell(m, np.array([5.0, -1.6, 4.6]), np.array([2.8, 1.9, 2.4])), 1.4)
-    brow = cap(m, (0.0, 1.9, 7.2), (6.2, 3.0, 5.0), 1.9, 1.4)
+    brow = cap(m, (0.0, 2.0, 7.9), (6.2, 3.2, 5.4), 2.4, 1.7)
     d = smin(d, brow, 1.0)
-    d = carve(d, ell(m, np.array([3.2, -0.1, 8.4]), np.array([2.4, 1.6, 2.4])), 0.7)
-    d = smin(d, ell(p, np.array([0, -8.2, 4.4]), np.array([4.6 if not goblin else 3.0, 2.2, 3.4])), 1.2)
+    d = carve(d, ell(m, np.array([3.2, -0.3, 8.6]), np.array([2.5, 1.8, 3.0])), 0.6)
+    d = smin(d, ell(p, np.array([0, -8.1, 5.4]), np.array([5.0, 2.4, 3.6])), 1.2)
     # nose
-    nose = ell(p, np.array([0, -2.6, 8.0]), np.array([2.6, 1.7, 2.0]))
+    nose = ell(p, np.array([0, -2.7, 8.5]), np.array([3.0, 2.1, 2.5]))
     nose = smin(nose, cap(p, (0, 1.2, 7.6), (0, -2.0, 8.8), 0.8, 1.2), 0.8)
     d = smin(d, nose, 0.8)
     # mouth
     mouth = ell(p, np.array([0, -5.7, 7.4]), np.array([3.7, 0.65, 2.4]))
     d = carve(d, mouth, 0.4)
     # ears
-    if goblin:
-        ears = cap(m, (7.2, -0.5, -1.0), (13.5, 3.5, -3.5), 2.2, 0.3)
-    elif uruk:
-        ears = cap(m, (7.6, -0.5, -1.0), (10.2, 3.0, -2.5), 2.0, 0.6)
-    else:
-        ears = cap(m, (7.4, -0.5, -1.0), (11.8, 3.8, -3.0), 2.2, 0.4)
-        # a notch torn out of the right ear
+    x, radius, tip = head.get("ear_root", [7.4, 2.2, 0.4])
+    ears = cap(m, (x, -0.5, -1.0), tuple(head["ears"]), radius, tip)
+    if head.get("torn_ear"):
         ears = np.maximum(ears, -(np.linalg.norm(p - np.array([10.8, 1.4, -2.4]), axis=-1) - 1.4))
     d = smin(d, ears, 0.8)
     d = smin(d, cap(p, (0, -6.0, -2.5), (0, -13.0, -2.0), 4.6, 5.0), 1.5)
@@ -101,9 +96,9 @@ def orc(p, kind):
         mat[hit] = material
         d = np.where(hit, dist, d)
 
-    er = 1.15 if goblin else 0.82
+    er = head.get("eye_size", 0.82)
     add(ell(m, np.array([3.1, -0.25, 6.5]), np.array([er + 0.25, er * 0.62, er])), EYE)
-    tusk = 2.7 if uruk else 1.9
+    tusk = head["tusk"]
     add(cap(m, (2.6, -6.6, 7.6), (3.0, -6.6 + tusk, 8.4), 0.8, 0.25), IVORY)
     mat[(mouth < 0.5) & (mat == SKIN)] = DARK
     mat[(np.linalg.norm(m - np.array([1.2, -3.1, 9.7]), axis=-1) < 0.9) & (mat == SKIN)] = DARK

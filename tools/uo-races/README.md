@@ -1,35 +1,24 @@
-# uo-races: elves and orcs on the human body
+# uo-races: razas con cuerpo humano
 
-Races that fit every human wearable, built from the client's own human (body 400) by changing the skin ramp,
-the head and the build. No game art belongs in this repository: everything is read from your client folder.
+Razas que visten toda la ropa humana, armadas desde el humano del cliente (body 400): piel, cabeza y contextura.
+Para pedir o hacer una raza nueva: [tools/flujos/raza.md](../flujos/raza.md). Acá va cómo está hecho.
 
-| race | build | in the game |
+| raza | contextura | en el juego |
 | --- | --- | --- |
-| elf of Lorien | slim | replaces the art of the client's elf (body 605, male) |
-| orc of Mordor | strong | a human with skin hue 1803, drawn as body 1904 |
-| Uruk-hai | strong | a human with skin hue 1144, drawn as body 1905 |
+| elfo de Lórien | fina | reemplaza el arte del elfo del cliente (body 605, hombre) |
+| orco de Mordor | robusta | humano con tono de piel 2991, dibujado como body 1904 |
+| Uruk-hai | robusta | humano con tono de piel 2992, dibujado como body 1905 |
 
-The orcs stay humans for the server (Sphere only treats humans, elves and gargoyles as players when it picks
-attack and cast animations, so a new body id would fight with animal actions). The client tells them apart by
-`races.def` (`server_body hue draw_body gump`, read through `files_override`, see `RaceLooks.cs`).
+Los orcos siguen siendo humanos para el server (Sphere solo trata como jugadores a humanos, elfos y gárgolas al
+elegir las animaciones de ataque y hechizo). El cliente los distingue por la sección `races` del manifest de
+`uoa-custom` (ver `docs/custom-content.md`).
 
-## Build
+- `races/*.json`: una raza por archivo. `spec.py` los lee y `ramps.py` arma los 32 tonos de piel a partir de un
+  orco del juego, de un recorte de imagen o de colores dados.
+- `body.py` compone cada cuadro de las 35 acciones y las 5 vistas guardadas; `shape.py` ensancha o afina,
+  `head.py` dibuja la cabeza con la cámara del juego, girada como gira la columna.
+- `face.py` y `race.py` hacen los gumps de paperdoll. `encode.py` escribe los `.vd` y los gumps sueltos.
+- La luz de la cabeza (`body.HEAD_LIGHT`) está ajustada a las sombras de la cabeza humana original: de frente y
+  de arriba, no de costado.
 
-    UO_DIR=<client folder> UO_BASE=<base.json from tools/uo-human> python3 pack.py --out razas
-
-Needs Python 3, numpy, scipy and Pillow. The output is the same on every run.
-
-- `body.py` composes every frame of the 35 actions and 5 stored facings; `shape.py` widens or slims it,
-  `head.py` draws the new heads with the game's camera, turned as the spine turns.
-- `face.py` and `race.py` make the paperdoll gumps. `encode.py` writes `.vd` blocks and loose gumps.
-- The head light (`body.HEAD_LIGHT`) is fitted to the shading of the original human's head: from the front and
-  above, not from one side.
-
-## Install
-
-Copy the output folder into the client folder and run `Instalar.bat`. It never modifies the game's files: it
-works on copies in `<UO>\uoa-armas`, shared with the other installers (a copy is made only if missing, each
-installer writes only its own entries, and `Desinstalar.bat` removes the copies and `files_override` only when
-nothing of anyone else's is left). `sphere/uoa_razas.scp` goes in `SphereServer\scripts\custom\`.
-
-Female versions are not made.
+No hay versiones mujer. Nada de arte del juego va al repositorio: todo se lee de la carpeta del cliente.
