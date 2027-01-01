@@ -199,6 +199,12 @@ namespace ClassicUO
 
             StaticFilters.Load(FileManager.TileData);
             RaceLooks.Load(FileManager.GetUOFilePath("races.def"));
+
+            foreach (CustomContent.Race race in FileManager.Custom.Races)
+            {
+                RaceLooks.Add(race.ServerBody, race.Hue, race.Body, race.Gump);
+            }
+
             BuffTable.Load();
             ChairTable.Load();
 

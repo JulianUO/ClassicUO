@@ -75,6 +75,8 @@ namespace ClassicUO.Assets
         public TileArtLoader TileArt { get; }
         public StringDictionaryLoader StringDictionary { get; }
 
+        /// <summary>What &lt;UO&gt;/uoa-custom added on top of the files above.</summary>
+        public CustomContent Custom { get; private set; }
 
 
         public void Dispose()
@@ -355,6 +357,9 @@ namespace ClassicUO.Assets
                 }
             }
 
+
+            // last, so that it wins over the client files, verdata and files_override
+            Custom = CustomContent.Load(this, Path.Combine(BasePath, CustomContent.FOLDER_NAME));
 
             Log.Trace($"Files loaded in: {stopwatch.ElapsedMilliseconds} ms!");
             stopwatch.Stop();

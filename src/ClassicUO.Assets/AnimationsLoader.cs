@@ -35,6 +35,10 @@ namespace ClassicUO.Assets
         private readonly Dictionary<int, BodyConvInfo> _bodyConvInfos = new Dictionary<int, BodyConvInfo>();
         private readonly Dictionary<int, UopInfo> _uopInfos = new Dictionary<int, UopInfo>();
 
+        // Bodies read from loose .vd files (uoa-custom). Their file index starts after the .mul ones.
+        private readonly Dictionary<int, CustomAnimation> _custom = new Dictionary<int, CustomAnimation>();
+        private readonly List<byte[]> _customData = new List<byte[]>();
+
 
         public AnimationsLoader(UOFileManager fileManager) : base(fileManager)
         {
@@ -51,8 +55,126 @@ namespace ClassicUO.Assets
             };
 
 
+        public int MaxCustomBody => _custom.Count == 0 ? 0 : _custom.Keys.Max();
+
+        /// <summary>
+        /// Give a body the animation of a .vd file, whatever the client files say about that body.
+        /// The .vd says how many actions it has: 22 (monster), 13 (animal) or 35 (people).
+        /// </summary>
+        public void AddCustomAnimation(int body, byte[] vd, AnimationGroupsType? type, AnimationFlags? flags)
+        {
+            if (vd.Length < 4 || BitConverter.ToInt16(vd, 0) != 6)
+            {
+                throw new InvalidDataException("not a .vd animation");
+            }
+
+            int kind = BitConverter.ToInt16(vd, 2);
+
+            (int actions, AnimationGroupsType usual) = kind switch
+            {
+                0 => ((int)HighAnimationGroup.AnimationCount, AnimationGroupsType.Monster),
+                1 => ((int)LowAnimationGroup.AnimationCount, AnimationGroupsType.Animal),
+                2 => ((int)PeopleAnimationGroup.AnimationCount, AnimationGroupsType.Human),
+                _ => throw new InvalidDataException($".vd of unknown kind {kind}")
+            };
+
+            if (type is AnimationGroupsType wanted && ActionCount(wanted) != actions)
+            {
+                throw new InvalidDataException($"the .vd has {actions} actions, which is not a {wanted}");
+            }
+
+            var directions = new AnimationDirection[actions * MAX_DIRECTIONS];
+
+            if (vd.Length < 4 + directions.Length * 12)
+            {
+                throw new InvalidDataException("the .vd is cut short");
+            }
+
+            for (int i = 0; i < directions.Length; i++)
+            {
+                int offset = BitConverter.ToInt32(vd, 4 + i * 12);
+                int length = BitConverter.ToInt32(vd, 8 + i * 12);
+
+                if (offset < 0 || length <= 0)
+                {
+                    directions[i].Position = uint.MaxValue;
+
+                    continue;
+                }
+
+                CheckBlock(vd, offset, length);
+                directions[i].Position = (uint)offset;
+                directions[i].Size = (uint)length;
+            }
+
+            // mobtypes.txt knows things the .vd does not (a dragon flies): keep them when it agrees
+            // about the shape of the body. The flags that move the actions elsewhere never apply.
+            if (_mobTypes.TryGetValue(body, out var mob) && ActionCount(type ?? mob.Type) == actions)
+            {
+                type ??= mob.Type;
+                flags ??= mob.Flags & ~(AnimationFlags.UseUopAnimation
+                                        | AnimationFlags.CalculateOffsetByPeopleGroup
+                                        | AnimationFlags.CalculateOffsetByLowGroup
+                                        | AnimationFlags.CalculateOffsetLowGroupExtended);
+            }
+
+            _custom[body] = new CustomAnimation
+            {
+                FileIndex = _files.Length + _customData.Count,
+                Type = type ?? usual,
+                Flags = (flags ?? AnimationFlags.None) | AnimationFlags.Found,
+                Directions = directions
+            };
+
+            _customData.Add(vd);
+        }
+
+        private static int ActionCount(AnimationGroupsType type)
+        {
+            return type switch
+            {
+                AnimationGroupsType.Monster => (int)HighAnimationGroup.AnimationCount,
+                AnimationGroupsType.Animal or AnimationGroupsType.SeaMonster => (int)LowAnimationGroup.AnimationCount,
+                AnimationGroupsType.Human or AnimationGroupsType.Equipment => (int)PeopleAnimationGroup.AnimationCount,
+                _ => 0
+            };
+        }
+
+        // A block that promises more than it holds would crash the client in the middle of drawing.
+        private static void CheckBlock(byte[] vd, int offset, int length)
+        {
+            const int PALETTE = 512;
+
+            if (offset > vd.Length - length || length < PALETTE + 4)
+            {
+                throw new InvalidDataException("the .vd is cut short");
+            }
+
+            int data = offset + PALETTE;
+            int end = offset + length;
+            int frames = BitConverter.ToInt32(vd, data);
+
+            if (frames < 0 || frames > byte.MaxValue || data + 4 + frames * 4 > end)
+            {
+                throw new InvalidDataException("the .vd has a broken frame table");
+            }
+
+            for (int i = 0; i < frames; i++)
+            {
+                uint frame = BitConverter.ToUInt32(vd, data + 4 + i * 4);
+
+                if (frame > end - data - 8)
+                {
+                    throw new InvalidDataException("the .vd has a frame outside its block");
+                }
+            }
+        }
+
         public override void Load()
         {
+            _custom.Clear();
+            _customData.Clear();
+
             for (int i = 0; i < _files.Length; i++)
             {
                 var pathmul = FileManager.GetUOFilePath("anim" + (i == 0 ? string.Empty : (i + 1).ToString()) + ".mul");
@@ -273,6 +395,15 @@ namespace ClassicUO.Assets
         {
             fileIndex = 0;
             animType = AnimationGroupsType.Unknown;
+
+            if (_custom.TryGetValue(body, out var custom))
+            {
+                fileIndex = custom.FileIndex;
+                animType = custom.Type;
+                flags = custom.Flags;
+
+                return custom.Directions;
+            }
 
             if (!_mobTypes.TryGetValue(body, out var mobInfo))
             {
@@ -1359,7 +1490,7 @@ namespace ClassicUO.Assets
 
         public Span<FrameInfo> ReadMULAnimationFrames(int fileIndex, AnimationDirection index)
         {
-            if (fileIndex < 0 || fileIndex >= _files.Length)
+            if (fileIndex < 0 || fileIndex >= _files.Length + _customData.Count)
             {
                 return Span<FrameInfo>.Empty;
             }
@@ -1374,17 +1505,33 @@ namespace ClassicUO.Assets
                 return Span<FrameInfo>.Empty;
             }
 
-            var file = _files[fileIndex];
+            byte[] buf;
 
-            if (index.Position + index.Size > file.Length)
+            if (fileIndex >= _files.Length)
             {
-                return Span<FrameInfo>.Empty;
-            }
+                byte[] vd = _customData[fileIndex - _files.Length];
 
-            // TODO: check if UOFileIndex works
-            file.Seek(index.Position, SeekOrigin.Begin);
-            var buf = new byte[index.Size];
-            file.Read(buf);
+                if ((long)index.Position + index.Size > vd.Length)
+                {
+                    return Span<FrameInfo>.Empty;
+                }
+
+                buf = vd.AsSpan((int)index.Position, (int)index.Size).ToArray();
+            }
+            else
+            {
+                var file = _files[fileIndex];
+
+                if (index.Position + index.Size > file.Length)
+                {
+                    return Span<FrameInfo>.Empty;
+                }
+
+                // TODO: check if UOFileIndex works
+                file.Seek(index.Position, SeekOrigin.Begin);
+                buf = new byte[index.Size];
+                file.Read(buf);
+            }
 
             var reader = new StackDataReader(buf);
             var palette = MemoryMarshal.Cast<byte, ushort>(reader.Buffer.Slice(reader.Position, 512));
@@ -1738,6 +1885,14 @@ namespace ClassicUO.Assets
     {
         public ushort Graphic;
         public ushort Hue;
+    }
+
+    struct CustomAnimation
+    {
+        public int FileIndex;
+        public AnimationGroupsType Type;
+        public AnimationFlags Flags;
+        public AnimationsLoader.AnimationDirection[] Directions;
     }
 
     struct BodyConvInfo

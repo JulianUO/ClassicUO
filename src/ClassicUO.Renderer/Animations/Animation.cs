@@ -19,6 +19,11 @@ namespace ClassicUO.Renderer.Animations
         public Animations(AnimationsLoader animationLoader, GraphicsDevice device)
         {
             _animationLoader = animationLoader;
+
+            // a body past the table is ignored by whoever asks MaxAnimationCount first
+            if (animationLoader.MaxCustomBody >= _dataIndex.Length)
+                Array.Resize(ref _dataIndex, animationLoader.MaxCustomBody + 1);
+
             _atlas = new TextureAtlas(device, 4096, 4096, SurfaceFormat.Color);
         }
 

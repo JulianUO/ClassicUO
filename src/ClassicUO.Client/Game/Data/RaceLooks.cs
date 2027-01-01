@@ -49,6 +49,10 @@ namespace ClassicUO.Game.Data
             }
         }
 
+        /// <summary>One more race, from a uoa-custom manifest. It wins over races.def.</summary>
+        public static void Add(ushort serverBody, ushort hue, ushort body, ushort gump) =>
+            _looks[Key(serverBody, hue)] = new RaceLook(body, gump);
+
         public static bool TryGet(ushort serverBody, ushort hue, out RaceLook look)
         {
             if (_looks.Count == 0)

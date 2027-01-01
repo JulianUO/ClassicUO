@@ -108,6 +108,9 @@ namespace ClassicUO.Assets
             }
         }
 
+        /// <summary>A loose .art file for this item, from wherever it is.</summary>
+        public void AddStatic(int item, string path) => _ourStatics[item] = path;
+
         private static byte[] Slurp(string path)
         {
             try

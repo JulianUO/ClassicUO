@@ -153,6 +153,9 @@ namespace ClassicUO.Assets
             }
         }
 
+        /// <summary>A loose .gump file for this number, from wherever it is.</summary>
+        public void AddGump(int id, string path) => _ours[id] = path;
+
         /// <summary>
         /// One of ours off the disk.
         ///

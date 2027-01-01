@@ -49,6 +49,15 @@ namespace ClassicUO.Assets
             radarcol.Read(MemoryMarshal.AsBytes<ushort>(RadarCol.AsSpan()));
         }
 
+        /// <summary>Replace one hue (1-based, as items carry it). Call before the shader colours are built.</summary>
+        public void SetHue(int hue, ReadOnlySpan<ushort> colors)
+        {
+            ref HuesBlock block = ref HuesRange[(hue - 1) >> 3].Entries[(hue - 1) % 8];
+            colors.Slice(0, 32).CopyTo(block.ColorTable);
+            block.TableStart = colors[0];
+            block.TableEnd = colors[31];
+        }
+
         public float[] CreateHuesPalette()
         {
             float[] p = new float[32 * 3 * HuesCount];
