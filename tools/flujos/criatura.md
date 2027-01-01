@@ -9,7 +9,7 @@ Herramienta: `tools/uo-anim/pipeline` (detalle en su `README.md`). Las reglas de
 
 ## Archivos del juego
 
-Traé `anim.mul` y `anim.idx`. Si `Bodyconv.def` manda el body original a otro archivo, traé ese (`anim2.mul`, ...) y poné `likeFile` y el índice que indique `Bodyconv.def` en `like`.
+Las de los dragones (bodies 12 y 59) ya están extraídas en `/mnt/project-files/uo-originales/`: copiá la que sirva a `build/original-anim-12.vd` (para el fuego, además, a `build/body12.vd`) y no hace falta traer nada. Para otras, traé `anim.mul` y `anim.idx`. Si `Bodyconv.def` manda el body original a otro archivo, traé ese (`anim2.mul`, ...) y poné `likeFile` y el índice que indique `Bodyconv.def` en `like`.
 
 ## Pasos
 
