@@ -240,9 +240,31 @@ namespace ClassicUO.Configuration
         public int TerrainShadowsLevel { get; set; } = 15;
         public int AuraUnderFeetType { get; set; } // 0 = NO, 1 = in warmode, 2 = ctrl+shift, 3 = always
         public bool AuraOnMouse { get; set; } = true;
-        public bool AnimatedWaterEffect { get; set; } = false;
+        public bool AnimatedWaterEffect { get; set; } = true;
         public bool Water3D { get; set; } = true;
         public bool Terrain3D { get; set; } = true;
+        public int TerrainSubdivisionLevel { get; set; } = 3; // 1 = Classic (1x1), 2 = 2x2 (4 quads), 3 = 3x3 (9 quads), 4 = 4x4 (16 quads)
+        public int TerrainCurveTension { get; set; } = 85; // 0 to 100 (default 85%)
+        public int TerrainNormalRelief { get; set; } = 110; // 0 to 250% (controls normal Z-steepness / shadow relief inside mountains)
+        public int TerrainTransitionSoftness { get; set; } = 75; // 0 to 100% (extra shadow/normal softening at different-material borders like mountain->grass)
+        public int TerrainAmbientOcclusion { get; set; } = 45; // 0 to 100% (crevice/valley darkening strength)
+        public int TerrainBlendStrength { get; set; } = 36; // 0 to 80% (neighbor texture blend opacity at edges)
+
+        // Exp. Graphics: realistic water tuning (percent-style integers, consumed by Water.fx)
+        public int WaterOpacity { get; set; } = 100;            // 20..150 %
+        public int WaterWaveStrength { get; set; } = 75;        // 0..200 %
+        public int WaterCausticStrength { get; set; } = 100;    // 0..300 %
+        public int WaterSpecularStrength { get; set; } = 100;   // 0..300 %
+        public int WaterReflectionStrength { get; set; } = 100; // 0..200 %
+        public int WaterShoreFadeWidth { get; set; } = 10;      // 0..50 (shore units x100, 25 = 1 tile)
+        public int WaterShoreFoamIntensity { get; set; } = 22;  // 0..100
+        public int WaterShoreFoamWidth { get; set; } = 55;      // 1..100 (higher = wider soft foam)
+        public int WaterFoamSpeed { get; set; } = 235;          // 0..300 %
+        public int WaterShoreRimIntensity { get; set; } = 10;   // 0..100 (classic UO crisp shore line)
+        public int WaterShoreRimDistance { get; set; } = 4;     // 0..40 (shore units x100, 25 = 1 tile)
+        public int WaterShoreRimThickness { get; set; } = 10;   // 1..20
+        public int WaterShoreRimWobble { get; set; } = 68;      // 0..200
+        public int WaterShoreRimBrightness { get; set; } = 75;  // 30..120
 
         // fog of war (UltimaLive only)
         /// <summary>
@@ -267,25 +289,34 @@ namespace ClassicUO.Configuration
         /// </summary>
         public int FogBorderSmoothBlocks { get; set; } = 2;
 
+        /// <summary>Mist drift animation speed in percent (0 = frozen, 100 = default, 300 = fast).</summary>
+        public int FogMistSpeed { get; set; } = 100;
+
         public bool PartyAura { get; set; }
 
-        public bool UseXBR { get; set; } = true;
+        public bool UseXBR { get; set; } = false;
 
         /// <summary>
         /// Render the world at 2x and downsample (SSAA).
         /// </summary>
-        public bool UseSsaa { get; set; }
+        public bool UseSsaa { get; set; } = true;
 
         /// <summary>
         /// How the world render target is presented: 0 = Point, 1 = Linear, 2 = xBR, 3 = CRT, 4 = AMD FidelityFX CAS.
         /// </summary>
-        public int WorldFilterType { get; set; }
+        public int WorldFilterType { get; set; } = 4;
+
+        /// <summary>
+        /// Colour grade by area (Data/Client/regionmoods.json and the server's region messages).
+        /// </summary>
+        public bool EnableRegionMood { get; set; } = true;
+        public int RegionMoodStrength { get; set; } = 100;
 
         /// <summary>
         /// Use texmaps on flat land, linear filtering on terrain, and blend neighboring land types.
         /// Wet / water tiles are excluded from forced texmaps and edge blends.
         /// </summary>
-        public bool SmoothTerrain { get; set; } = true;
+        public bool SmoothTerrain { get; set; } = false;
 
         public bool HideChatGradient { get; set; } = false;
 

@@ -2332,14 +2332,10 @@ namespace ClassicUO.Network
             }
 
             WeatherType type = (WeatherType)p.ReadUInt8();
+            byte count = p.ReadUInt8();
+            byte temp = p.ReadUInt8();
 
-            if (world.Weather.CurrentWeather != type)
-            {
-                byte count = p.ReadUInt8();
-                byte temp = p.ReadUInt8();
-
-                world.Weather.Generate(type, count, temp);
-            }
+            world.Weather.Generate(type, count, temp);
         }
 
         private static void BookData(World world, ref StackDataReader p)
@@ -5692,6 +5688,29 @@ namespace ClassicUO.Network
                         discoveredGump?.Dispose();
 
                         UIManager.Add(new DiscoveredPlaceGump(world, text));
+                    }
+                    break;
+                }
+
+                case 0x20: // Region mood: the server says what kind of place this is
+                {
+                    if (p.Remaining <= 0)
+                    {
+                        break;
+                    }
+
+                    // Text "<type> [seconds]", or binary [type id][seconds] for scripts.
+                    if (p.Buffer[p.Position] >= 0x20)
+                    {
+                        string[] parts = p.ReadASCII().Split(new[] { ' ', ',', '\t', ';' }, StringSplitOptions.RemoveEmptyEntries);
+                        int seconds = parts.Length > 1 && int.TryParse(parts[1], out int s) ? s : 0;
+                        world.RegionMood.SetServerMood(parts.Length > 0 ? parts[0] : string.Empty, seconds);
+                    }
+                    else
+                    {
+                        byte typeId = p.ReadUInt8();
+                        byte seconds = p.Remaining > 0 ? p.ReadUInt8() : (byte)0;
+                        world.RegionMood.SetServerMood(typeId, seconds);
                     }
                     break;
                 }

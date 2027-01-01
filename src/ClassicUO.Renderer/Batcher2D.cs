@@ -1595,5 +1595,8 @@ namespace ClassicUO.Renderer
 
         [FileEmbed.FileEmbed("shaders/FidelityFX_CAS.fxc")]
         public static partial ReadOnlySpan<byte> GetCASShader();
+
+        [FileEmbed.FileEmbed("shaders/RegionMood.fxc")]
+        public static partial ReadOnlySpan<byte> GetRegionMoodShader();
     }
 }

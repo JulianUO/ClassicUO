@@ -49,6 +49,7 @@ namespace ClassicUO.Game
             Weather = new Weather(this);
             InfoBars = new InfoBarManager(this);
             IdleManager = new IdleManager(this);
+            RegionMood = new RegionMoodManager(this);
         }
 
         public Point RangeSize;
@@ -102,6 +103,7 @@ namespace ClassicUO.Game
         public InfoBarManager InfoBars { get; }
 
         public IdleManager IdleManager { get; }
+        public RegionMoodManager RegionMood { get; }
 
         public Dictionary<uint, Item> Items { get; } = new Dictionary<uint, Item>();
 
@@ -821,6 +823,7 @@ namespace ClassicUO.Game
             ActiveSpellIcons.Clear();
             IdleManager?.Stop();
             IdleManager?.ClearWaypoints();
+            RegionMood?.Reset();
 
             SkillsRequested = false;
         }

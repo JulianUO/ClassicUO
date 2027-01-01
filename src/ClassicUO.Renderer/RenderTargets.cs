@@ -25,11 +25,19 @@ namespace ClassicUO.Renderer
         private CRTEffect _crtEffect;
         private CASEffect _casEffect;
         private int _worldFilterType;
+        private RenderTarget2D _moodRenderTarget;
+        private RegionMoodEffect _moodEffect;
+        private MoodFrame? _mood;
 
         public RenderTarget2D UiRenderTarget { get => _uiRenderTarget; }
         public RenderTarget2D LightRenderTarget { get => _lightRenderTarget; }
         public RenderTarget2D WorldRenderTarget { get => _worldRenderTarget; }
         public float WorldRenderScale { get; private set; } = 1f;
+
+        /// <summary>
+        /// Colour grade for the next <see cref="Draw"/>; null draws the world as it is.
+        /// </summary>
+        public void SetMood(MoodFrame? mood) => _mood = mood;
 
         public void SetLightsConfiguration(Func<BlendState> lightsBlendState, Func<Vector3> lightsHue)
         {
@@ -108,24 +116,6 @@ namespace ClassicUO.Renderer
         {
             Vector3 fullAlphaNoColor = Vector3.UnitZ;
 
-            batcher.Begin();
-            batcher.GraphicsDevice.Clear(ClearOptions.Target, Color.Black, 0f, 0);
-
-            var rect = new Rectangle(
-                0,
-                0,
-                _gameWindowOnScreen.Width,
-                _gameWindowOnScreen.Height
-            );
-            batcher.DrawTiled(
-                _background,
-                rect,
-                _background.Bounds,
-                new Vector3(0, 0, 0.1f),
-                0f
-            );
-            batcher.End();
-
             Effect worldEffect = null;
             SamplerState worldSampler = _defaultSamplerState;
 
@@ -157,38 +147,55 @@ namespace ClassicUO.Renderer
                 }
             }
 
-            batcher.Begin(worldEffect);
-            batcher.SetSampler(worldSampler);
+            // With a mood the world and its lights are put together off screen first, so the
+            // grade covers both and leaves the interface alone.
+            bool graded = _mood.HasValue && WorldRenderTarget != null
+                && _gameWorldSceneOnScreen.Width > 0 && _gameWorldSceneOnScreen.Height > 0;
 
-            if (WorldRenderTarget != null)
+            if (graded)
             {
-                batcher.Draw(
-                    WorldRenderTarget,
-                    _gameWorldSceneOnScreen,
-                    fullAlphaNoColor,
-                    0f
-                );
+                EnsureSize(batcher.GraphicsDevice, ref _moodRenderTarget, _gameWorldSceneOnScreen.Width, _gameWorldSceneOnScreen.Height);
+                batcher.GraphicsDevice.SetRenderTarget(_moodRenderTarget);
+                DrawWorldAndLights(batcher, new Rectangle(0, 0, _moodRenderTarget.Width, _moodRenderTarget.Height), worldEffect, worldSampler);
+                batcher.GraphicsDevice.SetRenderTarget(null);
             }
 
+            batcher.Begin();
+            batcher.GraphicsDevice.Clear(ClearOptions.Target, Color.Black, 0f, 0);
+
+            var rect = new Rectangle(
+                0,
+                0,
+                _gameWindowOnScreen.Width,
+                _gameWindowOnScreen.Height
+            );
+            batcher.DrawTiled(
+                _background,
+                rect,
+                _background.Bounds,
+                new Vector3(0, 0, 0.1f),
+                0f
+            );
             batcher.End();
+
+            if (graded)
+            {
+                _moodEffect ??= new RegionMoodEffect(batcher.GraphicsDevice);
+                MoodFrame frame = _mood.Value;
+                _moodEffect.Apply(in frame);
+
+                batcher.Begin(_moodEffect);
+                batcher.SetSampler(SamplerState.PointClamp);
+                batcher.Draw(_moodRenderTarget, _gameWorldSceneOnScreen, fullAlphaNoColor, 0f);
+                batcher.End();
+            }
+            else
+            {
+                DrawWorldAndLights(batcher, _gameWorldSceneOnScreen, worldEffect, worldSampler);
+            }
 
             batcher.Begin();
             batcher.SetSampler(_defaultSamplerState);
-
-            if (LightRenderTarget != null)
-            {
-                batcher.SetBlendState(_lightsBlendState?.Invoke());
-
-                batcher.Draw(
-                    LightRenderTarget,
-                    _gameWorldSceneOnScreen,
-                    _lightsHue?.Invoke() ?? Vector3.Up,
-                    0f
-                );
-
-                batcher.SetBlendState(null);
-            }
-
             batcher.Draw(
                 UiRenderTarget,
                 _gameWindowOnScreen,
@@ -198,6 +205,42 @@ namespace ClassicUO.Renderer
 
             batcher.SetSampler(null);
             batcher.End();
+        }
+
+        private void DrawWorldAndLights(UltimaBatcher2D batcher, Rectangle destination, Effect worldEffect, SamplerState worldSampler)
+        {
+            batcher.Begin(worldEffect);
+            batcher.SetSampler(worldSampler);
+
+            if (WorldRenderTarget != null)
+            {
+                batcher.Draw(
+                    WorldRenderTarget,
+                    destination,
+                    Vector3.UnitZ,
+                    0f
+                );
+            }
+
+            batcher.End();
+
+            if (LightRenderTarget != null)
+            {
+                batcher.Begin();
+                batcher.SetSampler(_defaultSamplerState);
+                batcher.SetBlendState(_lightsBlendState?.Invoke());
+
+                batcher.Draw(
+                    LightRenderTarget,
+                    destination,
+                    _lightsHue?.Invoke() ?? Vector3.Up,
+                    0f
+                );
+
+                batcher.SetBlendState(null);
+                batcher.SetSampler(null);
+                batcher.End();
+            }
         }
     }
 }

@@ -498,6 +498,9 @@ namespace ClassicUO
 
             GraphicsDevice.Clear(Color.Black);
 
+            // Only the game scene grades the world; it sets this again each frame.
+            _renderTargets.SetMood(null);
+
             if (Scene != null && Scene.IsLoaded && !Scene.IsDestroyed)
             {
                 Scene.Draw(_uoSpriteBatch, _renderTargets);
