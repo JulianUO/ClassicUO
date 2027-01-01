@@ -18,6 +18,8 @@ namespace UoAnim
 
     public static class Renderer
     {
+        private const int Nothing = -1, Hidden = -2;
+
         // Stored direction d faces, on screen: 0 down, 1 down-left, 2 left, 3 up-left, 4 up.
         // The client mirrors 1, 2 and 3 to get down-right, right and up-right.
         public static Sprite Render(IReadOnlyList<Triangle> triangles, int direction, Settings s, Vector3 shift)
@@ -63,17 +65,17 @@ namespace UoAnim
 
             if (minX > maxX) return Empty();
 
-            int left = (int)MathF.Floor(minX), top = (int)MathF.Floor(minY);
-            int width = (int)MathF.Ceiling(maxX) - left, height = (int)MathF.Ceiling(maxY) - top;
-            if (width < 1 || height < 1) return Empty();
+            // One spare pixel around, so that an occluder next to the target is seen.
+            int left = (int)MathF.Floor(minX) - 1, top = (int)MathF.Floor(minY) - 1;
+            int width = (int)MathF.Ceiling(maxX) - left + 1, height = (int)MathF.Ceiling(maxY) - top + 1;
             if (width > 1023 || height > 1023)
                 throw new InvalidOperationException($"A frame would be {width}x{height} pixels. Lower camera.pixelsPerUnit.");
 
             int W = width * ss, H = height * ss;
             var depth = new float[W * H];
-            var rgb = new int[W * H]; // -1 empty or occluder
+            var rgb = new int[W * H];
             Array.Fill(depth, float.MinValue);
-            Array.Fill(rgb, -1);
+            Array.Fill(rgb, Nothing);
 
             var light = Vector3.Normalize(new Vector3(s.Light.Direction[0], s.Light.Direction[1], s.Light.Direction[2]));
 
@@ -118,7 +120,7 @@ namespace UoAnim
                         if (part.AlphaCutoff > 0 && color.W < part.AlphaCutoff) continue;
 
                         depth[at] = z;
-                        if (part.Occluder) { rgb[at] = -1; continue; }
+                        if (part.Occluder) { rgb[at] = Hidden; continue; }
 
                         var n = wa * n0 + wb * n1 + wc * n2;
                         float length = n.Length();
@@ -137,31 +139,49 @@ namespace UoAnim
             Array.Fill(colors, -1);
             int cropLeft = width, cropTop = height, cropRight = -1, cropBottom = -1;
             int needed = Math.Max(1, (int)MathF.Ceiling(s.Coverage * ss * ss));
+            var solid = new bool[width * height]; // something is there, drawn or hiding
+            var drawn = new int[width * height];
+            Array.Fill(drawn, -1);
 
             for (int y = 0; y < height; y++)
             {
                 for (int x = 0; x < width; x++)
                 {
-                    int hits = 0, r = 0, g = 0, b = 0;
+                    int hits = 0, hidden = 0, r = 0, g = 0, b = 0;
                     for (int v = 0; v < ss; v++)
                     {
                         for (int u = 0; u < ss; u++)
                         {
                             int p = rgb[(y * ss + v) * W + x * ss + u];
+                            if (p == Hidden) hidden++;
                             if (p < 0) continue;
                             hits++;
                             r += (p >> 16) & 255; g += (p >> 8) & 255; b += p & 255;
                         }
                     }
+                    solid[y * width + x] = hits + hidden >= needed;
                     if (hits < needed) continue;
 
-                    colors[y * width + x] = Palette.To555((byte)((r + hits / 2) / hits), (byte)((g + hits / 2) / hits), (byte)((b + hits / 2) / hits));
+                    drawn[y * width + x] = (((r + hits / 2) / hits) << 16) | (((g + hits / 2) / hits) << 8) | ((b + hits / 2) / hits);
                     cropLeft = Math.Min(cropLeft, x); cropRight = Math.Max(cropRight, x);
                     cropTop = Math.Min(cropTop, y); cropBottom = Math.Max(cropBottom, y);
                 }
             }
 
             if (cropRight < 0) return Empty();
+
+            bool Open(int x, int y) => x < 0 || y < 0 || x >= width || y >= height || !solid[y * width + x];
+
+            for (int y = cropTop; y <= cropBottom; y++)
+            {
+                for (int x = cropLeft; x <= cropRight; x++)
+                {
+                    int p = drawn[y * width + x];
+                    if (p < 0) continue;
+                    float k = Open(x - 1, y) || Open(x + 1, y) || Open(x, y - 1) || Open(x, y + 1) ? s.Edge : 1f;
+                    colors[y * width + x] = Palette.To555(Scale(p >> 16, k), Scale(p >> 8, k), Scale(p, k));
+                }
+            }
 
             var sprite = new Sprite { Width = cropRight - cropLeft + 1, Height = cropBottom - cropTop + 1 };
             sprite.Colors = new int[sprite.Width * sprite.Height];
@@ -173,6 +193,8 @@ namespace UoAnim
             sprite.CenterY = -(top + cropTop + sprite.Height) + s.Camera.AnchorY;
             return sprite;
         }
+
+        private static byte Scale(int channel, float k) => (byte)Math.Clamp((channel & 255) * k + 0.5f, 0f, 255f);
 
         private static Sprite Empty() => new() { Width = 1, Height = 1, Colors = new[] { -1 } };
 

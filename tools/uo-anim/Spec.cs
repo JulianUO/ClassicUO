@@ -13,8 +13,8 @@ namespace UoAnim
 {
     public sealed class CameraSettings
     {
-        // Degrees above the horizon. Provisional until measured against real UO sprites.
-        public float Elevation { get; set; } = 30f;
+        // Degrees above the horizon. Measured on the client's own horse and cow: 27.3 and 26.9.
+        public float Elevation { get; set; } = 27f;
         public float PixelsPerUnit { get; set; } = 34f;
         public float Yaw { get; set; }
         public int AnchorX { get; set; }
@@ -55,6 +55,9 @@ namespace UoAnim
         public LightSettings Light { get; set; } = new();
         public int Supersample { get; set; } = 4;
         public float Coverage { get; set; } = 0.5f;
+
+        // Brightness of the pixels on the silhouette; the original sprites have a dark rim. 1 turns it off.
+        public float Edge { get; set; } = 0.4f;
 
         // Grayscale output, for items the server colours with a hue.
         public bool Gray { get; set; }

@@ -40,6 +40,21 @@ namespace UoAnim
             "AttackUnarmedAndWalk", "EmoteBow", "EmoteSalute", "Fidget3"
         };
 
+        // Frames per action in the client's own animations: human 400, horse 200, monsters 1 and 9.
+        private static readonly int[] MonsterFrames = { 10, 1, 4, 4, 4, 4, 4, 5, 5, 5, 4, 5, 7, 7, 5, 3, 3, 5, 5, 10, 3, 7 };
+        private static readonly int[] AnimalFrames = { 5, 5, 1, 5, 3, 5, 5, 5, 6, 5, 3, 6, 6 };
+        private static readonly int[] PeopleFrames =
+        {
+            10, 10, 10, 10, 1, 5, 5, 1, 1, 7, 7, 7, 7, 7, 7, 10, 7, 7, 7, 7, 5, 6, 6, 5, 5, 1, 5, 5, 7, 5, 5, 7, 5, 5, 5
+        };
+
+        public static int UsualFrames(BodyKind kind, int action) => kind switch
+        {
+            BodyKind.Monster => MonsterFrames[action],
+            BodyKind.Animal => AnimalFrames[action],
+            _ => PeopleFrames[action]
+        };
+
         public static string[] ActionsOf(BodyKind kind) => kind switch
         {
             BodyKind.Monster => MonsterActions,

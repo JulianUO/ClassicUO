@@ -52,7 +52,7 @@ namespace UoAnim
                 bool walking = name.StartsWith("Walk", StringComparison.Ordinal) || name.StartsWith("Run", StringComparison.Ordinal);
                 bool loop = action.Loop ?? (walking || name is "Stand" or "Fly" or "OnmountRideSlow" or "OnmountRideFast");
                 bool inPlace = action.InPlace ?? walking;
-                int frames = action.Frames ?? ReferenceFrames(reference, a) ?? (bindPose || name == "Stand" ? 1 : walking ? 10 : 7);
+                int frames = action.Frames ?? ReferenceFrames(reference, a) ?? (bindPose ? 1 : UoFormat.UsualFrames(kind, a));
                 if (frames is < 1 or > 60) throw new InvalidOperationException($"{name}: frames must be 1 to 60");
 
                 float duration = clip?.Duration ?? 0;

@@ -43,13 +43,14 @@ Los nombres de las acciones son los de `UoFormat.cs`, iguales a los del cliente.
   "render": ["Armadura"],           // mallas que se dibujan (vacío: todas)
   "occlude": ["Cuerpo"],            // tapan lo que queda detrás y no se dibujan
   "gray": false,                    // true: en grises, para colorear con hue
-  "camera": { "elevation": 30, "pixelsPerUnit": 34, "yaw": 0, "anchorX": 0, "anchorY": 0 },
+  "camera": { "elevation": 27, "pixelsPerUnit": 34, "yaw": 0, "anchorX": 0, "anchorY": 0 },
+  "edge": 0.4,                      // brillo del borde de la silueta (1: sin borde)
   "actions": {
     "WalkUnarmed": "walk",          // acción de UO -> nombre del clip
     "Die1": { "clip": "death", "frames": 6, "loop": false, "inPlace": false }
   },
   "fallback": "idle",               // clip para las acciones sin uno propio
-  "framesFrom": "referencia.vd"     // copia la cantidad de cuadros de cada acción
+  "framesFrom": "referencia.vd"     // cuadros por acción; si no, los habituales de UO
 }
 ```
 
@@ -91,8 +92,16 @@ dotnet run -- sheet humano.vd -o humano.png --action 4 --scale 3
 dotnet run -- info humano.vd
 ```
 
-**Pendiente de calibrar:** `elevation` (30°) y `pixelsPerUnit` (34) son valores
-provisorios. Hay que medirlos contra sprites reales antes de producir arte.
+Los valores por defecto salen de medir el `anim.mul` del shard:
+
+- **Ángulo:** 27° sobre el horizonte (caballo, body 200: 27,3°; vaca, 231: 26,9°),
+  con 45° entre orientaciones.
+- **Escala:** 34 píxeles por unidad. Una figura de 1,80 mide lo mismo que el
+  humano 400 (unos 60 píxeles).
+- **Borde:** el arte original tiene el contorno oscurecido.
+- **Cuadros:** humano 400: 10 al caminar; animales: 5; monstruos: 10.
+
+La luz es una aproximación a ojo.
 
 ## Granny3D y los modelos originales
 
