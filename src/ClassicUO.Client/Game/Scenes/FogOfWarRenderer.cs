@@ -31,6 +31,9 @@ namespace ClassicUO.Game.Scenes
         private Texture2D[] _cloudTextures;
         private readonly World _world;
         private float _animationTime;
+        private float _mistAlpha = 1f;
+        private float _mistSize = 1f;
+        private int _borderBlocks = 2;
 
         public FogOfWarRenderer(World world)
         {
@@ -99,7 +102,12 @@ namespace ClassicUO.Game.Scenes
             bool drawMist = ProfileManager.CurrentProfile.EnableFogMistEffect && _cloudTextures != null && _cloudTextures.Length > 0;
             if (!drawMist) return;
 
-            float time = _animationTime;
+            float time = _animationTime * Math.Clamp(ProfileManager.CurrentProfile.FogMistSpeed, 0, 300) / 100f;
+            float density = Math.Clamp(ProfileManager.CurrentProfile.FogMistDensity, 0f, 1f);
+            if (density <= 0.001f) return;
+            _mistAlpha = Math.Min(1f, density / 0.6f);
+            _mistSize = 0.7f + 0.5f * density;
+            _borderBlocks = Math.Clamp(ProfileManager.CurrentProfile.FogBorderSmoothBlocks, 0, 4);
 
             for (int chunkX = minChunkX - 1; chunkX <= maxChunkX + 1; chunkX++)
             {
@@ -199,12 +207,12 @@ namespace ClassicUO.Game.Scenes
                 }
 
                 float breathe = 1.0f + 0.06f * MathF.Sin(time * 0.25f + pSeed);
-                float puffSize = baseSize * breathe;
+                float puffSize = baseSize * breathe * _mistSize;
 
                 float posX = px - puffSize * 0.5f;
                 float posY = py - puffSize * 0.5f;
 
-                var hue = new Vector3(0f, 0f, 1f);
+                var hue = new Vector3(0f, 0f, _mistAlpha);
 
                 batcher.Draw(
                     tex,
@@ -216,7 +224,7 @@ namespace ClassicUO.Game.Scenes
 
 
             // 2. Dark boundary overlap mist: only allowed from top and right boundaries
-            if (neDisc || nwDisc)
+            if (_borderBlocks > 0 && (neDisc || nwDisc))
             {
                 DrawBorderOverlap(batcher, offsetX, offsetY, baseTileX, baseTileY, time, seed, nwDisc, neDisc);
             }
@@ -250,11 +258,12 @@ namespace ClassicUO.Game.Scenes
                 float px = (tileX - tileY) * TILE_HALF_W - offsetX + driftX;
                 float py = (tileX + tileY) * TILE_HALF_H - (elevationZ * 4f) + 22 - offsetY + driftY;
 
-                float puffSize = 220f + MathF.Sin(borderSeed * 3f) * 20f;
+                float borderScale = 0.5f + 0.25f * _borderBlocks;
+                float puffSize = (220f + MathF.Sin(borderSeed * 3f) * 20f) * borderScale * _mistSize;
                 float posX = px - puffSize * 0.5f;
                 float posY = py - puffSize * 0.5f;
 
-                var hue = new Vector3(0f, 0f, alphaMultiplier);
+                var hue = new Vector3(0f, 0f, Math.Min(1f, alphaMultiplier * _mistAlpha * (0.75f + 0.125f * _borderBlocks)));
 
                 batcher.Draw(
                     tex,

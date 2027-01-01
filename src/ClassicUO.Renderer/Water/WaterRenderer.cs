@@ -27,6 +27,10 @@ namespace ClassicUO.Renderer.Water
             WorldMatrix = Parameters["WorldMatrix"];
             Viewport = Parameters["Viewport"];
             Time = Parameters["Time"];
+            ShoreFade = Parameters["ShoreFade"];
+            ShoreRim = Parameters["ShoreRim"];
+            SurfaceParams = Parameters["SurfaceParams"];
+            SurfaceParams2 = Parameters["SurfaceParams2"];
 
             CurrentTechnique = Techniques["WaterTechnique"];
             Pass = CurrentTechnique.Passes[0];
@@ -36,6 +40,10 @@ namespace ClassicUO.Renderer.Water
         public EffectParameter WorldMatrix { get; }
         public EffectParameter Viewport { get; }
         public EffectParameter Time { get; }
+        public EffectParameter ShoreFade { get; }
+        public EffectParameter ShoreRim { get; }
+        public EffectParameter SurfaceParams { get; }
+        public EffectParameter SurfaceParams2 { get; }
         public EffectPass Pass { get; }
     }
 
@@ -112,8 +120,21 @@ namespace ClassicUO.Renderer.Water
             _effect.WorldMatrix.SetValue(Matrix.CreateTranslation(-offsetX, -offsetY, 0));
             _effect.Viewport.SetValue(new Vector2(device.Viewport.Width, device.Viewport.Height));
             _effect.Time.SetValue(timeSeconds);
+            _effect.ShoreFade?.SetValue(ShoreFade);
+            _effect.ShoreRim?.SetValue(ShoreRim);
+            _effect.SurfaceParams?.SetValue(SurfaceParams);
+            _effect.SurfaceParams2?.SetValue(SurfaceParams2);
             _effect.Pass.Apply();
         }
+
+        /// <summary>x = edge fade width, y = soft foam intensity, z = soft foam falloff, w = foam speed.</summary>
+        public static Vector4 ShoreFade = new Vector4(0.10f, 0.22f, 100f / 55f, 2.35f);
+        /// <summary>Classic UO crisp rim: x = intensity, y = distance from bank, z = thickness, w = wobble.</summary>
+        public static Vector4 ShoreRim = new Vector4(0.10f, 0.04f, 0.10f, 0.68f);
+        /// <summary>x = opacity, y = wave strength, z = caustics, w = specular.</summary>
+        public static Vector4 SurfaceParams = new Vector4(1f, 0.75f, 1f, 1f);
+        /// <summary>x = sky reflection, y = rim brightness.</summary>
+        public static Vector4 SurfaceParams2 = new Vector4(1f, 0.75f, 0f, 0f);
 
         public static int Draw(GraphicsDevice device, WaterChunkMesh mesh)
         {

@@ -44,13 +44,13 @@ namespace ClassicUO.Game.Map
         /// <summary>
         /// Registers a texture during pass 1 (counting phase).
         /// </summary>
-        public void Count(Texture2D texture)
+        public void Count(Texture2D texture, int amount = 1)
         {
             for (int i = 0; i < _bucketCount; i++)
             {
                 if (_textures[i] == texture)
                 {
-                    _counts[i]++;
+                    _counts[i] += amount;
                     return;
                 }
             }
@@ -64,7 +64,7 @@ namespace ClassicUO.Game.Map
             }
 
             _textures[_bucketCount] = texture;
-            _counts[_bucketCount] = 1;
+            _counts[_bucketCount] = amount;
             _bucketCount++;
         }
 
@@ -87,12 +87,16 @@ namespace ClassicUO.Game.Map
         /// Returns the next write index for this texture and advances its cursor.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public int GetNextIndex(Texture2D texture)
+        public int GetNextIndex(Texture2D texture, int amount = 1)
         {
             for (int i = 0; i < _bucketCount; i++)
             {
                 if (_textures[i] == texture)
-                    return _cursors[i]++;
+                {
+                    int cur = _cursors[i];
+                    _cursors[i] = cur + amount;
+                    return cur;
+                }
             }
 
             // Should never happen if pass 1 counted correctly
@@ -113,11 +117,23 @@ namespace ClassicUO.Game.Map
         public bool BuiltWithSmoothTerrain;
         public bool BuiltWithWater3D;
         public bool BuiltWithTerrain3D;
+        public int BuiltWithSubdivisionLevel = 3;
+        public int BuiltWithCurveTension = 85;
+        public int BuiltWithNormalRelief = 110;
+        public int BuiltWithTransitionSoftness = 75;
+        public int BuiltWithAmbientOcclusion = 45;
+        public int BuiltWithBlendStrength = 36;
 
         private bool _animatedWaterEffect;
         private bool _smoothTerrain;
         private bool _water3D;
         private bool _terrain3D;
+        private int _subdivisionLevel = 3;
+        private float _curveTension = 0.85f;
+        private float _normalRelief = 1.10f;
+        private float _transitionSoftness = 0.75f;
+        private float _ambientOcclusion = 0.45f;
+        private float _blendStrength = 0.36f;
         private TextureBucketTracker _landBuckets = new(16);
         private TextureBucketTracker _blendBuckets = new(16);
         private TextureBucketTracker _submergedBuckets = new(16);
@@ -149,6 +165,18 @@ namespace ClassicUO.Game.Map
             BuiltWithWater3D = _water3D;
             _terrain3D = profile.Terrain3D;
             BuiltWithTerrain3D = _terrain3D;
+            _subdivisionLevel = Math.Clamp(profile.TerrainSubdivisionLevel, 1, 4);
+            BuiltWithSubdivisionLevel = _subdivisionLevel;
+            BuiltWithCurveTension = Math.Clamp(profile.TerrainCurveTension, 0, 100);
+            _curveTension = BuiltWithCurveTension * 0.01f;
+            BuiltWithNormalRelief = Math.Clamp(profile.TerrainNormalRelief, 0, 250);
+            _normalRelief = BuiltWithNormalRelief * 0.01f;
+            BuiltWithTransitionSoftness = Math.Clamp(profile.TerrainTransitionSoftness, 0, 100);
+            _transitionSoftness = BuiltWithTransitionSoftness * 0.01f;
+            BuiltWithAmbientOcclusion = Math.Clamp(profile.TerrainAmbientOcclusion, 0, 100);
+            _ambientOcclusion = BuiltWithAmbientOcclusion * 0.01f;
+            BuiltWithBlendStrength = Math.Clamp(profile.TerrainBlendStrength, 0, 80);
+            _blendStrength = BuiltWithBlendStrength * 0.01f;
             Water.Reset();
 
             // Pass 1: count sprites per texture
@@ -270,6 +298,19 @@ namespace ClassicUO.Game.Map
 
         #region Pass 1: Texture counting
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private int GetAdaptiveSubdivision(GameObjects.Land land, int blendCount)
+        {
+            if (_subdivisionLevel <= 1)
+                return 1;
+
+            // Adaptive: subdivide if the tile has elevation difference / slope curvature, or if it has neighbor blends
+            if (land.HasCurvature || blendCount > 0)
+                return _subdivisionLevel;
+
+            return 1;
+        }
+
         private void CountLand(GameObjects.Land land)
         {
             if (!land.AllowedToDraw || land.IsDestroyed)
@@ -277,6 +318,9 @@ namespace ClassicUO.Game.Map
 
             if ((_animatedWaterEffect || _water3D) && land.TileData.IsWet)
                 return;
+
+            int blendCount = land.CollectNeighborBlends(_smoothTerrain, _blendScratch, _blendStrength);
+            int subdiv = 1;
 
             Texture2D texture;
             if (land.ShouldDrawTexmap(_smoothTerrain, _terrain3D))
@@ -286,7 +330,10 @@ namespace ClassicUO.Game.Map
                 );
 
                 if (texmapInfo.Texture != null)
+                {
                     texture = texmapInfo.Texture;
+                    subdiv = GetAdaptiveSubdivision(land, blendCount);
+                }
                 else
                 {
                     ref readonly var artInfo = ref Client.Game.UO.Arts.GetLand(land.Graphic);
@@ -303,11 +350,11 @@ namespace ClassicUO.Game.Map
                 texture = artInfo.Texture;
             }
 
-            _landBuckets.Count(texture);
+            int quadCount = subdiv * subdiv;
+            _landBuckets.Count(texture, quadCount);
 
-            int blendCount = land.CollectNeighborBlends(_smoothTerrain, _blendScratch);
             for (int i = 0; i < blendCount; i++)
-                _blendBuckets.Count(_blendScratch[i].Texture);
+                _blendBuckets.Count(_blendScratch[i].Texture, quadCount);
         }
 
         private void CountStatic(Static staticObj, Chunk chunk, int lx, int ly)
@@ -406,28 +453,90 @@ namespace ClassicUO.Game.Map
 
                 if (texmapInfo.Texture != null)
                 {
-                    int idx = _landBuckets.GetNextIndex(texmapInfo.Texture);
+                    int blendCount = land.CollectNeighborBlends(_smoothTerrain, _blendScratch, _blendStrength);
+                    int subdiv = GetAdaptiveSubdivision(land, blendCount);
+                    int quadCount = subdiv * subdiv;
+
+                    int idx = _landBuckets.GetNextIndex(texmapInfo.Texture, quadCount);
                     land.MeshSpriteIndex = idx;
-                    WriteStretchedLand(
-                        idx,
-                        texmapInfo.Texture,
-                        texmapInfo.UV,
-                        baseX,
-                        baseY + (land.Z << 2),
-                        ref land.YOffsets,
-                        ref land.NormalTop,
-                        ref land.NormalRight,
-                        ref land.NormalLeft,
-                        ref land.NormalBottom,
-                        hueVec,
-                        depth,
-                        land.AOTop,
-                        land.AORight,
-                        land.AOLeft,
-                        land.AOBottom
-                    );
+                    land.MeshSpriteCount = (byte)quadCount;
+
+                    Vector3 cNormTop = GameObjects.Land.EvalCornerNormal(ref land.NormalTop, land.BorderTop, _normalRelief, _transitionSoftness);
+                    Vector3 cNormRight = GameObjects.Land.EvalCornerNormal(ref land.NormalRight, land.BorderRight, _normalRelief, _transitionSoftness);
+                    Vector3 cNormLeft = GameObjects.Land.EvalCornerNormal(ref land.NormalLeft, land.BorderLeft, _normalRelief, _transitionSoftness);
+                    Vector3 cNormBottom = GameObjects.Land.EvalCornerNormal(ref land.NormalBottom, land.BorderBottom, _normalRelief, _transitionSoftness);
+
+                    float cAoTop = GameObjects.Land.EvalCornerAO(land.ConcavityTop, land.BorderTop, _ambientOcclusion, _transitionSoftness);
+                    float cAoRight = GameObjects.Land.EvalCornerAO(land.ConcavityRight, land.BorderRight, _ambientOcclusion, _transitionSoftness);
+                    float cAoLeft = GameObjects.Land.EvalCornerAO(land.ConcavityLeft, land.BorderLeft, _ambientOcclusion, _transitionSoftness);
+                    float cAoBottom = GameObjects.Land.EvalCornerAO(land.ConcavityBottom, land.BorderBottom, _ambientOcclusion, _transitionSoftness);
+
+                    int posY = baseY + (land.Z << 2);
+                    if (subdiv <= 1)
+                    {
+                        WriteStretchedLand(
+                            idx,
+                            texmapInfo.Texture,
+                            texmapInfo.UV,
+                            baseX,
+                            posY,
+                            ref land.YOffsets,
+                            ref cNormTop,
+                            ref cNormRight,
+                            ref cNormLeft,
+                            ref cNormBottom,
+                            hueVec,
+                            depth,
+                            cAoTop,
+                            cAoRight,
+                            cAoLeft,
+                            cAoBottom
+                        );
+                    }
+                    else
+                    {
+                        WriteSubdividedLandTo(
+                            Land,
+                            idx,
+                            subdiv,
+                            _curveTension,
+                            land,
+                            ref cNormTop,
+                            ref cNormRight,
+                            ref cNormLeft,
+                            ref cNormBottom,
+                            cAoTop,
+                            cAoRight,
+                            cAoLeft,
+                            cAoBottom,
+                            texmapInfo.Texture,
+                            texmapInfo.UV,
+                            baseX,
+                            posY,
+                            hueVec,
+                            depth,
+                            new Vector4(1f, 1f, 1f, 1f)
+                        );
+                    }
+
                     land.InChunkMesh = true;
-                    AddLandBlends(land, hueVec, baseX, baseY + (land.Z << 2), depth);
+                    AddLandBlends(
+                        land,
+                        blendCount,
+                        subdiv,
+                        ref cNormTop,
+                        ref cNormRight,
+                        ref cNormLeft,
+                        ref cNormBottom,
+                        cAoTop,
+                        cAoRight,
+                        cAoLeft,
+                        cAoBottom,
+                        hueVec,
+                        baseX,
+                        posY,
+                        depth
+                    );
                     return;
                 }
             }
@@ -435,8 +544,9 @@ namespace ClassicUO.Game.Map
             ref readonly var artInfo = ref Client.Game.UO.Arts.GetLand(land.Graphic);
             if (artInfo.Texture != null)
             {
-                int idx = _landBuckets.GetNextIndex(artInfo.Texture);
+                int idx = _landBuckets.GetNextIndex(artInfo.Texture, 1);
                 land.MeshSpriteIndex = idx;
+                land.MeshSpriteCount = 1;
                 int destY = useTexmap ? baseY + (land.Z << 2) : baseY;
                 Land.WriteQuadAt(
                     idx,
@@ -454,14 +564,29 @@ namespace ClassicUO.Game.Map
             }
         }
 
-        private void AddLandBlends(GameObjects.Land land, Vector3 hueVec, int posX, int posY, float depth)
+        private void AddLandBlends(
+            GameObjects.Land land,
+            int blendCount,
+            int subdiv,
+            ref Vector3 cNormTop,
+            ref Vector3 cNormRight,
+            ref Vector3 cNormLeft,
+            ref Vector3 cNormBottom,
+            float cAoTop,
+            float cAoRight,
+            float cAoLeft,
+            float cAoBottom,
+            Vector3 hueVec,
+            int posX,
+            int posY,
+            float depth)
         {
-            int blendCount = land.CollectNeighborBlends(_smoothTerrain, _blendScratch);
+            int quadCount = subdiv * subdiv;
 
             for (int i = 0; i < blendCount; i++)
             {
                 ref readonly var blend = ref _blendScratch[i];
-                int idx = _blendBuckets.GetNextIndex(blend.Texture);
+                int idx = _blendBuckets.GetNextIndex(blend.Texture, quadCount);
                 var alpha = new Vector4(blend.A0, blend.A1, blend.A2, blend.A3);
                 switch (i)
                 {
@@ -483,24 +608,52 @@ namespace ClassicUO.Game.Map
                         break;
                 }
 
-                WriteStretchedLandBlend(
-                    idx,
-                    blend.Texture,
-                    blend.UV,
-                    posX,
-                    posY,
-                    ref land.YOffsets,
-                    ref land.NormalTop,
-                    ref land.NormalRight,
-                    ref land.NormalLeft,
-                    ref land.NormalBottom,
-                    hueVec,
-                    depth,
-                    blend.A0,
-                    blend.A1,
-                    blend.A2,
-                    blend.A3
-                );
+                if (subdiv <= 1)
+                {
+                    WriteStretchedLandBlend(
+                        idx,
+                        blend.Texture,
+                        blend.UV,
+                        posX,
+                        posY,
+                        ref land.YOffsets,
+                        ref cNormTop,
+                        ref cNormRight,
+                        ref cNormLeft,
+                        ref cNormBottom,
+                        hueVec,
+                        depth,
+                        blend.A0,
+                        blend.A1,
+                        blend.A2,
+                        blend.A3
+                    );
+                }
+                else
+                {
+                    WriteSubdividedLandTo(
+                        LandBlends,
+                        idx,
+                        subdiv,
+                        _curveTension,
+                        land,
+                        ref cNormTop,
+                        ref cNormRight,
+                        ref cNormLeft,
+                        ref cNormBottom,
+                        cAoTop,
+                        cAoRight,
+                        cAoLeft,
+                        cAoBottom,
+                        blend.Texture,
+                        blend.UV,
+                        posX,
+                        posY,
+                        hueVec,
+                        depth,
+                        alpha
+                    );
+                }
             }
         }
 
@@ -803,6 +956,108 @@ namespace ClassicUO.Game.Map
             vertex.Hue3.Z *= alphaBottom;
 
             layer.Textures[index] = texture;
+        }
+
+        private static void WriteSubdividedLandTo(
+            MeshLayer layer,
+            int baseIndex,
+            int subdiv,
+            float tension,
+            GameObjects.Land land,
+            ref Vector3 cNormTop,
+            ref Vector3 cNormRight,
+            ref Vector3 cNormLeft,
+            ref Vector3 cNormBottom,
+            float cAoTop,
+            float cAoRight,
+            float cAoLeft,
+            float cAoBottom,
+            Texture2D texture,
+            Rectangle sourceRect,
+            int posX,
+            int posY,
+            Vector3 hue,
+            float depth,
+            Vector4 alphaCorners)
+        {
+            // Half-pixel inset to prevent texture bleeding at tile seams
+            float sourceX = (sourceRect.X + 0.5f) / (float)texture.Width;
+            float sourceY = (sourceRect.Y + 0.5f) / (float)texture.Height;
+            float sourceW = (sourceRect.Width - 1f) / (float)texture.Width;
+            float sourceH = (sourceRect.Height - 1f) / (float)texture.Height;
+
+            float invN = 1f / subdiv;
+            int subIdx = 0;
+
+            for (int sy = 0; sy < subdiv; sy++)
+            {
+                float v0 = sy * invN;
+                float v1 = (sy + 1) * invN;
+
+                for (int sx = 0; sx < subdiv; sx++)
+                {
+                    float u0 = sx * invN;
+                    float u1 = (sx + 1) * invN;
+
+                    ref var vertex = ref layer.Vertices[baseIndex + subIdx];
+
+                    // Evaluate 4 corners of this sub-quad on the Hermite bicubic surface:
+                    // Corner 0: (u0, v0) [Top]
+                    // Corner 1: (u1, v0) [Right]
+                    // Corner 2: (u0, v1) [Left]
+                    // Corner 3: (u1, v1) [Bottom]
+                    land.EvaluateHermiteSubVertex(u0, v0, tension, ref cNormTop, ref cNormRight, ref cNormLeft, ref cNormBottom, cAoTop, cAoRight, cAoLeft, cAoBottom, out float yOff0, out vertex.Normal0, out float ao0);
+                    land.EvaluateHermiteSubVertex(u1, v0, tension, ref cNormTop, ref cNormRight, ref cNormLeft, ref cNormBottom, cAoTop, cAoRight, cAoLeft, cAoBottom, out float yOff1, out vertex.Normal1, out float ao1);
+                    land.EvaluateHermiteSubVertex(u0, v1, tension, ref cNormTop, ref cNormRight, ref cNormLeft, ref cNormBottom, cAoTop, cAoRight, cAoLeft, cAoBottom, out float yOff2, out vertex.Normal2, out float ao2);
+                    land.EvaluateHermiteSubVertex(u1, v1, tension, ref cNormTop, ref cNormRight, ref cNormLeft, ref cNormBottom, cAoTop, cAoRight, cAoLeft, cAoBottom, out float yOff3, out vertex.Normal3, out float ao3);
+
+                    vertex.TextureCoordinate0.X = sourceX + u0 * sourceW;
+                    vertex.TextureCoordinate0.Y = sourceY + v0 * sourceH;
+                    vertex.TextureCoordinate0.Z = ao0;
+
+                    vertex.TextureCoordinate1.X = sourceX + u1 * sourceW;
+                    vertex.TextureCoordinate1.Y = sourceY + v0 * sourceH;
+                    vertex.TextureCoordinate1.Z = ao1;
+
+                    vertex.TextureCoordinate2.X = sourceX + u0 * sourceW;
+                    vertex.TextureCoordinate2.Y = sourceY + v1 * sourceH;
+                    vertex.TextureCoordinate2.Z = ao2;
+
+                    vertex.TextureCoordinate3.X = sourceX + u1 * sourceW;
+                    vertex.TextureCoordinate3.Y = sourceY + v1 * sourceH;
+                    vertex.TextureCoordinate3.Z = ao3;
+
+                    // Isometric screen coordinates for (u, v) in [0, 1]^2:
+                    // X(u, v) = posX + 22 + (u - v) * 22
+                    // Y(u, v) = posY + (u + v) * 22 - yOffset(u, v)
+                    vertex.Position0.X = posX + 22f + (u0 - v0) * 22f;
+                    vertex.Position0.Y = posY + (u0 + v0) * 22f - yOff0;
+
+                    vertex.Position1.X = posX + 22f + (u1 - v0) * 22f;
+                    vertex.Position1.Y = posY + (u1 + v0) * 22f - yOff1;
+
+                    vertex.Position2.X = posX + 22f + (u0 - v1) * 22f;
+                    vertex.Position2.Y = posY + (u0 + v1) * 22f - yOff2;
+
+                    vertex.Position3.X = posX + 22f + (u1 - v1) * 22f;
+                    vertex.Position3.Y = posY + (u1 + v1) * 22f - yOff3;
+
+                    vertex.Position0.Z = vertex.Position1.Z = vertex.Position2.Z = vertex.Position3.Z = depth;
+
+                    vertex.Hue0 = hue;
+                    vertex.Hue1 = hue;
+                    vertex.Hue2 = hue;
+                    vertex.Hue3 = hue;
+
+                    vertex.Hue0.Z *= GameObjects.Land.EvalBlendAlpha(ref alphaCorners, u0, v0);
+                    vertex.Hue1.Z *= GameObjects.Land.EvalBlendAlpha(ref alphaCorners, u1, v0);
+                    vertex.Hue2.Z *= GameObjects.Land.EvalBlendAlpha(ref alphaCorners, u0, v1);
+                    vertex.Hue3.Z *= GameObjects.Land.EvalBlendAlpha(ref alphaCorners, u1, v1);
+
+                    layer.Textures[baseIndex + subIdx] = texture;
+                    subIdx++;
+                }
+            }
         }
 
         #endregion

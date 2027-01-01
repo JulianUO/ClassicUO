@@ -282,6 +282,32 @@ namespace ClassicUO.Game.Scenes
             int drawn = 0;
 
             Microsoft.Xna.Framework.Matrix transform = batcher.GetViewProjection();
+
+            var p = ClassicUO.Configuration.ProfileManager.CurrentProfile;
+            if (p != null)
+            {
+                ClassicUO.Renderer.Water.WaterRenderer.ShoreFade = new Microsoft.Xna.Framework.Vector4(
+                    p.WaterShoreFadeWidth / 100f,
+                    p.WaterShoreFoamIntensity / 100f,
+                    100f / Math.Max(1, p.WaterShoreFoamWidth),
+                    p.WaterFoamSpeed / 100f);
+                ClassicUO.Renderer.Water.WaterRenderer.ShoreRim = new Microsoft.Xna.Framework.Vector4(
+                    p.WaterShoreRimIntensity / 100f,
+                    p.WaterShoreRimDistance / 100f,
+                    Math.Max(1, p.WaterShoreRimThickness) / 100f,
+                    p.WaterShoreRimWobble / 100f);
+                ClassicUO.Renderer.Water.WaterRenderer.SurfaceParams = new Microsoft.Xna.Framework.Vector4(
+                    p.WaterOpacity / 100f,
+                    p.WaterWaveStrength / 100f,
+                    p.WaterCausticStrength / 100f,
+                    p.WaterSpecularStrength / 100f);
+                ClassicUO.Renderer.Water.WaterRenderer.SurfaceParams2 = new Microsoft.Xna.Framework.Vector4(
+                    p.WaterReflectionStrength / 100f,
+                    p.WaterShoreRimBrightness / 100f,
+                    0f,
+                    0f);
+            }
+
             ClassicUO.Renderer.Water.WaterRenderer.Begin(device, transform, offsetX, offsetY, seconds);
 
             foreach (var chunk in visibleChunks)

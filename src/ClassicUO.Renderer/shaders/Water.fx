@@ -11,6 +11,16 @@ float4x4 WorldMatrix;
 float2 Viewport;
 float Time;
 
+// Tunables (set every frame from Options > Exp. Graphics). Shore units: 1.0 = SHORE_RADIUS_TILES tiles.
+// ShoreFade: x = edge fade width, y = soft foam intensity, z = soft foam falloff (higher = narrower), w = foam animation speed
+float4 ShoreFade = float4(0.10f, 0.22f, 1.818f, 2.35f);
+// ShoreRim (classic UO crisp foam line): x = intensity, y = distance from the bank, z = thickness, w = wobble amount
+float4 ShoreRim = float4(0.10f, 0.04f, 0.10f, 0.68f);
+// SurfaceParams: x = opacity multiplier, y = wave/normal strength, z = caustics strength, w = specular strength
+float4 SurfaceParams = float4(1.0f, 0.75f, 1.0f, 1.0f);
+// SurfaceParams2: x = sky reflection (fresnel) strength, y = rim brightness
+float4 SurfaceParams2 = float4(1.0f, 0.75f, 0.0f, 0.0f);
+
 struct VS_INPUT
 {
 	float4 Position : POSITION0;
@@ -87,7 +97,7 @@ float4 PixelShaderFunction(PS_INPUT IN) : COLOR0
 	float shadow = saturate(IN.Attr.w);     // 0 = lit, 1 = shadowed
 
 	// --- surface normal (tile space: x,y horizontal, z up) ---
-	float2 g = WaterGradient(p) * 0.75f;
+	float2 g = WaterGradient(p) * SurfaceParams.y;
 	float3 N = normalize(float3(-g.x, -g.y, 1.0f));
 
 	// Isometric camera sits at +x,+y,+z looking down towards the origin.
@@ -155,7 +165,7 @@ float4 PixelShaderFunction(PS_INPUT IN) : COLOR0
 	float causticMask = saturate(cwVal * 0.85f + (1.0f - depth01) * 0.5f);
 	float caustic = Caustic(p) * causticMask;
 	float3 causticTint = lerp(float3(0.50f, 0.80f, 0.95f), float3(0.70f, 0.99f, 0.95f), cwVal);
-	color += caustic * 0.09f * causticTint;
+	color += caustic * 0.09f * SurfaceParams.z * causticTint;
 
 	// Sombras arrojadas por objetos (árboles, muros, puentes)
 	color *= (1.0f - 0.70f * shadow);
@@ -165,22 +175,34 @@ float4 PixelShaderFunction(PS_INPUT IN) : COLOR0
 	float specBase = pow(saturate(dot(R, V)), 90.0f);
 	float sparkleNoise = sin(p.x * 12.0f + Time * 2.0f) * cos(p.y * 12.0f - Time * 1.7f);
 	float sparkle = pow(saturate(sparkleNoise * 0.5f + 0.5f), 5.0f) * specBase;
-	float spec = (specBase * 0.40f + sparkle * 0.60f) * 0.45f * (1.0f - 0.85f * shadow);
+	float spec = (specBase * 0.40f + sparkle * 0.60f) * 0.45f * SurfaceParams.w * (1.0f - 0.85f * shadow);
 
 	float3 sky = float3(0.55f, 0.76f, 0.95f);
-	color = lerp(color, sky, fresnel * (0.35f + 0.65f * depth01));
+	color = lerp(color, sky, saturate(fresnel * (0.35f + 0.65f * depth01) * SurfaceParams2.x));
 
 	// Espuma suave en la orilla
-	float foamNoise = sin(Time * 1.5f + p.x * 2.8f + sin(p.y * 3.0f)) * cos(Time * 1.2f + p.y * 2.9f);
-	float shoreFoam = exp(-shore * 7.5f) * 0.14f * saturate(foamNoise * 0.5f + 0.6f);
-	color = lerp(color, float3(0.92f, 0.96f, 0.98f), shoreFoam * (1.0f - 0.5f * shadow));
+	float foamT = Time * ShoreFade.w;
+	float foamNoise = sin(foamT * 1.5f + p.x * 2.8f + sin(p.y * 3.0f)) * cos(foamT * 1.2f + p.y * 2.9f);
+	float shoreFoam = exp(-shore * ShoreFade.z) * ShoreFade.y * saturate(foamNoise * 0.5f + 0.6f);
+	color = lerp(color, float3(0.92f, 0.96f, 0.98f), saturate(shoreFoam * (1.0f - 0.5f * shadow)));
 
 	// Transición suave y orgánica de la orilla (evita los bordes duros / dentados)
-	float shoreEdge = smoothstep(0.0f, 0.12f, shore);
-	alpha *= shoreEdge;
+	float shoreEdge = smoothstep(0.0f, max(ShoreFade.x, 0.001f), shore);
+	alpha = saturate(alpha * SurfaceParams.x) * shoreEdge;
 
 	// Premultiplied alpha output
 	float3 rgb = color * alpha + spec * float3(1.0f, 0.96f, 0.85f) * alpha;
+
+	// --- Borde clásico UO: línea de espuma nítida y ondulada sobre la orilla ---
+	float rimWobble = (sin(p.x * 3.1f + foamT * 0.9f + sin(p.y * 2.3f)) * cos(p.y * 2.7f - foamT * 0.7f)) * ShoreRim.w * 0.03f;
+	float rimDist = abs(shore - (ShoreRim.y + rimWobble));
+	float rimThick = max(ShoreRim.z, 0.001f);
+	float rim = (1.0f - smoothstep(rimThick * 0.35f, rimThick, rimDist)) * ShoreRim.x * (1.0f - 0.5f * shadow);
+	rim = saturate(rim);
+	float3 rimColor = float3(0.88f, 0.94f, 0.98f) * SurfaceParams2.y;
+	rgb = rgb * (1.0f - rim) + rimColor * rim;
+	alpha = alpha * (1.0f - rim) + rim;
+
 	return float4(rgb, alpha);
 }
 
