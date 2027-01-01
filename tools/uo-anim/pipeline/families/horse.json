@@ -2,7 +2,7 @@
   "rig": "../../models/skeletal_horse",
   "motion": "../../models/skeletal_horse/motion.json",
   "type": "animal",
-  "finish": {"shadow": 0.3, "depth": 0.2},
+  "finish": {"shadow": 0.25, "depth": 0.15, "contrast": 150},
   "previews": {"walk": 0, "run": 1, "stand": 2},
   "actions": {"Walk": 5, "Run": 5, "Stand": 1, "Eat": 5, "Unknown": 3, "Attack1": 5, "Attack2": 5, "Attack3": 5, "Die1": 6, "Fidget1": 5, "Fidget2": 3, "LieDown": 6, "Die2": 6},
   "jaw": {"Walk": [3], "Run": [6, 10, 12, 10, 6], "Stand": [3], "Eat": [6, 10, 14, 8, 12], "Unknown": [10, 20, 12], "Attack1": [6, 14, 22, 18, 8], "Attack2": [6, 14, 22, 18, 8], "Attack3": [6, 16, 24, 18, 8], "Die1": [12, 18, 22, 22, 20, 18], "Fidget1": [3, 6, 10, 6, 3], "Fidget2": [6, 16, 8], "LieDown": [3, 4, 5, 5, 4, 3], "Die2": [12, 18, 24, 22, 20, 18]},

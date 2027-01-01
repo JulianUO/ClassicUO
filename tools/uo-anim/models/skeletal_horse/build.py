@@ -24,11 +24,12 @@ PIXELS_PER_UNIT = 34.0  # joints are in UO pixels; uoanim draws one unit as this
 MATERIALS = {
     "bone": (0.90, 0.89, 0.82),
     "bone_shade": (0.66, 0.66, 0.60),
-    "bone_old": (0.43, 0.43, 0.39),
+    "bone_old": (0.47, 0.47, 0.43),
     "dark": (0.105, 0.10, 0.09),
-    "inner": (0.22, 0.22, 0.20),
+    "inner": (0.27, 0.27, 0.245),
     "hair": (0.13, 0.125, 0.13),
     "hair_light": (0.235, 0.23, 0.23),
+    "tail": (0.19, 0.185, 0.19),
 }
 
 triangles = {name: [] for name in MATERIALS}  # lists of three (position, normal, uv, ((node, weight), ...))
@@ -145,10 +146,10 @@ def bone(a, b, radius, material="bone", knob=1.35, bow=(0.0, 0.0, 0.0), ends=(Tr
 # (which shows it at game size, facing down and left). Where a point comes from the
 # picture, its height and depth were worked out for the side of the body it is on.
 
-RIB_Z = (23.0, 18.5, 14.0, 9.5, 5.0)           # where each pair of ribs leaves the spine
-RIB_TOP = (49.0, 52.0, 52.0, 52.0, 53.5)
-RIB_WIDTH = (6.0, 8.5, 10.0, 10.5, 9.5)        # how far each bulges to the side
-RIB_LOW = (32.0, 28.0, 25.5, 26.5, 31.0)       # the height of its lower end
+RIB_Z = (23.0, 18.5, 14.0, 9.5, 5.0, 0.5, -4.0)  # where each pair of ribs leaves the spine
+RIB_TOP = (48.0, 50.0, 50.5, 49.8, 49.5, 50.0, 50.8)
+RIB_WIDTH = (6.0, 8.5, 10.0, 10.8, 10.8, 10.0, 8.6)  # how far each bulges to the side
+RIB_LOW = (32.0, 28.0, 26.0, 26.5, 28.5, 31.0, 35.0)  # the height of its lower end
 
 
 def joint(p, r, material="bone"):
@@ -194,13 +195,17 @@ def backbone():
                 spike(p, add(p, (sx * size * 1.5, -1.4, 0.6)), 1.2, "bone_shade")
 
     node_of = lambda p: "chest" if p[2] > 9 else "back" if p[2] > -7 else "hips"
-    back = spline([(0, 47, 21), (0, 51, 14), (0, 53, 6), (0, 55.5, -2), (0, 55.5, -8), (0, 53, -16), (0, 50, -24)], 8)
+    back = spline([(0, 47, 21), (0, 50, 14), (0, 50, 8), (0, 49.5, 3), (0, 50.5, -4), (0, 51.5, -10), (0, 52.5, -16), (0, 51, -22), (0, 48, -26)], 8)
     shaft(back, 1.8, "bone", node_of)
-    for z, y, tall in ((18, 49.5, 2.5), (14.5, 51, 5.0), (11, 52, 5.0), (7.5, 53, 3.5), (4, 53.7, 2.4),
-                       (0.5, 55, 2.0), (-3, 55.5, 1.8), (-6.5, 55.5, 1.8), (-10, 55, 1.6)):
+    for z, y, tall in ((18, 49, 2.5), (14.5, 50, 4.6), (11, 50.5, 4.2), (7.5, 50, 2.6), (4, 49.6, 1.8),
+                       (0.5, 50, 1.6), (-3, 50.4, 1.6), (-6.5, 51, 1.6), (-10, 51.5, 1.4)):
         with on(node_of((0, y, z))):
             spike((0, y, z), (0, y + tall, z - 1.2), 1.6, "bone")
             ball((0, y - 0.4, z), (1.7, 1.3, 1.1), "bone_shade")
+    with on("hips"):  # the side processes of the loin, between the last rib and the hip
+        for z, y, reach in ((-7.5, 50.5, 7.0), (-11.0, 51, 5.5)):
+            for sx in (-1, 1):
+                shaft([(sx * 1.5, y, z), (sx * reach, y - 2.2, z - 0.8)], 0.9, "bone_shade")
 
 
 def rib_path(i, sx, slant=5.0):
@@ -224,7 +229,7 @@ def sheet(curves, nodes, material):
 
 
 def ribs():
-    node_of = ["chest" if z > 9 else "back" for z in RIB_Z]
+    node_of = ["chest" if z > 9 else "back" if z > -2 else "hips" for z in RIB_Z]
     for sx in (-1, 1):
         paths = [rib_path(i, sx) for i in range(len(RIB_Z))]
         for i, path in enumerate(paths):
@@ -241,9 +246,9 @@ def ribs():
     # breastbone and the arch where the last ribs meet it
     keel = [(0, 45, 26.5), (0, 37, 27.5), (0, 31, 23), (0, 27.5, 15), (0, 28, 10)]
     shaft(keel, 1.6, "bone", lambda p: "chest" if p[2] > 9 else "back")
-    with on("back"):
+    with on("back"):  # the arch the last ribs hang from, rising to the flank
         for sx in (-1, 1):
-            shaft([(sx * 2, 28, 10), (sx * 5, 31, 6), (sx * 6.8, 34, 3.4)], 1.15, "bone_shade")
+            shaft([(sx * 2, 28, 10), (sx * 5, 28.5, 4), (sx * 7, 30.5, -2), (sx * 7, 34, -7.5)], 0.9, "bone_shade")
 
 
 def skull():
@@ -277,42 +282,53 @@ def skull():
 
 def hair():
     rng = random.Random(200)
-    mane = spline([(0, 76, 35), (0, 72, 30.5), (0, 66, 24.5), (0, 59, 20.5), (0, 54, 17), (0, 53.5, 13)], 8)
+    mane = spline([(0, 76, 35), (0, 74, 29), (0, 70, 24), (0, 65, 20), (0, 60, 17.5), (0, 55.5, 15), (0, 53, 11)], 8)
     node_at = lambda p: "neck2" if p[1] > 61 else "neck1" if p[1] > 54 else "neck0" if p[1] > 49 else "chest"
     crest = [node_at(p) for p in mane]
     for a, b, node in zip(mane, mane[1:], crest):
-        tube([a, b], (0.75, 0.75), "hair", 6, [node, node])
+        tube([a, b], (1.5, 1.5), "hair", 6, [node, node])
+    neck = spline([(0, 71, 34), (0, 66, 29), (0, 61, 25.5), (0, 56, 23), (0, 51, 20), (0, 50, 15)], 8)
+    low = [mix(p, neck[round(i * (len(neck) - 1) / (len(mane) - 1))], 0.45) for i, p in enumerate(mane)]
+    for i, ((a, b), (c, d)) in enumerate(zip(zip(mane, mane[1:]), zip(low, low[1:]))):
+        for tri in ((a, b, d), (a, d, c)):
+            normal = (1.0, 0.2, 0.0)
+            for side in (normal, (-1.0, 0.2, 0.0)):
+                triangles["hair"].append(tuple((p, unit(side), (k / 3, i / 8), ((node_at(p), 1.0),)) for k, p in enumerate(tri)))
     for i in range(1, len(mane), 2):
         p = mane[i]
         sx = 1 if (i // 2) % 2 else -1
-        reach = rng.uniform(3.5, 7.0) * (1.0 - 0.35 * i / len(mane))
-        path = spline([p, add(p, (sx * 1.2, -reach * 0.35, -rng.uniform(0.8, 2.2))),
-                       add(p, (sx * 1.8, -reach, -rng.uniform(1.6, 3.6)))], 4)
+        reach = rng.uniform(5.0, 10.0) * (1.0 - 0.4 * i / len(mane))
+        path = spline([p, add(p, (sx * 1.2, -reach * 0.5, -rng.uniform(0.4, 1.4))),
+                       add(p, (sx * 1.8, -reach, -rng.uniform(1.0, 2.6)))], 4)
         with on(node_at(p)):
-            tube(path, [0.85 - 0.5 * n / (len(path) - 1) for n in range(len(path))],
+            tube(path, [1.0 - 0.6 * n / (len(path) - 1) for n in range(len(path))],
                  "hair_light" if i % 6 == 1 else "hair", 5)
     with on("skull"):  # forelock
         shaft([(0, 76, 37), (0.6, 76.5, 40), (1.4, 74.5, 43)], 0.6, "hair")
 
 
 def tail():
-    dock = spline([(0, 50, -23), (0, 52, -27.5), (0, 49, -31), (0, 42, -32.5), (0, 33, -33)], 6)
+    dock = spline([(0, 50, -23), (0, 50.5, -27.5), (0, 47, -30.5), (0, 41, -32), (0, 33, -33)], 6)
     nodes_of = lambda p: "tail0" if p[1] > 46 else "tail1" if p[1] > 36 else "tail2"
-    walk_spine(dock, [nodes_of(p) for p in dock], 2.6,
-               lambda p, d, node, f: at_node(node, ball, p, (1.5 - 0.6 * f, 1.5 - 0.6 * f, 1.0), "bone", d))
+    # the round body of the hair, as full as the original's
+    body = spline([(0, 49.5, -25), (0, 49, -29.5), (0, 44, -32.5), (0, 36, -33.5), (0, 27, -33.5), (0, 18, -32.5)], 6)
+    thick = lambda f: 1.6 + 2.0 * math.sin(math.pi * min(1.0, f * 1.25)) ** 0.8 if f < 0.4 else 3.6 - 2.8 * (f - 0.4) / 0.6
+    tube(body, [thick(i / (len(body) - 1)) for i in range(len(body))], "tail", 10, [nodes_of(p) for p in body])
     rng = random.Random(201)
-    # separate locks, with the background showing between them
-    for n in range(11):
-        root = dock[2 + (n * 7) % 15]
-        sx = -1.0 + 2.0 * ((n * 5) % 13) / 12
-        low = (14.0, 24.0, 19.0, 31.0, 16.0)[n % 5] + rng.uniform(-2, 2)
-        back = -rng.uniform(1.5, 4.5)
-        strand = spline([root, (sx * 2.6, min(root[1] + 3.0, 55), root[2] + back),
-                         (sx * 3.4, (root[1] + low) / 2, -33.5 + rng.uniform(-2.5, 1.5)),
-                         (sx * 3.6, low, -32.0 + rng.uniform(-3.0, 3.0))], 5)
-        tube(strand, [0.9 - 0.45 * i / (len(strand) - 1) for i in range(len(strand))],
-             "hair_light" if n % 3 == 1 else "hair", 5,
-             [("tail0", "tail1", "tail2")[min(2, i * 3 // len(strand))] for i in range(len(strand))])
+    for n in range(11):  # locks over it, so that it is hair and not a sausage
+        start = 2 + (n * 5) % 12
+        a = 2 * math.pi * ((n * 4) % 11) / 11
+        strand, hung = [], []
+        for i in range(start, min(len(body), start + 16 + n % 3 * 3), 3):
+            f = i / (len(body) - 1)
+            strand.append(add(body[i], (math.cos(a) * thick(f) * 0.9, rng.uniform(-0.6, 0.6), math.sin(a) * thick(f) * 0.9)))
+            hung.append(nodes_of(body[i]))
+        strand.append(add(strand[-1], (0, -rng.uniform(3.0, 7.0), rng.uniform(-1.0, 1.0))))
+        hung.append(hung[-1])
+        tube(strand, [1.0 - 0.55 * i / (len(strand) - 1) for i in range(len(strand))],
+             "hair_light" if n % 3 == 1 else "hair", 5, hung)
+    walk_spine(dock[:8], [nodes_of(p) for p in dock[:8]], 2.6,
+               lambda p, d, node, f: at_node(node, ball, p, (1.5 - 0.6 * f, 1.5 - 0.6 * f, 1.0), "bone", d))
 
 
 def limbs(j):
@@ -346,14 +362,14 @@ def limbs(j):
         hip, stifle = j[f"h_hip_{s}"], j[f"h_stifle_{s}"]
         hock, fetlock, hoof = j[f"h_hock_{s}"], j[f"h_fetlock_{s}"], j[f"h_hoof_{s}"]
         with on("hips"):  # pelvis: the three points of the hip bone, open in between
-            sacrum, point, seat = (sx * 1.2, 55.0, -10.0), (sx * 8.2, 53.0, -4.0), (sx * 4.6, 45.0, -27.5)
-            shaft([sacrum, (sx * 4.8, 55.8, -6.0), point], 1.6, "bone")
-            shaft([point, (sx * 6.6, 47.5, -10.5), hip], 1.7, "bone")
+            sacrum, point, seat = (sx * 1.2, 52.0, -13.0), (sx * 7.6, 47.5, -10.5), (sx * 4.6, 43.5, -26.0)
+            shaft([sacrum, (sx * 4.8, 50.2, -10.5), point], 1.6, "bone")
+            shaft([point, (sx * 6.8, 45.0, -14.0), hip], 1.7, "bone")
             shaft([hip, (sx * 5.6, 42.0, -23.0), seat], 1.6, "bone_shade")
-            shaft([seat, (sx * 2.6, 49.0, -21.0), sacrum], 1.25, "bone_shade")
+            shaft([seat, (sx * 2.6, 49.5, -21.0), sacrum], 1.25, "bone_shade")
             ball(point, 2.0, "bone")
             wing = mix(mix(sacrum, point, 0.55), hip, 0.3)                      # the broad wing of the hip bone
-            ball(wing, (1.4, 4.4, 3.6), "bone_shade", unit(sub(point, sacrum)))
+            ball(wing, (1.3, 3.4, 3.4), "bone_shade", unit(sub(point, sacrum)))
             ball(hip, 2.5, "bone")
             ball(seat, 1.8, "bone")
         with on(f"h_hip_{s}"):
@@ -423,7 +439,7 @@ def quaternion(angles):
 
 
 # The game's horses are darker toward the ground; the renderer's own shadow does most of it.
-SHADES = ((12.0, 0.90),)  # below this height, the colour is this much
+SHADES = ()  # below this height, the colour is this much
 
 
 def shaded(body):
@@ -432,7 +448,7 @@ def shaded(body):
     for name, tris in body.items():
         for t in tris:
             height = sum(v[0][1] for v in t) / 3
-            factor = 1.0 if name in ("hair", "hair_light", "dark") else next((f for top, f in SHADES if height < top), 1.0)
+            factor = 1.0 if name in ("hair", "hair_light", "tail", "dark") else next((f for top, f in SHADES if height < top), 1.0)
             parts.setdefault((name, factor), []).append(t)
     return parts
 
