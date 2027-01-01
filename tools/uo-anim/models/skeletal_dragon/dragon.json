@@ -4,12 +4,12 @@
   "type": "monster",
   "model": "skeletal_dragon.glb",
   "coverage": 0.38,
-  "edge": 0.24,
+  "edge": 0.18,
   "creaseDepth": 0.08,
-  "crease": 0.74,
-  // The sprites of the game are flat: low light contrast, each pixel softened towards its neighbours.
-  "soften": 0.6,
-  "light": { "direction": [-0.55, 0.65, 0.5], "ambient": 0.8, "diffuse": 0.31 },
+  "crease": 0.52,
+  // Painted like the sprites of the game: each pixel softened towards its neighbours, with real darks.
+  "soften": 0.45,
+  "light": { "direction": [-0.55, 0.65, 0.5], "ambient": 0.68, "diffuse": 0.5 },
   "actions": {
     "Walk": { "frames": 10, "loop": false, "inPlace": false },
     "Stand": { "frames": 1, "loop": false, "inPlace": false },

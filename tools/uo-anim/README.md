@@ -124,7 +124,7 @@ La luz es una aproximación a ojo.
 
 El fuego de Cast no se modela: un fuego en 3D queda como un objeto sólido y desentona. `fire.py` recorta la llama del dragón del juego y la pone en la boca del esqueleto (en las vistas de espalda, la de costado girada y por detrás). `--overlay` y `--underlay` dibujan cualquier `.vd` de efectos delante o detrás del modelo. Esos dos archivos contienen arte del juego y no se suben al repositorio.
 
-El acabado copia al del juego, que es pintado y de poco contraste: luz casi pareja (`ambient` alto, `diffuse` bajo), `soften` y manchas en la textura.
+El acabado copia al del juego, que es pintado: `soften`, manchas en la textura y contraste moderado, sin negro ni blanco puros.
 
 El que está en el juego es el body 104, que `Bodyconv.def` manda al body 13 de `anim2`. Para reemplazarlo en una copia:
 

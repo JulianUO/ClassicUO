@@ -52,7 +52,7 @@ No está probada con un modelo de un generador de verdad: se probó con el drag�
 
 ## El estilo
 
-`style_uo.json` es el acabado aprobado: luz casi pareja, cada píxel suavizado con sus vecinos, borde oscuro y un tope de contraste (`contrast`) para que un modelo con luces horneadas no se despegue del resto del juego. El fuego es la llama del dragón del juego.
+`style_uo.json` es el acabado: pintado y suave, sin aspecto de 3D de pocos polígonos, con negros marcados y algunas luces. El negro puro y el blanco puro están prohibidos (`uoanim` no los dibuja). Tiene además un tope de contraste (`contrast`) para que un modelo con luces horneadas no se despegue del resto del juego. El fuego es la llama del dragón del juego.
 
 ## Familias
 
