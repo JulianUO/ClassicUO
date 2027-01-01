@@ -29,7 +29,7 @@ MATERIALS = {
     "inner": (0.27, 0.27, 0.245),
     "hair": (0.13, 0.125, 0.13),
     "hair_light": (0.235, 0.23, 0.23),
-    "tail": (0.19, 0.185, 0.19),
+    "tail": (0.30, 0.29, 0.28),
 }
 
 triangles = {name: [] for name in MATERIALS}  # lists of three (position, normal, uv, ((node, weight), ...))
@@ -149,7 +149,7 @@ def bone(a, b, radius, material="bone", knob=1.35, bow=(0.0, 0.0, 0.0), ends=(Tr
 RIB_Z = (23.0, 18.5, 14.0, 9.5, 5.0, 0.5, -4.0)  # where each pair of ribs leaves the spine
 RIB_TOP = (48.0, 50.0, 50.5, 49.8, 49.5, 50.0, 50.8)
 RIB_WIDTH = (6.0, 8.5, 10.0, 10.8, 10.8, 10.0, 8.6)  # how far each bulges to the side
-RIB_LOW = (32.0, 28.0, 26.0, 26.5, 28.5, 31.0, 35.0)  # the height of its lower end
+RIB_LOW = (33.0, 29.0, 27.0, 27.5, 29.5, 32.0, 36.0)  # the height of its lower end
 
 
 def joint(p, r, material="bone"):
@@ -184,13 +184,14 @@ def at_node(node, shape, *args):
 def backbone():
     neck_node = lambda p: "neck2" if p[1] > 60 else "neck1" if p[1] > 49 else "neck0" if p[1] > 43 else "chest"
     neck = spline([(0, 70, 35), (0, 63, 30), (0, 55.5, 26), (0, 48, 25.5), (0, 47, 21)], 8)
-    shaft(neck, 1.3, "bone_old", neck_node)
+    shaft(neck, 2.0, "bone_old", neck_node)
     # seven big blocks, each apart from the next
     for i, (p, size) in enumerate((((0, 68.5, 34), 2.0), ((0, 64, 30.5), 2.3), ((0, 59.5, 28), 2.5),
                                    ((0, 55, 26), 2.6), ((0, 50.5, 25.5), 2.6), ((0, 46.5, 23.5), 2.5))):
         axis = unit(sub((0, 63, 30), (0, 70, 35)) if i < 2 else (0, -1.0, -0.15 if i < 5 else -0.9))
         with on(neck_node(p)):
-            ball(p, (size * 1.25, size * 1.0, size * 0.85), "bone" if i % 2 == 0 else "bone_shade", axis)
+            ball(p, (size * 1.5, size * 1.35, size * 1.05), "bone" if i % 2 == 0 else "bone_shade", axis)
+            ball(add(p, (0, -size * 1.0, size * 1.6)), size * 0.85, "bone_shade")
             for sx in (-1, 1):  # the side processes
                 spike(p, add(p, (sx * size * 1.5, -1.4, 0.6)), 1.2, "bone_shade")
 
@@ -242,9 +243,9 @@ def ribs():
         back = [add(p, (0, 0, -1.5)) for p in inside[-1]]
         sheet([front] + inside + [back], [node_of[0]] + node_of + [node_of[-1]], "inner")
     with on("chest"):  # closes the front of the chest, between the shoulders
-        ball((0, 37, 22), (4.6, 7.5, 4.5), "inner", (0, -0.25, 1.0), 10, 12)
+        ball((0, 39.5, 24.5), (4.4, 8.8, 5.6), "inner", (0, -0.25, 1.0), 10, 12)
     # breastbone and the arch where the last ribs meet it
-    keel = [(0, 45, 26.5), (0, 37, 27.5), (0, 31, 23), (0, 27.5, 15), (0, 28, 10)]
+    keel = [(0, 47, 27.5), (0, 39, 30.0), (0, 32, 26), (0, 28.5, 15), (0, 29, 10)]
     shaft(keel, 1.6, "bone", lambda p: "chest" if p[2] > 9 else "back")
     with on("back"):  # the arch the last ribs hang from, rising to the flank
         for sx in (-1, 1):
@@ -311,8 +312,8 @@ def tail():
     dock = spline([(0, 50, -23), (0, 50.5, -27.5), (0, 47, -30.5), (0, 41, -32), (0, 33, -33)], 6)
     nodes_of = lambda p: "tail0" if p[1] > 46 else "tail1" if p[1] > 36 else "tail2"
     # the round body of the hair, as full as the original's
-    body = spline([(0, 49.5, -25), (0, 49, -29.5), (0, 44, -32.5), (0, 36, -33.5), (0, 27, -33.5), (0, 18, -32.5)], 6)
-    thick = lambda f: 1.6 + 2.0 * math.sin(math.pi * min(1.0, f * 1.25)) ** 0.8 if f < 0.4 else 3.6 - 2.8 * (f - 0.4) / 0.6
+    body = spline([(0, 49.5, -24), (0, 48.5, -28), (0, 43, -30), (0, 35, -30.5), (0, 26, -30.5), (0, 17, -30)], 6)
+    thick = lambda f: 2.2 + 2.2 * math.sin(math.pi * min(1.0, f * 1.25)) ** 0.8 if f < 0.4 else 4.4 - 2.9 * (f - 0.4) / 0.6
     tube(body, [thick(i / (len(body) - 1)) for i in range(len(body))], "tail", 10, [nodes_of(p) for p in body])
     rng = random.Random(201)
     for n in range(11):  # locks over it, so that it is hair and not a sausage
@@ -332,6 +333,8 @@ def tail():
 
 
 def limbs(j):
+    with on("hips"):  # the shade inside the hips, which the pelvis and thigh bones stand out against
+        ball((0, 45.0, -18.0), (3.6, 6.0, 9.0), "inner", (0, -0.15, 1.0), 10, 12)
     for s, sx in rig.SIDES:
         shoulder, elbow = j[f"f_shoulder_{s}"], j[f"f_elbow_{s}"]
         knee, fetlock, hoof = j[f"f_knee_{s}"], j[f"f_fetlock_{s}"], j[f"f_hoof_{s}"]
@@ -343,49 +346,52 @@ def limbs(j):
             shaft([point, mix(mix(front, rear, 0.5), point, 0.45), mix(front, rear, 0.5)], 1.3, "bone")
             ball(mix(mix(front, rear, 0.5), point, 0.3), (0.9, 2.4, 2.4), "bone_old")
         with on(f"f_shoulder_{s}"):
-            ball(shoulder, 1.7, "bone")
-            bone(shoulder, elbow, 1.7, "bone", 1.3)
+            ball(shoulder, 2.6, "bone")
+            bone(shoulder, elbow, 2.4, "bone", 1.25)
         with on(f"f_elbow_{s}"):
             spike(elbow, add(elbow, (0, 3.2, -4.2)), 1.8, "bone")                # point of the elbow
-            bone(elbow, knee, 1.75, "bone", 1.3, ends=(True, False))
-            bone(add(elbow, (0, -1.0, -1.6)), mix(elbow, knee, 0.55), 0.9, "bone_old", ends=(False, False))
+            bone(elbow, knee, 2.25, "bone", 1.3, ends=(True, False))
+            bone(add(elbow, (0, -1.0, -1.6)), mix(elbow, knee, 0.55), 1.2, "bone_old", ends=(False, False))
         with on(f"f_knee_{s}"):
-            ball(add(knee, (0, 0.6, 0.4)), (2.2, 2.4, 2.3), "bone")               # the knee
-            ball(add(knee, (0, -1.4, -0.4)), 1.3, "bone_shade")
-            bone(knee, fetlock, 1.45, "bone", 1.3, ends=(False, False))
+            ball(add(knee, (0, 0.6, 0.4)), (2.9, 3.0, 3.0), "bone")               # the knee
+            ball(add(knee, (0, -1.6, -0.6)), 2.0, "bone_shade")
+            bone(knee, fetlock, 1.85, "bone", 1.3, ends=(False, False))
         with on(f"f_fetlock_{s}"):
-            ball(fetlock, 2.0, "bone_shade")
-            bone(fetlock, add(hoof, (0, 0.8, -0.6)), 1.45, "bone", ends=(False, False))
+            ball(fetlock, 2.7, "bone_shade")
+            bone(fetlock, add(hoof, (0, 0.8, -0.6)), 1.85, "bone", ends=(False, False))
         with on(f"f_hoof_{s}"):
-            ball(add(hoof, (0, -0.5, 0.4)), (2.3, 1.8, 2.7), "bone")
+            ball(add(hoof, (0, -0.5, 0.4)), (3.1, 2.3, 3.5), "bone")
 
         hip, stifle = j[f"h_hip_{s}"], j[f"h_stifle_{s}"]
         hock, fetlock, hoof = j[f"h_hock_{s}"], j[f"h_fetlock_{s}"], j[f"h_hoof_{s}"]
         with on("hips"):  # pelvis: the three points of the hip bone, open in between
             sacrum, point, seat = (sx * 1.2, 52.0, -13.0), (sx * 7.6, 47.5, -10.5), (sx * 4.6, 43.5, -26.0)
-            shaft([sacrum, (sx * 4.8, 50.2, -10.5), point], 1.6, "bone")
-            shaft([point, (sx * 6.8, 45.0, -14.0), hip], 1.7, "bone")
-            shaft([hip, (sx * 5.6, 42.0, -23.0), seat], 1.6, "bone_shade")
-            shaft([seat, (sx * 2.6, 49.5, -21.0), sacrum], 1.25, "bone_shade")
+            shaft([sacrum, (sx * 4.8, 50.2, -10.5), point], 1.9, "bone")
+            shaft([point, (sx * 6.8, 45.0, -14.0), hip], 2.1, "bone")
+            shaft([hip, (sx * 5.6, 42.0, -23.0), seat], 2.2, "bone_shade")
+            shaft([seat, (sx * 6.0, 50.0, -21.0), sacrum], 1.4, "bone_shade")
             ball(point, 2.0, "bone")
             wing = mix(mix(sacrum, point, 0.55), hip, 0.3)                      # the broad wing of the hip bone
-            ball(wing, (1.3, 3.4, 3.4), "bone_shade", unit(sub(point, sacrum)))
-            ball(hip, 2.5, "bone")
-            ball(seat, 1.8, "bone")
+            ball(wing, (1.0, 1.8, 2.0), "bone_shade", unit(sub(point, sacrum)))
+            ball(hip, 2.6, "bone")
+            ball(seat, 2.3, "bone")
         with on(f"h_hip_{s}"):
-            bone(hip, stifle, 2.2, "bone", 1.3)
+            bone(hip, stifle, 3.0, "bone", 1.25)
         with on(f"h_stifle_{s}"):
-            ball(add(stifle, (0, 0, 1.8)), 1.3, "bone")                            # kneecap
-            bone(stifle, hock, 1.75, "bone", 1.35)
+            ball(add(stifle, (0, 0, 1.8)), 2.2, "bone")                            # kneecap
+            bone(stifle, hock, 2.3, "bone", 1.3)
+            # the fibula and the great tendon behind it, which give the leg its body
+            shaft([add(stifle, (sx * 0.6, -1.0, -5.0)), add(mix(stifle, hock, 0.45), (sx * 0.6, 0, -5.4)),
+                   add(hock, (0, 4.4, -3.4))], 1.15, "bone_old")
         with on(f"h_hock_{s}"):
-            spike(hock, add(hock, (0, 4.4, -3.4)), 1.8, "bone")                  # point of the hock
-            ball(add(hock, (0, -1.3, 0.3)), 1.4, "bone_shade")
-            bone(hock, fetlock, 1.45, "bone", ends=(False, False))
+            spike(hock, add(hock, (0, 4.4, -3.4)), 2.4, "bone")                  # point of the hock
+            ball(add(hock, (0, -1.3, 0.3)), 2.3, "bone_shade")
+            bone(hock, fetlock, 1.9, "bone", ends=(False, False))
         with on(f"h_fetlock_{s}"):
-            ball(fetlock, 2.0, "bone_shade")
-            bone(fetlock, add(hoof, (0, 0.8, -0.6)), 1.45, "bone", ends=(False, False))
+            ball(fetlock, 2.7, "bone_shade")
+            bone(fetlock, add(hoof, (0, 0.8, -0.6)), 1.85, "bone", ends=(False, False))
         with on(f"h_hoof_{s}"):
-            ball(add(hoof, (0, -0.5, 0.4)), (2.3, 1.8, 2.7), "bone")
+            ball(add(hoof, (0, -0.5, 0.4)), (3.1, 2.3, 3.5), "bone")
 
 
 def grime(size=128):

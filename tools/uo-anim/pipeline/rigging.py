@@ -245,6 +245,7 @@ def retarget(rig, family, motion, rest, scale, standing=True):
             pose["jaw"] = [jaw[action][number % len(jaw[action])], 0, 0]
         return pose
 
+    shift = family.get("shift", (0, 0, 0))  # where the game's creature stands off its own centre
     still = posed("Stand", 0) if standing else {}
     _, still_turn = rig.solve(fam_rest, still)
     stood = still.get("root", (0, 0, 0))
@@ -260,7 +261,7 @@ def retarget(rig, family, motion, rest, scale, standing=True):
             at = {}
             for name, (parent, _) in rig.NODES.items():
                 if parent is None:
-                    at[name] = tuple(rest[name][i] + (moved[i] - stood[i]) * scale for i in range(3))
+                    at[name] = tuple(rest[name][i] + (moved[i] - stood[i] + shift[i]) * scale for i in range(3))
                 else:
                     offset = rig.apply(turns[parent], tuple(rest[name][i] - rest[parent][i] for i in range(3)))
                     at[name] = tuple(at[parent][i] + offset[i] for i in range(3))
