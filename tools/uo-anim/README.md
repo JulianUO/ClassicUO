@@ -50,6 +50,7 @@ Los nombres de las acciones son los de `UoFormat.cs`, iguales a los del cliente.
   "camera": { "elevation": 27, "pixelsPerUnit": 34, "yaw": 0, "anchorX": 0, "anchorY": 0 },
   "soften": 0,                      // 0 a 1: suaviza cada píxel con sus vecinos (aspecto plano, como el arte de UO)
   "contrast": 0,                    // tope de contraste entre 0 y 255, medido con el modelo parado (0: sin tope)
+  "levels": [36, 76, 116],          // brillo del 5% más oscuro, del medio y del 5% más claro; reemplaza a contrast
   "edge": 0.4,                      // brillo del borde de la silueta (1: sin borde)
   "creaseDepth": 0, "crease": 0.55, // líneas internas entre piezas superpuestas (0: sin)
   "shadow": 0,                      // 0 a 1: sombra propia (lo que queda bajo un ala o la panza)

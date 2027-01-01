@@ -52,7 +52,7 @@ No está probada con un modelo de un generador de verdad: se probó con el drag�
 
 ## El estilo
 
-`style_uo.json` es el acabado: pintado y suave, sin aspecto de 3D de pocos polígonos, con negros marcados y algunas luces. El negro puro y el blanco puro están prohibidos (`uoanim` no los dibuja). Tiene además un tope de contraste (`contrast`) para que un modelo con luces horneadas no se despegue del resto del juego. El fuego es la llama del dragón del juego.
+`style_uo.json` es el acabado: pintado y suave, sin aspecto de 3D de pocos polígonos, con negros marcados y algunas luces. El negro puro y el blanco puro están prohibidos (`uoanim` no los dibuja). Con `levels` el brillo de la criatura entra en el rango del dragón del juego (parados y sin el borde, el original da 28, 69 y 109 en el 5 % más oscuro, el medio y el 5 % más claro; el esqueleto usa `[36, 76, 116]`), así nada brilla de más. Si reemplaza a otra criatura, conviene usar el rango de esa. El fuego es la llama del dragón del juego.
 
 ### Sombras de volumen
 

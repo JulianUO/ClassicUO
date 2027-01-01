@@ -8,7 +8,10 @@
   "creaseDepth": 0.08,
   "crease": 0.52,
   "soften": 0.45,
-  "contrast": 185,
+  // The range of the game's dragons (bodies 12 and 59), so that nothing shines beside them: the
+  // brightness of the darkest 5%, the middle and the lightest 5%. A creature that replaces another
+  // takes that one's range.
+  "levels": [36, 76, 116],
   "light": { "direction": [-0.3, 0.6, 0.72], "ambient": 0.72, "diffuse": 0.54 },
   // The volume painted into the game's animations, measured on its dragons: the light comes from
   // near the camera and above, the far side is darker, each shape rounds off towards its rim and

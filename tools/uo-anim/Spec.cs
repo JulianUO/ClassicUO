@@ -72,6 +72,10 @@ namespace UoAnim
         // have; a model with more is squeezed towards its middle tone. 0 turns it off.
         public float Contrast { get; set; }
 
+        // The brightness (0 to 255) the body's darkest 5%, middle and lightest 5% must have, to sit in the
+        // range of one of the game's creatures. When given it replaces Contrast.
+        public float[] Levels { get; set; }
+
         // The painted volume of the game's creatures. All three are 0 (off) to 1.
         // Shadow: how much darker a part is when another stands between it and ShadowLight (camera
         // space, like the light) - under the wings, under the belly.
