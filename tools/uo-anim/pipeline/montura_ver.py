@@ -5,7 +5,8 @@
     python3 pipeline/montura_ver.py muestra creatures/<name> --uo "<UO folder>" [--ref image.png]
     python3 pipeline/montura_ver.py prueba  creatures/<name> --uo "<UO folder>"
 
-"libre" prints a body and an item id nothing uses. The other two run pipeline/run.py
+"libre" prints a body and an item id nothing uses (see libre.py: write them down in the
+project's list). The other two run pipeline/run.py
 first. "muestra" writes build/muestra.png (standing, the five
 stored facings, with the original's outline over the new one) and prints the numbers
 to correct by. "prueba", once the sample is approved, writes build/acciones.gif and
@@ -26,6 +27,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
+
+import libre
 
 PIPELINE = Path(__file__).resolve().parent
 TOOL = PIPELINE.parent
@@ -208,35 +211,21 @@ def rider_gif(original, new, gear, out):
 
 
 def free_numbers(uo):
-    """A body (200-399) and an item id that neither the game's files nor uoa-custom use."""
+    """A body and an item id that neither the game's files, uoa-custom nor the project's list use."""
     uo = Path(uo)
-    file = lambda name: next((f for f in uo.iterdir() if f.name.lower() == name.lower()), None)
-    taken = {"body": set(), "item": set()}
-    for name in ("Body.def", "Bodyconv.def", "mobtypes.txt"):
-        if file(name):
-            taken["body"] |= {int(n) for n in re.findall(r"(?m)^\s*(\d+)", file(name).read_text(errors="ignore"))}
-    for manifest in (file("uoa-custom").rglob("*.json") if file("uoa-custom") else ()):
-        given = json.loads(re.sub(r",(\s*[}\]])", r"\1", re.sub(r"(?m)^\s*//.*$", "", manifest.read_text(encoding="utf-8-sig"))))
-        for entry in given.get("animations", []):
-            taken["body"].add(int(str(entry["body"]), 0))
-        for entry in given.get("items", []):
-            taken["item"].add(int(str(entry["id"]), 0))
-    index = file("anim.idx").read_bytes()
-
-    def empty_body(body):
-        first = 22000 + (body - 200) * 65
-        entries = (struct.unpack_from("<iii", index, (first + i) * 12) for i in range(65))
-        return all(at < 0 or length <= 0 for at, length, _ in entries)
-
-    tiles = file("tiledata.mul").read_bytes()
+    taken = libre.users(uo)
+    items = libre.listed_items()
+    custom = libre.find(uo, "uoa-custom")
+    for manifest in (custom.rglob("*.json") if custom else ()):
+        items |= {int(str(entry["id"]), 0) for entry in libre.commented_json(manifest).get("items", [])}
+    tiles = libre.find(uo, "tiledata.mul").read_bytes()
 
     def empty_item(item):  # client 7.0.9 or later: animation at byte 14 of the record, name at 21
         at = 512 * (4 + 32 * 30) + (item // 32) * (4 + 32 * 41) + 4 + (item % 32) * 41
         return tiles[at + 14:at + 16] == b"\0\0" and not tiles[at + 21:at + 41].strip(b"\0")
 
-    # from the numbers this project's mounts started at
-    body = next(b for b in range(370, 400) if b not in taken["body"] and empty_body(b))
-    item = next(i for i in range(0x3402, 0x3600) if i not in taken["item"] and empty_item(i))
+    body = next(b for b in libre.BODIES if b not in taken)
+    item = next(i for i in range(0x3400, 0x4000) if i not in items and empty_item(i))
     return body, item
 
 

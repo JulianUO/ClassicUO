@@ -163,10 +163,12 @@ def main():
     adds = not creature["replace"] and not creature["mount"]
     if adds and uo and creature["body"] is not None and family.get("type", "monster") == "monster":
         number = creature["body"]
-        owner = libre.users(uo, name).get(number) if number in libre.MONSTERS else "monsters go from 1 to 369"
-        if owner:
-            raise SystemExit(f"creature.json: body {creature['body']} is taken ({owner}). See pipeline/libre.py, "
-                             "or say \"replace\": true if it is meant to take its place")
+        owner = libre.users(uo, name).get(number)
+        problem = f"is taken ({owner})" if owner else None if number in libre.BODIES else \
+            "is outside the numbers for new creatures, 1000 to 2047"
+        if problem:
+            raise SystemExit(f"creature.json: body {number} {problem}. See pipeline/libre.py, "
+                             "or say \"replace\": true if it is meant to take the place of one")
     # what it is held against: as said, or the animal its family moves like, or the one it replaces
     like = next((b for b in (creature["like"], family.get("original"), creature["body"]) if b is not None), None)
     held = folder / creature["original"] if creature["original"] else None
@@ -218,8 +220,8 @@ def main():
     print("5/5  Package for uoa-custom")
     body = creature["body"]
     if creature["mount"]:
-        if kind != "animal" or body is None or not 200 <= body < 400:
-            raise SystemExit("creature.json: a mount needs an animal family and a \"body\" from 200 to 399")
+        if kind != "animal" or body is None or not 200 <= body < 2048:
+            raise SystemExit("creature.json: a mount needs an animal family and a \"body\" below 2048 (new ones from 1000)")
         mount.package(build, output, folder, name, body, creature["mount"])
     elif body is None:
         print("     No package: give \"body\" in creature.json")

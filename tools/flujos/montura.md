@@ -14,14 +14,14 @@ Si la bestia **no tiene forma de caballo** (llama, ostard, insecto), avisale ant
 
 - Rama con `tools/uo-anim/pipeline/montura_ver.py`. Hace falta .NET 10, numpy y Pillow.
 - `<UO>` es `C:\Games\Ascension UO`, **solo lectura**. Si trabajás en la nube, traé a una carpeta `anim.mul`, `anim.idx`, `tiledata.mul`, `Body.def`, `Bodyconv.def`, `mobtypes.txt` y los `uoa-custom\*\manifest.json`.
-- Desde `tools/uo-anim`: `python3 pipeline/montura_ver.py libre --uo "<UO>"` da un body y un ítem libres.
+- Desde `tools/uo-anim`: `python3 pipeline/montura_ver.py libre --uo "<UO>"` da un body (1000 a 2047) y un ítem libres; anotalos en la lista de números ([README.md](README.md), «Números»).
 
 ## 3. La carpeta `creatures/<nombre>/`
 
 `creature.json`:
 
 ```json
-{ "family": "horse", "body": 371, "mount": { "item": "0x3403", "name": "nombre en el juego" } }
+{ "family": "horse", "body": 1031, "mount": { "item": "0x3403", "name": "nombre en el juego" } }
 ```
 
 `model.py` parte del caballo esqueleto (`models/skeletal_horse/build.py`) y cambia solo lo que pide la imagen:

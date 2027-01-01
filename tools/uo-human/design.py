@@ -86,21 +86,36 @@ def defined(uo, name):
     return found
 
 
+LIST = "/mnt/project-files/uo-numeros/numeros.md"  # the project's list of numbers handed out
+
+
+def listed():
+    """(animation bodies, item ids) written down in that list."""
+    if not os.path.exists(LIST):
+        print(f"warning: no {LIST}: numbers already handed out are not known")
+        return set(), set()
+    with open(LIST, encoding="utf-8") as f:
+        text = f.read()
+    bodies = {int(n) for n in re.findall(r"(?m)^\|\s*body (\d+)", text)}
+    items = {int(n, 16) for row in re.findall(r"(?m)^\|\s*ítem ([^|]*)\|", text) for n in re.findall(r"0x[0-9a-fA-F]+", row)}
+    return bodies, items
+
+
 def free_anim(uo, used):
-    blocked = set(used)
+    blocked = set(used) | listed()[0]
     for table in ("Bodyconv.def", "Body.def", "Equipconv.def", "mobtypes.txt"):
         blocked |= defined(uo, table)
     blocked |= {uo.item(i)["anim"] for i in range(65536)}
     gumps = defined(uo, "gump.def")
-    for body in range(844, 1000):
+    for body in range(2048, 5536):
         first = uo.first_entry(body)
         entries = uo._aidx[first:first + 175]
         if body in blocked or ((entries[:, 0] >= 0) & (entries[:, 1] > 0)).any():
             continue
-        if any(uo._gidx[g][0] >= 0 and uo._gidx[g][1] > 0 or g in gumps for g in (50000 + body, 60000 + body)):
+        if any(g < len(uo._gidx) and uo._gidx[g][0] >= 0 and uo._gidx[g][1] > 0 or g in gumps for g in (50000 + body, 60000 + body)):
             continue
         return body
-    raise SystemExit("no free animation body between 844 and 999")
+    raise SystemExit("no free animation body between 2048 and 5535")
 
 
 def free_items(uo, used):
@@ -112,13 +127,14 @@ def free_items(uo, used):
     pictures = {i: picture(i) for i in range(0x100, 0x4000)}
     unused = Counter(p for p in pictures.values() if p).most_common(1)[0][0]
     artdef = defined(uo, "art.def")
+    used = set(used) | listed()[1]
 
     def free(item):
         info = uo.item(item)
         return (pictures.get(item) == unused and item not in used and item not in artdef
                 and not (info["name"] or info["flags"] or info["anim"]))
 
-    for item in list(range(0x3400, 0x3D00, 2)) + list(range(0x2400, 0x3400, 2)):
+    for item in range(0x3400, 0x3FFF, 2):
         if free(item) and free(item + 1):
             return [item, item + 1]
     raise SystemExit("no free pair of items")

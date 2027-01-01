@@ -48,7 +48,7 @@ python3 make.py weapons/lanza-x.json --uo "$UO" --out $OUT                      
 ```
 
 Revisá `sheet.png` y la tabla de brillo: lo nuevo tiene que estar cerca del original en las 5 orientaciones.
-`make.py` elige animación e items libres y los guarda en el `.json`; commiteá ese `.json`.
+`make.py` elige animación (2048 a 5535) e items libres y los guarda en el `.json`; commiteá ese `.json` y anotá los números en la lista del proyecto ([README.md](README.md), «Números»).
 
 ## Entrega
 

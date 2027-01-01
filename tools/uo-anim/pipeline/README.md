@@ -27,7 +27,7 @@ La parte determinística empieza en el modelo: el paso de imagen a 3D no lo es (
 
 ```jsonc
 {
-  "body": 201,              // número de la criatura en el juego (libre: pipeline/libre.py); sin él no se arma la carpeta
+  "body": 1031,             // número de la criatura en el juego (libre: pipeline/libre.py); sin él no se arma la carpeta
   "replace": false,         // true solo si toma el lugar de una del juego; si no, se agrega y sale su script de Sphere
   "name": "wyrm de hueso",  // cómo se llama en el script
   "like": 12,               // la del juego contra la que se compara y de la que sale el brillo (por defecto, body)

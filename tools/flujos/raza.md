@@ -24,7 +24,7 @@ Copiá `races/orco-mordor.json` a `races/<nombre>.json` y cambiá:
 |---|---|
 | `name`, `defname`, `file` | nombre, `c_uoa_<algo>` de Sphere, nombre del `.vd` |
 | `build` | contextura |
-| `body`, `gump`, `hue` | números libres. Próximos: body 1906, gump 51458, hue 2993 |
+| `body`, `gump`, `hue` | números libres de la lista del proyecto ([README.md](README.md), «Números»): body de 5536 en adelante; próximos gump 51458 y hue 2993. Anotalos |
 | `old_hues` | borrar (es de los orcos viejos) |
 | `ramp` | piel: `{"body": 17}` (de una criatura del juego), `{"image": "ref.png", "box": [x0,y0,x1,y1]}` o `{"stops": [[0,[r,g,b]], …, [31,[r,g,b]]]}`; opcional `tint`, `gamma` |
 | `head` | cabeza en la animación: `type` (`orc` o `elf`), `scale`, `eyes`, y en orco `jaw`, `tusk`, `ears`, `torn_ear` |

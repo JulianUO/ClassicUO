@@ -48,11 +48,24 @@ Si falta algo de eso, preguntalo una sola vez, todo junto, antes de empezar.
 - .NET 10 para `uo-anim` (si falta: `apt-get install -y dotnet-sdk-10.0`). Python 3.
 - El repositorio es público: nunca subir arte del juego, imágenes derivadas ni datos personales.
 
+## Números (regla fija)
+
+Hay **una sola lista** de números asignados: `/mnt/project-files/uo-numeros/numeros.md`. Antes de armar una pieza nueva: releela, tomá el primer número libre de su rango y **anotalo ahí**; esperá unos segundos y volvé a leerla.
+
+| Qué | Rango |
+|---|---|
+| Criaturas y monturas (body que ve el server) | 1000 a 2047 (`python3 tools/uo-anim/pipeline/libre.py --uo "<UO>"`) |
+| Ropa y armas puestas (`anim`; gumps 50000+anim y 60000+anim) | 2048 a 5535 |
+| Razas que solo dibuja el cliente (`races.body`) | 5536 en adelante |
+| Ítems | 0x3400 a 0x3FFF, solo huecos de `tiledata.mul` |
+
+Lo ya asignado fuera de rango se queda como está. Sphere no acepta bodies de 2048 para arriba. Que el cliente dibuje esos números está leído en el código, sin probar en juego.
+
 ## Entrega (todos los tipos)
 
 Sin parchear `.mul` y sin instaladores: una carpeta `uoa-custom\<nombre>\` con el `.vd`, lo que haga falta y `manifest.json`.
 
 1. Copiá la carpeta a `/mnt/project-files/uo-anim/<nombre>/` y desde ahí, con `device_commit_files`, a `C:\Games\Ascension UO\uoa-custom\<nombre>\`.
-2. Antes de elegir un número nuevo de body, anim o item, leé todos los `uoa-custom\*\manifest.json` para no pisar otro.
+2. Los números salen de la lista de arriba; además no deben estar en ningún `uoa-custom\*\manifest.json`.
 3. El cliente lee la carpeta al arrancar (cerrar y abrir). Tiene que ser un cliente que lea `uoa-custom`: `docs/custom-content.md` en la rama `claude/project-thread-0rv3gj`.
 4. Server (Sphere): lo **nuevo** lleva su `CHARDEF` o `ITEMDEF`; cada flujo lo genera (`build/sphere/*.scp`) y va a `scripts\items\custom\` de su Sphere como archivo nuevo. Si **reemplaza**, no hay que tocar nada.

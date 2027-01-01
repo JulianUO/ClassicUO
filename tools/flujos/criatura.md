@@ -5,19 +5,19 @@ Herramienta: `tools/uo-anim/pipeline` (detalle en su `README.md`). Las reglas de
 ## Antes de empezar
 
 - Es una criatura **nueva** salvo que se pida reemplazar una. Elegí `like`, la del juego más parecida (contra ella se compara y de ella sale el brillo), y un `body` libre: `python3 pipeline/libre.py --uo "<UO>"`.
-- Números de monstruo: de 1 a 369, que no usen el juego ni `uoa-custom`. Sphere anima como monstruo todo body sin línea en `mobtypes.txt`, así que no hay que tocar nada más en el server. (Un animal, de 13 acciones, sí lleva su línea en `<UO>\uoa-custom\mobtypes.txt`; ver `montura.md`.)
+- Número: de 1000 a 2047, y anotado en la lista del proyecto (ver «Números» en [README.md](README.md)). Sphere anima como monstruo todo body sin línea en `mobtypes.txt`, así que no hay que tocar nada más en el server.
 - ¿Qué forma tiene? Hoy hay un solo esqueleto de criatura, la familia `dragon` (cuatro patas, cuello, cola, con o sin alas). Otra forma (bípedo, araña, serpiente) pide una familia nueva con sus movimientos: es desarrollo aparte y mucho más caro. Avisalo antes de empezar.
 
 ## Archivos del juego
 
-Las de los dragones (bodies 12 y 59) ya están extraídas en `/mnt/project-files/uo-originales/`: copiá la que sirva a `build/original-anim-12.vd` (para el fuego, además, a `build/body12.vd`) y no hace falta traer nada. Para otras, traé `anim.mul` y `anim.idx`. Para `libre.py`: `anim.idx`, `Body.def`, `Bodyconv.def`, `mobtypes.txt` y los `uoa-custom\*\manifest.json`. Si `Bodyconv.def` manda el body original a otro archivo, traé ese (`anim2.mul`, ...) y poné `likeFile` y el índice que indique `Bodyconv.def` en `like`.
+Las de los dragones (bodies 12 y 59) ya están extraídas en `/mnt/project-files/uo-originales/`: copiá la que sirva a `build/original-anim-12.vd` (para el fuego, además, a `build/body12.vd`) y no hace falta traer nada. Para otras, traé `anim.mul` y `anim.idx`. Para `libre.py`: `anim.idx`, `tiledata.mul`, `Body.def`, `Bodyconv.def`, `Corpse.def`, `Equipconv.def`, `mobtypes.txt` y `uoa-custom\`. Si `Bodyconv.def` manda el body original a otro archivo, traé ese (`anim2.mul`, ...) y poné `likeFile` y el índice que indique `Bodyconv.def` en `like`.
 
 ## Pasos
 
 1. `tools/uo-anim/creatures/<nombre>/creature.json`:
 
    ```jsonc
-   { "body": 201,          // número libre (ver libre.py)
+   { "body": 1031,         // número libre (libre.py) y anotado en la lista
      "name": "wyrm de hueso", // cómo se llama en el juego
      "like": 12,           // original contra la que se compara (y de la que sale el brillo)
      "likeFile": "anim",

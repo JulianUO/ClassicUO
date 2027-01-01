@@ -52,4 +52,5 @@ parchear los `.mul` (formato en `docs/custom-content.md`, rama `claude/project-t
 `sphere/` va en `items/custom` del server. El diseño necesita `slots` (body de animación y dos items libres),
 `tile_name` y `sphere`; `build.py` rechaza números que ya use otra carpeta de `uoa-custom`.
 
-Ocupados: animación 844; items 0x3400 y 0x3401.
+Los números nuevos salen de la lista del proyecto (`/mnt/project-files/uo-numeros/numeros.md`, ver
+`tools/flujos/README.md`): animación de 2048 a 5535, items desde 0x3400.
