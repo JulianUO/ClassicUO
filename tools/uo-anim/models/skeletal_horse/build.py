@@ -44,6 +44,37 @@ def on(node):
     bone_now.pop()
 
 
+def hang(node):
+    """The weights of a part: a node's name, or ((name, weight), ...) already."""
+    return node if isinstance(node, tuple) else ((node, 1.0),)
+
+
+def neck_weights(p):
+    """What a point of the neck hangs from: the joint of the fitted chain it is beside, blended
+    where two meet, so that the neck and its mane bend together without opening."""
+    joints = json.loads((HERE / "fitted.json").read_text())["joints"]
+    chain = [joints[n] for n in ("neck0", "neck1", "neck2", "skull")]
+    best, done = None, 0.0
+    for a, b in zip(chain, chain[1:]):
+        ay, az, by, bz = a[1], a[2], b[1], b[2]
+        length = math.hypot(by - ay, bz - az)
+        t = max(0.0, min(1.0, ((p[1] - ay) * (by - ay) + (p[2] - az) * (bz - az)) / length ** 2))
+        away = math.hypot(p[1] - ay - t * (by - ay), p[2] - az - t * (bz - az))
+        if best is None or away < best[0]:
+            best = (away, done + t * length)
+        done += length
+    s, ends, reach = best[1], [], 0.0
+    for a, b in zip(chain, chain[1:]):
+        reach += math.hypot(b[1] - a[1], b[2] - a[2])
+        ends.append(reach)
+    ease = lambda at: max(0.0, min(1.0, (s - at + 4.0) / 8.0))
+    first, second = ease(ends[0]), ease(ends[1])
+    chest = max(0.0, min(1.0, (21.0 - p[2]) / 5.0))  # the foot of the neck stays with the chest
+    weights = (("chest", chest), ("neck0", (1 - chest) * (1 - first)),
+               ("neck1", (1 - chest) * first * (1 - second)), ("neck2", (1 - chest) * first * second))
+    return tuple((n, w) for n, w in weights if w > 0.001)
+
+
 # ---- vectors ---------------------------------------------------------------
 
 def add(a, b): return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
@@ -92,7 +123,7 @@ def tube(path, radii, material="bone", sides=8, nodes=None):
         side = unit(sub(side, mul(axis, dot(side, axis))))
         up = cross(axis, side)
         ring = []
-        hung = ((nodes[i] if nodes else bone_now[-1], 1.0),)
+        hung = hang(nodes[i] if nodes else bone_now[-1])
         for k in range(sides + 1):  # the last repeats the first, so the texture wraps
             a = 2 * math.pi * k / sides
             n = add(mul(side, math.cos(a)), mul(up, math.sin(a)))
@@ -111,7 +142,7 @@ def ball(centre, radii, material="bone", axis=(0.0, 0.0, 1.0), lat=8, lon=10):
     w = unit(axis)
     u = unit(cross((0.0, 1.0, 0.0), w)) if abs(w[1]) < 0.95 else (1.0, 0.0, 0.0)
     v = cross(w, u)
-    hung = ((bone_now[-1], 1.0),)
+    hung = hang(bone_now[-1])
 
     def point(i, j):
         t, f = math.pi * i / lat, 2 * math.pi * j / lon
@@ -182,14 +213,13 @@ def at_node(node, shape, *args):
 
 
 def backbone():
-    neck_node = lambda p: "neck2" if p[1] > 60 else "neck1" if p[1] > 49 else "neck0" if p[1] > 43 else "chest"
     neck = spline([(0, 70, 35), (0, 63, 30), (0, 55.5, 26), (0, 48, 25.5), (0, 47, 21)], 8)
-    shaft(neck, 2.0, "bone_old", neck_node)
+    shaft(neck, 2.0, "bone_old", neck_weights)
     # seven big blocks, each apart from the next
     for i, (p, size) in enumerate((((0, 68.5, 34), 2.0), ((0, 64, 30.5), 2.3), ((0, 59.5, 28), 2.5),
                                    ((0, 55, 26), 2.6), ((0, 50.5, 25.5), 2.6), ((0, 46.5, 23.5), 2.5))):
         axis = unit(sub((0, 63, 30), (0, 70, 35)) if i < 2 else (0, -1.0, -0.15 if i < 5 else -0.9))
-        with on(neck_node(p)):
+        with on(neck_weights(p)):
             ball(p, (size * 1.5, size * 1.35, size * 1.05), "bone" if i % 2 == 0 else "bone_shade", axis)
             ball(add(p, (0, -size * 1.0, size * 1.6)), size * 0.85, "bone_shade")
             for sx in (-1, 1):  # the side processes
@@ -284,24 +314,24 @@ def skull():
 def hair():
     rng = random.Random(200)
     mane = spline([(0, 76, 35), (0, 74, 29), (0, 70, 24), (0, 65, 20), (0, 60, 17.5), (0, 55.5, 15), (0, 53, 11)], 8)
-    node_at = lambda p: "neck2" if p[1] > 61 else "neck1" if p[1] > 54 else "neck0" if p[1] > 49 else "chest"
-    crest = [node_at(p) for p in mane]
-    for a, b, node in zip(mane, mane[1:], crest):
-        tube([a, b], (1.5, 1.5), "hair", 6, [node, node])
     neck = spline([(0, 71, 34), (0, 66, 29), (0, 61, 25.5), (0, 56, 23), (0, 51, 20), (0, 50, 15)], 8)
-    low = [mix(p, neck[round(i * (len(neck) - 1) / (len(mane) - 1))], 0.45) for i, p in enumerate(mane)]
+    under = [neck[round(i * (len(neck) - 1) / (len(mane) - 1))] for i in range(len(mane))]
+    held = [neck_weights(p) for p in under]
+    for i, (a, b) in enumerate(zip(mane, mane[1:])):
+        tube([a, b], (1.5, 1.5), "hair", 6, [held[i], held[i + 1]])
+    low = [mix(p, q, 0.75) for p, q in zip(mane, under)]
     for i, ((a, b), (c, d)) in enumerate(zip(zip(mane, mane[1:]), zip(low, low[1:]))):
+        corners = {a: held[i], b: held[i + 1], c: held[i], d: held[i + 1]}
         for tri in ((a, b, d), (a, d, c)):
-            normal = (1.0, 0.2, 0.0)
-            for side in (normal, (-1.0, 0.2, 0.0)):
-                triangles["hair"].append(tuple((p, unit(side), (k / 3, i / 8), ((node_at(p), 1.0),)) for k, p in enumerate(tri)))
+            for side in ((1.0, 0.2, 0.0), (-1.0, 0.2, 0.0)):
+                triangles["hair"].append(tuple((p, unit(side), (k / 3, i / 8), corners[p]) for k, p in enumerate(tri)))
     for i in range(1, len(mane), 2):
         p = mane[i]
         sx = 1 if (i // 2) % 2 else -1
         reach = rng.uniform(5.0, 10.0) * (1.0 - 0.4 * i / len(mane))
         path = spline([p, add(p, (sx * 1.2, -reach * 0.5, -rng.uniform(0.4, 1.4))),
                        add(p, (sx * 1.8, -reach, -rng.uniform(1.0, 2.6)))], 4)
-        with on(node_at(p)):
+        with on(held[i]):
             tube(path, [1.0 - 0.6 * n / (len(path) - 1) for n in range(len(path))],
                  "hair_light" if i % 6 == 1 else "hair", 5)
     with on("skull"):  # forelock

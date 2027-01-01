@@ -38,11 +38,17 @@ try {
     $escribir = New-Object IO.BinaryWriter($idx)
     $primero = (22000 + ($manifiesto.body - 200) * 65) * 12
     if ($idx.Length -lt $primero + 65 * 12) { throw 'anim.idx es mas corto de lo esperado' }
-    $mul.Position = $mul.Length
+    # al reinstalar, un cuadro que entra donde estaba el anterior se escribe ahi: la copia no crece
+    $delJuego = (Get-Item (Join-Path $uo 'anim.mul')).Length
+    $leer = New-Object IO.BinaryReader($idx)
     for ($i = 0; $i -lt 65; $i++) {
         $desde = [BitConverter]::ToInt32($vd, 4 + $i * 12)
         $largo = [BitConverter]::ToInt32($vd, 8 + $i * 12)
         $idx.Position = $primero + $i * 12
+        $antes = $leer.ReadInt32()
+        $cabia = $leer.ReadInt32()
+        $idx.Position = $primero + $i * 12
+        $mul.Position = if ($antes -ge $delJuego -and $cabia -ge $largo) { $antes } else { $mul.Length }
         if ($desde -lt 0 -or $largo -le 0) {
             $escribir.Write([int]-1); $escribir.Write([int]-1); $escribir.Write([int]-1)
             continue

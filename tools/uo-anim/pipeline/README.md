@@ -69,7 +69,11 @@ Es todo determinista. En un wearable el cuerpo (`occluder`) también tira sombra
 
 ## Familias
 
-Una familia (`families/<nombre>.json`) es un esqueleto con sus movimientos. Hoy hay una: `dragon`, las 17 acciones del body 12. Sirve para dragones y bestias de cuatro patas con cuello y cola, con o sin alas. Los humanoides necesitan su propia familia (pendiente, junto con los wearables).
+Una familia (`families/<nombre>.json`) es un esqueleto con sus movimientos. Hay dos: `dragon`, las 17 acciones del body 12, que sirve para dragones y bestias de cuatro patas con cuello y cola, con o sin alas; y `horse`, las 13 acciones del caballo del juego (body 200), para monturas. Los humanoides necesitan su propia familia (pendiente, junto con los wearables).
+
+## Monturas
+
+Una criatura con `"mount": {"item": "0x3402", "name": "..."}` en `creature.json` sale además como paquete en `build/instalar/`: el instalador agrega la animación y el ítem a copias de `anim.mul`, `anim.idx` y `tiledata.mul` en `<UO>\uoa-armas` (los archivos del juego no se tocan) y trae el script de Sphere. El cliente no necesita cambios: un ítem de montura que no está en su tabla usa como body el `AnimID` de tiledata. `creatures/caballo-esqueleto/` es el ejemplo.
 
 ## Instalar
 
