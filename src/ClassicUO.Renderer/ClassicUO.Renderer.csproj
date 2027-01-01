@@ -11,10 +11,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="SharpGLTF.Runtime" Version="1.0.7" />
-  </ItemGroup>
-
-  <ItemGroup>
     <None Update="shaders\Water.fxc">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <TargetPath>shaders\Water.fxc</TargetPath>

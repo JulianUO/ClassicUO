@@ -273,3 +273,6 @@ __pycache__/
 Data
 .cursor/
 .cache/
+
+# Local run settings (may hold account data)
+/settings.json

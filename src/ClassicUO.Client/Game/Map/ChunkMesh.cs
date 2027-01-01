@@ -110,7 +110,6 @@ namespace ClassicUO.Game.Map
         public readonly MeshLayer LandBlends = new();
         public readonly MeshLayer SubmergedStatics = new();
         public readonly MeshLayer Statics = new();
-        public readonly ClassicUO.Renderer.Terrain3D.TerrainChunkMesh Terrain3D = new();
         public readonly ClassicUO.Renderer.Water.WaterChunkMesh Water = new();
 
         public bool IsDirty = true;
@@ -260,8 +259,6 @@ namespace ClassicUO.Game.Map
 
             if (_water3D)
                 WaterMeshBuilder.Build(Water, chunk, world, graphicsDevice);
-
-            Terrain3D.Build(graphicsDevice, chunk.X, chunk.Y, (x, y) => world.Map.GetTileZ(x, y));
         }
 
         public void Clear()
@@ -274,7 +271,6 @@ namespace ClassicUO.Game.Map
             SubmergedStatics.Dispose();
             Statics.Reset();
             Statics.Dispose();
-            Terrain3D.Dispose();
             Water.Dispose();
             IsDirty = true;
         }

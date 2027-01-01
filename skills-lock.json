@@ -1,12 +1,6 @@
 {
   "version": 1,
   "skills": {
-    "camera-systems": {
-      "source": "gamedev-skills/awesome-gamedev-agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/disciplines/camera-systems/SKILL.md",
-      "computedHash": "1f44b2163b2100583fe3f82300e759936045393fbefc7c058d3b9a7d1ad7ec85"
-    },
     "create-game-assets": {
       "source": "gamedev-skills/awesome-gamedev-agent-skills",
       "sourceType": "github",
@@ -30,30 +24,6 @@
       "sourceType": "github",
       "skillPath": "skills/disciplines/shader-programming/SKILL.md",
       "computedHash": "19fbb1bc4715179388a9c8fcf92f2534cb821f655ca76120c19f3c6bb86de4bf"
-    },
-    "threejs-gltf-loading": {
-      "source": "gamedev-skills/awesome-gamedev-agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/web-engines/threejs-gltf-loading/SKILL.md",
-      "computedHash": "c629cd4bff5814b7bdda0543a64042aca4f9b9754bba018e3bb5c9104820b312"
-    },
-    "threejs-materials-lighting": {
-      "source": "gamedev-skills/awesome-gamedev-agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/web-engines/threejs-materials-lighting/SKILL.md",
-      "computedHash": "48985f502d3d5dd24737b36a1b44974d24ab18336227eddf15b4e16e012d243d"
-    },
-    "unity-tilemap-2d": {
-      "source": "gamedev-skills/awesome-gamedev-agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/unity/unity-tilemap-2d/SKILL.md",
-      "computedHash": "7d426d245c978f0d79959b70de6925d958c45204f224fc21cdc4293de712e6f5"
-    },
-    "unreal-cpp-gameplay": {
-      "source": "gamedev-skills/awesome-gamedev-agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/unreal/unreal-cpp-gameplay/SKILL.md",
-      "computedHash": "3f711e8b8d5bd53a0ece5a959f763de4c643dc2c7db110869eed477821be5b7c"
     }
   }
 }

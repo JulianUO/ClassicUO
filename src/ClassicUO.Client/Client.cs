@@ -87,18 +87,6 @@ namespace ClassicUO
                 Path.Combine(ClientPath ?? string.Empty, "CustomArt")
             );
 
-            ClassicUO.Renderer.Models3D.Model3DManager.Initialize(
-                game.GraphicsDevice,
-                Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client", "CustomArt"),
-                Path.Combine(ClientPath ?? string.Empty, "CustomArt")
-            );
-
-            ClassicUO.Renderer.Terrain3D.TerrainMaterialManager.Initialize(
-                game.GraphicsDevice,
-                Path.Combine(CUOEnviroment.ExecutablePath, "Data", "Client", "CustomArt"),
-                Path.Combine(ClientPath ?? string.Empty, "CustomArt")
-            );
-
             Animations = new Renderer.Animations.Animations(FileManager.Animations, game.GraphicsDevice);
             Arts = new Renderer.Arts.Art(FileManager.Arts, FileManager.Hues, game.GraphicsDevice);
             Gumps = new Renderer.Gumps.Gump(FileManager.Gumps, game.GraphicsDevice);
