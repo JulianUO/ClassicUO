@@ -73,3 +73,12 @@ tono de piel se dibuja con `body` y usa `gump` de paperdoll. `serverBody` es 400
 
 El manifiesto es solo del cliente. Sphere sigue necesitando sus scripts (`ITEMDEF`, `CHARDEF`) para
 cada item o criatura nueva, igual que antes.
+
+Sphere también decide con el tipo de cada body qué número de acción manda (atacar, golpe, morir):
+
+- **Monstruo** (`.vd` de 22 acciones): no hay que hacer nada. Un body que no está en
+  `mobtypes.txt` se anima como monstruo.
+- **Animal** (13 acciones, p. ej. una montura) u otro tipo: una línea en
+  `<UO>\uoa-custom\mobtypes.txt`, con el formato del `mobtypes.txt` del juego
+  (`370 ANIMAL 0`). El del juego no se toca. Lo lee el Sphere de UOAscension al arrancar
+  (`CUOMobtypes.cpp`); un Sphere sin ese cambio lo ignora.
