@@ -71,6 +71,36 @@ namespace ClassicUO.UnitTests.Game.Managers
             changing.Should().BeGreaterThan(50);
         }
 
+        [Fact]
+        public void Leaving_the_graveyard_is_much_shorter_than_approaching_it()
+        {
+            World world = WorldWithMoods();
+            float approaching = At(world, 1410, 1482).Exposure;
+
+            At(world, 1365, 1482).Exposure.Should().BeLessThan(0.8f);
+
+            for (int x = 1366; x <= 1410; x++)
+            {
+                At(world, x, 1482);
+            }
+
+            float leaving = At(world, 1410, 1482).Exposure;
+
+            leaving.Should().BeGreaterThan(approaching + 0.05f);
+        }
+
+        [Fact]
+        public void The_walk_from_the_graveyard_into_town_is_not_turned_gold()
+        {
+            World world = WorldWithMoods();
+            const float capital = 1.14f;
+
+            for (int step = 0; step <= 150; step++)
+            {
+                At(world, 1365 + step * 130 / 150, 1482 + step * 147 / 150).Exposure.Should().BeLessThanOrEqualTo(capital + 0.001f);
+            }
+        }
+
         [Theory]
         [InlineData(1)]
         [InlineData(0x1F)]

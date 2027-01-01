@@ -14,13 +14,15 @@ namespace ClassicUO.Game.Managers
     /// <summary>
     /// Gives each area its own colour grade. The areas and moods come from
     /// Data/Client/regionmoods.json; the server can say what kind of place the player is in
-    /// (packet 0xFE, command 0x20), which wins over the file. Changes are spread over many
-    /// tiles (the feather of each region) and over several seconds.
+    /// (packet 0xFE, command 0x20), which wins over the file. Walking up to an area its mood
+    /// builds over many tiles (the feather of the region); walking away it goes in a few.
+    /// Sinking into a gloomy place takes several seconds; every other change is quick.
     /// </summary>
     internal sealed class RegionMoodManager
     {
         private const int TELEPORT_TILES = 32;
         private const uint SETTLE_MS = 1500;
+        private const float GLOOMY_EXPOSURE = 0.85f;
         private const float MIST_PERIOD_X = 64 * 280f;
         private const float MIST_PERIOD_Y = 64 * 140f;
 
@@ -29,7 +31,11 @@ namespace ClassicUO.Game.Managers
             public string Name;
             public MoodGrade Grade;
             public float Feather;
+            /// <summary>The player has been inside and has not yet walked out of reach.</summary>
+            public bool Visited;
             public readonly List<Rectangle> Rects = new();
+            /// <summary>The place itself, when <see cref="Rects"/> reaches past it to start the mood early.</summary>
+            public readonly List<Rectangle> Core = new();
             public readonly List<Vector3> Circles = new();
         }
 
@@ -42,6 +48,9 @@ namespace ClassicUO.Game.Managers
         private readonly HashSet<int> _maps = new();
         private MoodGrade _defaultGrade = MoodGrade.Neutral;
         private float _defaultSeconds = 10f;
+        private float _leaveSeconds = 3f;
+        private float _leaveReach = 10f;
+        private bool _sinking;
         private bool _loaded;
 
         private MoodGrade _current = MoodGrade.Neutral;
@@ -180,6 +189,7 @@ namespace ClassicUO.Game.Managers
             if (map != _lastMap || Math.Abs(player.X - _lastX) > TELEPORT_TILES || Math.Abs(player.Y - _lastY) > TELEPORT_TILES)
             {
                 _settleUntil = now + SETTLE_MS;
+                _regions.ForEach(r => r.Visited = false);
             }
 
             _lastMap = map;
@@ -187,7 +197,8 @@ namespace ClassicUO.Game.Managers
             _lastY = player.Y;
 
             MoodGrade target = Target(map, player.X, player.Y);
-            float seconds = _serverSeconds > 0 ? _serverSeconds : _defaultSeconds;
+            bool slow = _sinking && target.Exposure < _current.Exposure;
+            float seconds = _serverSeconds > 0 ? _serverSeconds : slow ? _defaultSeconds : _leaveSeconds;
             float elapsed = Math.Min((now - _lastTicks) / 1000f, 0.25f);
             _lastTicks = now;
 
@@ -226,8 +237,11 @@ namespace ClassicUO.Game.Managers
 
             string forced = _testMood ?? _serverMood;
 
+            _sinking = false;
+
             if (forced != null && _moods.TryGetValue(forced, out MoodGrade grade))
             {
+                _sinking = grade.Exposure < GLOOMY_EXPOSURE;
                 Source = _testMood != null ? $"{forced} (test)" : $"{forced} (server)";
 
                 return grade;
@@ -253,6 +267,8 @@ namespace ClassicUO.Game.Managers
                     continue;
                 }
 
+                _sinking |= !region.Visited && region.Grade.Exposure < GLOOMY_EXPOSURE;
+
                 result = MoodGrade.Lerp(in result, in region.Grade, weight);
 
                 if (weight >= 0.5f)
@@ -264,12 +280,47 @@ namespace ClassicUO.Game.Managers
             return result;
         }
 
-        // 0..1: 0.5 on the edge of the region, fading over `feather` tiles centred on it.
-        private static float Weight(Region region, int x, int y)
+        // 0..1 on the way in: 0.5 on the edge of the region, fading over `feather` tiles centred
+        // on it. Once the player has been in the place itself, walking out of it drops the
+        // mood within `leaveReach` tiles.
+        private float Weight(Region region, int x, int y)
+        {
+            float distance = Distance(region.Rects, region.Circles, x, y);
+
+            if (region.Feather <= 0)
+            {
+                return distance <= 0 ? 1f : 0f;
+            }
+
+            float weight = Smooth(0.5f - distance / region.Feather);
+
+            if (weight <= 0f)
+            {
+                region.Visited = false;
+
+                return 0f;
+            }
+
+            float outside = region.Core.Count > 0 ? Distance(region.Core, null, x, y) : distance;
+
+            if (outside <= 0)
+            {
+                region.Visited = true;
+            }
+            else if (region.Visited)
+            {
+                weight *= Smooth(1f - outside / Math.Max(_leaveReach, 1f));
+            }
+
+            return weight;
+        }
+
+        // Tiles to the nearest shape, negative inside it.
+        private static float Distance(List<Rectangle> rects, List<Vector3> circles, int x, int y)
         {
             float distance = float.MaxValue;
 
-            foreach (Rectangle r in region.Rects)
+            foreach (Rectangle r in rects)
             {
                 float qx = Math.Abs(x - (r.X + r.Width * 0.5f)) - r.Width * 0.5f;
                 float qy = Math.Abs(y - (r.Y + r.Height * 0.5f)) - r.Height * 0.5f;
@@ -278,17 +329,20 @@ namespace ClassicUO.Game.Managers
                 distance = Math.Min(distance, outside + Math.Min(Math.Max(qx, qy), 0));
             }
 
-            foreach (Vector3 c in region.Circles)
+            if (circles != null)
             {
-                distance = Math.Min(distance, new Vector2(x - c.X, y - c.Y).Length() - c.Z);
+                foreach (Vector3 c in circles)
+                {
+                    distance = Math.Min(distance, new Vector2(x - c.X, y - c.Y).Length() - c.Z);
+                }
             }
 
-            if (region.Feather <= 0)
-            {
-                return distance <= 0 ? 1f : 0f;
-            }
+            return distance;
+        }
 
-            float t = MathHelper.Clamp(0.5f - distance / region.Feather, 0f, 1f);
+        private static float Smooth(float t)
+        {
+            t = MathHelper.Clamp(t, 0f, 1f);
 
             return t * t * (3f - 2f * t);
         }
@@ -406,6 +460,8 @@ namespace ClassicUO.Game.Managers
             }
 
             _defaultSeconds = Number(root, "transitionSeconds", 10f);
+            _leaveSeconds = Number(root, "leaveSeconds", 3f);
+            _leaveReach = Number(root, "leaveReach", 10f);
 
             if (root.TryGetProperty("default", out JsonElement def) && _moods.TryGetValue(def.GetString(), out MoodGrade grade))
             {
@@ -431,6 +487,14 @@ namespace ClassicUO.Game.Managers
                     foreach (JsonElement a in rects.EnumerateArray())
                     {
                         region.Rects.Add(new Rectangle(a[0].GetInt32(), a[1].GetInt32(), a[2].GetInt32(), a[3].GetInt32()));
+                    }
+                }
+
+                if (r.TryGetProperty("core", out JsonElement core))
+                {
+                    foreach (JsonElement a in core.EnumerateArray())
+                    {
+                        region.Core.Add(new Rectangle(a[0].GetInt32(), a[1].GetInt32(), a[2].GetInt32(), a[3].GetInt32()));
                     }
                 }
 
