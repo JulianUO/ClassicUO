@@ -64,6 +64,9 @@ Deja `uoa-custom/nomade` (anim 2051, 2052, 2058-2060; ítems 0x3406, 0x3407, 0x3
   originales: `prendas.py` angosta la robe, pasa sus grises a los tintes del set y pinta faja, guarda y
   flecos. Dos intentos dibujados desde cero (recorte del cuerpo y tela simulada) fueron rechazados: para
   ropa que cae, partir del original.
+- Teñible como la GM Robe: la tela se guarda en grises y el ítem lleva el flag partial hue (manifest `flags`);
+  dorado, marfil, turquesa, faja y forro quedan en color. Tonos propios 2906 (azul, el de creación) y 2907
+  (amarillo, `.set_nomade_amarillo`); las tinas usan los tonos comunes del juego.
 
 ## Entregar al juego
 

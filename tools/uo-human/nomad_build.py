@@ -172,6 +172,11 @@ def garment_frame(piece, base, pose, a, i, j, d):
 
 
 def job(task):
+    piece, a, result = painted_job(task)
+    return piece, a, {d: [Frame(dyeable(f.img), f.cx, f.cy) for f in frames] for d, frames in result.items()}
+
+
+def painted_job(task):
     """All the frames of one piece in one action: {facing: [Frame]}."""
     piece, a = task
     base, posed = G["base"], G["posed"]
@@ -209,11 +214,53 @@ def prepare(uo, base):
              rigid={"turbante": N.turban(), "mascara": N.mask(), "cuello": N.neck_wrap()})
 
 
+# ---- dyeing -------------------------------------------------------------------------
+# The cloth is stored in greys, which the client dyes (the items are partial hue, as the GM robe); gold,
+# ivory, turquoise, sash and lining are stored in colour and keep it.
+PARTIAL_HUE = 0x40000                            # tiledata flag
+LIGHTNESS = np.array([.3, .59, .11])
+CLOTH = np.array([(0, 0, 0), *N.MATERIALS[N.INDIGO]["ramp"], (190, 205, 230)], float)
+SAFFRON = np.array([(0, 0, 0), (22, 15, 3), (54, 38, 6), (96, 70, 10), (140, 106, 16), (182, 142, 28),
+                    (214, 178, 52), (238, 212, 98), (255, 244, 180)], float)
+LEVELS = np.array([1, *np.linspace(4, 28, len(CLOTH) - 2), 31])    # the grey (5 bits) of each cloth tone
+HUES = {"azul": (2906, CLOTH), "amarillo": (2907, SAFFRON)}
+DEFAULT_HUE = HUES["azul"][0]
+
+
+def dyeable(img):
+    """The blue cloth as greys; nothing else may be a pure grey, or it would take the dye too."""
+    rgb = img[..., :3].astype(int)
+    cloth = (rgb[..., 2] > rgb[..., 0]) & (rgb[..., 2] > rgb[..., 1] + 1)
+    out = img.copy()
+    level = np.rint(np.interp(rgb @ LIGHTNESS, CLOTH @ LIGHTNESS, LEVELS))
+    out[..., :3][cloth] = np.rint(level * 255 / 31).astype(np.uint8)[cloth][:, None]
+    five = (rgb * 31 + 127) // 255
+    neutral = ~cloth & (five[..., 0] == five[..., 1]) & (five[..., 1] == five[..., 2]) & (five[..., 0] > 0)
+    warm = np.where(five[..., 0] < 31, five[..., 0] + 1, 31)
+    out[..., 0][neutral] = np.rint(warm * 255 / 31).astype(np.uint8)[neutral]
+    out[..., 2][neutral & (warm == 31)] = 247
+    return out
+
+
+def hue_table(name):
+    """The 32 colours of one of the set's own dyes, one for each grey of the cloth."""
+    ramp = HUES[name][1]
+    at = np.linspace(0, 1, len(ramp))
+    # the same positions on the ramp whatever the dye, so every dye shades as the blue one does
+    tone = np.interp(np.interp(np.arange(32), LEVELS, CLOTH @ LIGHTNESS), CLOTH @ LIGHTNESS,
+                     np.linspace(0, 1, len(CLOTH)))
+    return np.stack([np.interp(tone, at, ramp[:, k]) for k in range(3)], -1).astype(np.uint8)
+
+
 # ---- paperdoll and ground pictures ------------------------------------------------
 FEMALE_VIEW = (2.49, (92.4, 215.3))
 
 
 def paperdoll(piece, female):
+    return dyeable(painted_doll(piece, female))
+
+
+def painted_doll(piece, female):
     if piece in ("robe", "capa"):
         anim = prendas.ROBE_ITEM_ANIM if piece == "robe" else prendas.CAPE_ITEM_ANIM
         original = np.array(A.uo.gump((60000 if female else 50000) + anim))
@@ -250,6 +297,10 @@ def folded(robe):
 
 
 def ground(piece):
+    return dyeable(painted_ground(piece))
+
+
+def painted_ground(piece):
     size = (64, 60)
     if piece in ("capa", "robe"):
         mesh, view = folded(piece == "robe"), View(1, 1.15, (32, 34), elevation=.75)
@@ -271,15 +322,20 @@ def ground(piece):
 
 # ---- the server's script ------------------------------------------------------------
 def sphere_script():
-    lines = ["// Set nomade: generado por tools/uo-human/nomad_build.py", "// En el juego: .set_nomade", ""]
+    lines = ["// Set nomade: generado por tools/uo-human/nomad_build.py", "// En el juego: .set_nomade  .set_nomade_amarillo  (la tela se tine con cualquier tina)", ""]
     for piece, _, item, _, layer, defname, name, props, hits in PIECES:
         lines += [f"[ITEMDEF 0{item:x}]", f"DEFNAME={defname}", f"NAME={name}", f"LAYER={layer}", *CLOTHES, *props,
                   "CATEGORY=Provisions - Armor", "SUBSECTION=Sets UOA", f"DESCRIPTION={name}", "",
-                  "ON=@Create", f"HITPOINTS={hits}", ""]
-    lines.append("[FUNCTION set_nomade]")
-    for row in PIECES:
-        lines += [f"SERV.NEWITEM {row[5]}", "NEW.CONT=<SRC.FINDLAYER.21.UID>"]
-    return "\r\n".join(lines + ["", "[EOF]", ""])
+                  "ON=@Create", f"HITPOINTS={hits}", f"COLOR=0{DEFAULT_HUE:x}", ""]
+    for function, hue in (("set_nomade", None), ("set_nomade_amarillo", HUES["amarillo"][0])):
+        lines.append(f"[FUNCTION {function}]")
+        for row in PIECES:
+            lines.append(f"SERV.NEWITEM {row[5]}")
+            if hue:
+                lines.append(f"NEW.COLOR=0{hue:x}")
+            lines.append("NEW.CONT=<SRC.FINDLAYER.21.UID>")
+        lines.append("")
+    return "\r\n".join(lines + ["[EOF]", ""])
 
 
 def build(uo, base, out, log=print):
@@ -297,7 +353,9 @@ def build(uo, base, out, log=print):
     with Pool(os.cpu_count()) as pool:
         frames = {(piece, a): result for piece, a, result in pool.imap_unordered(job, tasks)}
     log("animations drawn")
-    manifest = {"animations": [], "items": [], "gumps": []}
+    manifest = {"animations": [], "items": [], "gumps": [], "hues": [
+        {"id": number, "colors": [int(c) for c in encode.color16(hue_table(name))]}
+        for name, (number, _) in HUES.items()]}
     for piece, anim, item, copy, layer, _, name, *_rest in PIECES:
         blocks = [B.block(frames[piece, a][d]) if frames[piece, a][d] else None
                   for a in range(len(PEOPLE_ACTIONS)) for d in range(DIRECTIONS)]
@@ -308,7 +366,8 @@ def build(uo, base, out, log=print):
             manifest["gumps"].append({"id": gump_id, "file": f"{gump_id}.gump"})
         write(f"{item}.art", encode.art(ground(piece)))
         manifest["items"].append({"id": f"0x{item:04X}", "copy": f"0x{copy:04X}", "name": name[:19], "layer": layer,
-                                  "anim": anim, "art": f"{item}.art"})
+                                  "anim": anim, "art": f"{item}.art",
+                                  "flags": A.uo.item(copy)["flags"] | PARTIAL_HUE})
         log(f"{piece}: anim {anim}, item 0x{item:04X}")
     write("manifest.json", (json.dumps(manifest, indent=1) + "\n").encode())
     with open(os.path.join(out, "sphere", "iNomade.scp"), "wb") as f:
