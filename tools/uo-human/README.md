@@ -75,7 +75,7 @@ Deja `uoa-custom/nomade` (anim 2051, 2052, 2058-2060; ítems 0x3406, 0x3407, 0x3
 Deja `uoa-custom/capa-elfica` (anim 2061 y 2062; ítems 0x3410 y 0x3411) y `sphere/iCapaElfica.scp`
 (`.set_capa_elfica`, `.set_capa_elfica_verde`).
 
-- La capa es la original (anim 468) con su silueta y movimiento; la tela es una sarga en espiga en grises
+- La capa es la original (anim 468) con su silueta y movimiento; la animación lleva una sarga en espiga, el gump un grano fino (la espiga marcada fue rechazada), en grises
   (teñible) y la cadena pasa a ser un doblez de tela sobre los hombros con un broche de hoja. Una esclavina
   recortada de la robe fue rechazada: muy parecida a la capa de UO, con detalles.
 - Son dos ítems porque el cliente dibuja la capa detrás del cuerpo cuando el personaje mira a la cámara: el

@@ -62,6 +62,14 @@ BROOCH_GUMP = [
     "..........ws.",
     "...........w.",
 ]
+BROOCH_DOLL = [                                  # on the paperdoll
+    "ww.....",
+    ".wss...",
+    ".sgwgs.",
+    ".sggwgs",
+    "..sgsws",
+    "....s.w",
+]
 BROOCH_SMALL = ["ws.", "sgg", ".gw", "..w"]      # on the character, facing the viewer
 BROOCH_SIDE = ["w", "g"]
 
@@ -74,6 +82,14 @@ def weave(u, v, block, amount):
     rib = np.where((u + flip * v) % 4 < 2, 1.0, -1.0)
     fleck = hash_noise(u + 200, v + 200, 11)
     return amount * rib + np.where(fleck > .93, amount, 0) - np.where(fleck < .06, amount, 0)
+
+
+def grain(x, y):
+    """The cloth seen close: a faint twill and an uneven yarn, nothing that reads as a pattern."""
+    x, y = np.rint(x).astype(int), np.rint(y).astype(int)
+    twill = np.where((x + y) % 3 == 0, .018, -.009)
+    yarn = (hash_noise(x + 200, y + 200, 11) + hash_noise(x // 2 + 300, y + 300, 5) - 1) * .028
+    return twill + yarn
 
 
 def greys(value):
@@ -219,7 +235,7 @@ def cape_gump(female):
     folds = .34 + .13 * np.sin(xx * .50 + yy * .055) + .07 * np.sin(xx * .21 - yy * .02) \
         - .16 * np.clip((115 - yy) / 40, 0, 1)               # the same cloth inside, in shade
     value = np.where(edge, np.clip((grey - 20) / 120, 0, 1) * .85 + .08, folds)
-    value = value + weave(xx, yy, 5, .06)
+    value = value + grain(xx, yy)
     cloth_pixels(out, solid, value)
     for x in range(solid.shape[1]):
         rows = np.nonzero(solid[:, x])[0]
@@ -228,50 +244,78 @@ def cape_gump(female):
             cloth_pixels(out[:, x], solid[:, x] & (yy[:, x] > bottom - 2), value[:, x] * .5)
             cloth_pixels(out[:, x], solid[:, x] & (yy[:, x] >= bottom - 4) & (yy[:, x] <= bottom - 2),
                          value[:, x] + .14)
-    straps(out, female)
-    stamp(out, BROOCH_GUMP, CLASP[0] + 1, CLASP[1] + 2, outline=True)
+    shoulders(out, female)
+    stamp(out, BROOCH_DOLL, CLASP[0], CLASP[1] + 1, outline=True)
     return out
 
 
 def brooch_gump(female):
     out = np.zeros_like(np.array(A.uo.gump((60000 if female else 50000) + CAPE_ANIM)))
-    stamp(out, BROOCH_GUMP, CLASP[0] + 1, CLASP[1] + 2, outline=True)
+    stamp(out, BROOCH_DOLL, CLASP[0], CLASP[1] + 1, outline=True)
     return out
 
 
-CLASP = (92, 91)                                 # where the two edges meet, on the paperdoll
-STRAPS = (((68, 91), (72, 87), (78, 84), (84, 86), CLASP),
-          ((114, 91), (110, 87), (104, 84), (99, 86), CLASP))
-WIDTHS = (3.5, 8.0, 10.0, 9.0, 6.0)              # thin where the cloth ends on the arm
+CLASP = (92, 89)                                 # where the two edges meet, on the paperdoll
+# each side: the cloth lying on the shoulder, from the neck over the top of the arm and back to the clasp
+SHOULDERS = (
+    [(86, 80), (78, 81), (70, 83), (65, 87), (62, 93), (60, 101), (62, 107), (67, 106), (71, 103), (74, 100),
+     (78, 96), (84, 92), (92, 89)],
+    [(98, 80), (106, 81), (113, 83), (118, 86), (121, 92), (122, 101), (121, 110), (116, 109), (111, 107),
+     (108, 101), (103, 95), (98, 91), (92, 89)])
+# and what falls from the shoulder behind the arm down to the sides of the original cape
+DRAPES = (
+    [(68, 86), (62, 95), (59, 108), (60, 122), (63, 130), (74, 126), (76, 100)],
+    [(115, 86), (122, 95), (124, 108), (124, 122), (122, 130), (110, 126), (108, 100)])
+FOLDS = (                                        # creases that run from the clasp to the outer hem
+    [((88, 88), (74, 89)), ((74, 89), (64, 99))], [((85, 91), (73, 97)), ((73, 97), (68, 104))],
+    [((96, 88), (110, 89)), ((110, 89), (119, 99))], [((99, 91), (110, 98)), ((110, 98), (116, 107))])
 
 
-def strap(shape, points, widths):
-    """Distance-based band along a line, its width given at each point. -> mask, position across (-1 .. 1)."""
+def polygon(shape, points):
+    """The pixels whose middle is inside the polygon."""
     yy, xx = np.mgrid[:shape[0], :shape[1]]
-    best, side = np.full(shape, np.inf), np.zeros(shape)
-    for n, (a, b) in enumerate(zip(points, points[1:])):
-        a, b = np.array(a, float), np.array(b, float)
-        ab = b - a
-        t = np.clip(((xx - a[0]) * ab[0] + (yy - a[1]) * ab[1]) / (ab @ ab), 0, 1)
-        dx, dy = xx - a[0] - t * ab[0], yy - a[1] - t * ab[1]
-        half = (widths[n] + (widths[n + 1] - widths[n]) * t) / 2
-        d = np.hypot(dx, dy) / np.maximum(half, 1)
-        closer = d < best
-        best = np.where(closer, d, best)
-        side = np.where(closer, dy / np.maximum(half, 1), side)
-    return best <= 1, side
+    px, py = xx + .5, yy + .5
+    inside = np.zeros(shape, bool)
+    for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1]):
+        if y0 != y1:
+            crosses = (py >= min(y0, y1)) & (py < max(y0, y1))
+            inside ^= crosses & (px < x0 + (py - y0) * (x1 - x0) / (y1 - y0))
+    return inside
 
 
-def straps(out, female):
-    """The cloth that comes over each shoulder to the clasp, kept on the body's own outline."""
-    body = prendas.grow(np.array(A.uo.gump(13 if female else 12))[..., 3] > 0, 1)
-    yy, xx = np.mgrid[:out.shape[0], :out.shape[1]]
-    for points in STRAPS:
-        band, side = strap(out.shape[:2], points, WIDTHS)
-        band &= body
-        value = .42 - .17 * side + .07 * np.sin(side * 5.0) + weave(xx, yy, 5, .05)
-        value = np.where(np.abs(side) > .74, value * .5, value)
-        cloth_pixels(out, band, value)
+def distance(shape, a, b):
+    yy, xx = np.mgrid[:shape[0], :shape[1]]
+    ab = np.subtract(b, a).astype(float)
+    t = np.clip(((xx - a[0]) * ab[0] + (yy - a[1]) * ab[1]) / (ab @ ab), 0, 1)
+    return np.hypot(xx - a[0] - t * ab[0], yy - a[1] - t * ab[1])
+
+
+def shoulders(out, female):
+    """The cloth over both shoulders, on the body's own outline, running into the fall of the cape."""
+    body = np.array(A.uo.gump(13 if female else 12))[..., 3] > 0
+    yy, xx = np.mgrid[:body.shape[0], :body.shape[1]]
+    shape = body.shape
+
+    for points, side in zip(DRAPES, (-1, 1)):                # behind: only where the body is not
+        drape = polygon(shape, points) & ~body & (out[..., 3] == 0)
+        value = .27 + .09 * np.sin(xx * .55 + yy * .06) + grain(xx, yy)
+        cloth_pixels(out, drape, value)
+
+    for points in SHOULDERS:
+        cover = polygon(shape, points) & prendas.grow(body, 1)
+        # light along the ridge of the shoulder, shade towards the hem and the neck
+        ridge = np.minimum(distance(shape, points[1], points[2]), distance(shape, points[2], points[3]))
+        value = .58 - .022 * ridge - .10 * np.clip((np.abs(xx - CLASP[0]) - 22) / 9, 0, 1)
+        for crease in FOLDS:
+            near = np.minimum(*[distance(shape, *part) for part in crease])
+            value = value - .15 * np.clip(1.6 - near, 0, 1) + .07 * np.clip(1.6 - np.abs(near - 2.2), 0, 1)
+        value = value + grain(xx, yy)
+        inner = cover & ~prendas.grow(~cover, 1)
+        rim = cover & ~inner
+        value = np.where(cover & prendas.grow(~cover, 3) & inner, value + .06, value)      # the sewn hem
+        value = np.where(rim, value * .45, value)
+        cloth_pixels(out, cover, value)
+
 
 
 def paperdoll(piece, female):
@@ -307,7 +351,7 @@ def ground(piece):
     value = part[..., 0] / 255 * .9 + weave(xx, yy, 4, .06)
     out = np.zeros_like(part)
     cloth_pixels(out, solid, value)
-    stamp(out, BROOCH_GUMP, part.shape[1] * .36, part.shape[0] * .45, outline=True)
+    stamp(out, BROOCH_DOLL, part.shape[1] * .36, part.shape[0] * .45, outline=True)
     width = max(out.shape[1], 44)
     left = (width - out.shape[1]) // 2
     return np.pad(out, ((0, 0), (left, width - out.shape[1] - left), (0, 0)))
