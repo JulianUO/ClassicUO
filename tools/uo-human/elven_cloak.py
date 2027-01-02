@@ -232,9 +232,17 @@ def cape_gump(female):
     yy, xx = np.mgrid[:solid.shape[0], :solid.shape[1]]
     edge = solid & (grey >= 28)                              # the turned outer side, lit in the original
     inside = solid & ~edge
-    folds = .34 + .13 * np.sin(xx * .50 + yy * .055) + .07 * np.sin(xx * .21 - yy * .02) \
-        - .16 * np.clip((115 - yy) / 40, 0, 1)               # the same cloth inside, in shade
-    value = np.where(edge, np.clip((grey - 20) / 120, 0, 1) * .85 + .08, folds)
+    folds = .17 + .06 * np.sin(xx * .50 + yy * .055) + .03 * np.sin(xx * .21 - yy * .02) \
+        - .05 * np.clip((115 - yy) / 40, 0, 1)               # the inside stays in shade, never black
+    lit = np.clip((grey - 20) / 120, 0, 1) * .85 + .08
+    turned = edge.astype(float)                              # no hard line between inside and outside
+    for _ in range(5):
+        turned = sum(np.roll(turned, shift, axis) for shift, axis in ((1, 0), (-1, 0), (1, 1), (-1, 1))) / 4
+    weight = np.clip(np.where(edge, .35 + turned, turned * .8), 0, 1)
+    value = folds + (lit - folds) * weight
+    body = np.array(A.uo.gump(13 if female else 12))[..., 3] > 0
+    for reach in (2, 5):                                     # the wearer's shadow on the cloth
+        value = np.where(prendas.grow(body, reach), value - .035, value)
     value = value + grain(xx, yy)
     cloth_pixels(out, solid, value)
     for x in range(solid.shape[1]):
@@ -258,17 +266,15 @@ def brooch_gump(female):
 CLASP = (92, 89)                                 # where the two edges meet, on the paperdoll
 # each side: the cloth lying on the shoulder, from the neck over the top of the arm and back to the clasp
 SHOULDERS = (
-    [(86, 80), (78, 81), (70, 83), (65, 87), (62, 93), (60, 101), (62, 107), (67, 106), (71, 103), (74, 100),
-     (78, 96), (84, 92), (92, 89)],
-    [(98, 80), (106, 81), (113, 83), (118, 86), (121, 92), (122, 101), (121, 110), (116, 109), (111, 107),
-     (108, 101), (103, 95), (98, 91), (92, 89)])
+    [(86, 80), (78, 81), (71, 83), (67, 86), (66, 92), (70, 93), (75, 91), (81, 89), (87, 89), (92, 89)],
+    [(98, 80), (106, 81), (112, 83), (116, 86), (118, 92), (114, 93), (109, 91), (103, 89), (97, 89), (92, 89)])
 # and what falls from the shoulder behind the arm down to the sides of the original cape
 DRAPES = (
-    [(68, 86), (62, 95), (59, 108), (60, 122), (63, 130), (74, 126), (76, 100)],
-    [(115, 86), (122, 95), (124, 108), (124, 122), (122, 130), (110, 126), (108, 100)])
-FOLDS = (                                        # creases that run from the clasp to the outer hem
-    [((88, 88), (74, 89)), ((74, 89), (64, 99))], [((85, 91), (73, 97)), ((73, 97), (68, 104))],
-    [((96, 88), (110, 89)), ((110, 89), (119, 99))], [((99, 91), (110, 98)), ((110, 98), (116, 107))])
+    [(69, 86), (65, 93), (63, 104), (62, 122), (63, 130), (74, 126), (76, 100)],
+    [(115, 86), (119, 94), (121, 106), (123, 122), (122, 130), (110, 126), (108, 100)])
+FOLDS = (                                        # one crease from the clasp to the outer hem
+    [((88, 87), (77, 86)), ((77, 86), (68, 90))],
+    [((96, 87), (107, 86)), ((107, 86), (116, 90))])
 
 
 def polygon(shape, points):
@@ -298,21 +304,21 @@ def shoulders(out, female):
 
     for points, side in zip(DRAPES, (-1, 1)):                # behind: only where the body is not
         drape = polygon(shape, points) & ~body & (out[..., 3] == 0)
-        value = .27 + .09 * np.sin(xx * .55 + yy * .06) + grain(xx, yy)
+        value = .21 + .07 * np.sin(xx * .55 + yy * .06) + grain(xx, yy)
         cloth_pixels(out, drape, value)
 
     for points in SHOULDERS:
         cover = polygon(shape, points) & prendas.grow(body, 1)
         # light along the ridge of the shoulder, shade towards the hem and the neck
         ridge = np.minimum(distance(shape, points[1], points[2]), distance(shape, points[2], points[3]))
-        value = .58 - .022 * ridge - .10 * np.clip((np.abs(xx - CLASP[0]) - 22) / 9, 0, 1)
+        value = .48 - .028 * ridge - .08 * np.clip((np.abs(xx - CLASP[0]) - 20) / 7, 0, 1)
         for crease in FOLDS:
             near = np.minimum(*[distance(shape, *part) for part in crease])
             value = value - .15 * np.clip(1.6 - near, 0, 1) + .07 * np.clip(1.6 - np.abs(near - 2.2), 0, 1)
         value = value + grain(xx, yy)
         inner = cover & ~prendas.grow(~cover, 1)
         rim = cover & ~inner
-        value = np.where(cover & prendas.grow(~cover, 3) & inner, value + .06, value)      # the sewn hem
+        value = np.where(cover & prendas.grow(~cover, 2) & inner, value + .04, value)      # the sewn hem
         value = np.where(rim, value * .45, value)
         cloth_pixels(out, cover, value)
 
