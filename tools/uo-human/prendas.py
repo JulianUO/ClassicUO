@@ -6,6 +6,7 @@ file narrows the robe, maps its greys onto the set's dyes and paints the sash, t
 fringe."""
 import numpy as np
 
+import armor as A
 from nomad import BRASS, INDIGO, IVORY, LINING, MATERIALS, OCHRE
 
 ROBE_ITEM_ANIM, CAPE_ITEM_ANIM = 469, 468
@@ -119,8 +120,7 @@ def robe_frame(cloth, marks, hands, facing):
 def cape_frame(cloth, marks, facing, action):
     """cloth: the original cape's frame on the canvas (RGBA). action: its name in base.json.
 
-    The inside is burgundy. We look at it when the character faces us and the cape hangs behind (or lies under
-    them, falling backwards); running, riding and fallen forwards we look at the outside from above."""
+    The inside is burgundy and only the inside: anim_inside says which pixels of the frame are it."""
     solid = cloth[..., 3] > 0
     out = np.zeros_like(cloth)
     if not solid.any():
@@ -132,13 +132,8 @@ def cape_frame(cloth, marks, facing, action):
     value = np.clip((cloth[..., 0].astype(float) - 30) / 185, 0, 1)
     gold = solid & (np.abs(cloth[..., 0].astype(int) - cloth[..., 2]) > 24)
     paint(out, solid, INDIGO, value)
-    flying = action.startswith("Run") or action.startswith("OnmountRide")
-    inner = np.zeros(solid.shape, bool)
-    if facing in (0, 1) and not flying and action != "Die2":
-        inner = solid.copy()
-    elif action == "Die1" and facing == 2:                 # half of it turned over: the shadowed part
-        inner = solid & (cloth[..., 0] < 62)
-    paint(out, inner, LINING, value, .12)
+    inner = anim_inside(solid, cloth[..., 0], neck, facing, action)
+    paint(out, inner, LINING, value * .45 + .14)          # dim, so it sits behind the body
     gap, lane, length = far_edge(solid, neck, along)
     long = solid & (length > 18)
     hem = long & (gap < 6.6)
@@ -146,10 +141,6 @@ def cape_frame(cloth, marks, facing, action):
     paint(out, hem & (gap >= 2.4) & (gap < 4.4) & (lane % 4 < 2), LINING, value, .12)
     paint(out, hem & (gap >= 5.2), IVORY, value)
     paint(out, hem & (gap < 1.2), LINING, value, .1)
-    if flying and facing in (0, 1, 2):                     # a sliver of lining under the flying edge
-        under = solid.copy()
-        under[:-1] &= ~solid[1:]
-        paint(out, under, LINING, value, .16)
     paint(out, gold, BRASS, value, .1)
 
     fall = along * .35 + np.array([0.0, .65])
@@ -165,6 +156,69 @@ def cape_frame(cloth, marks, facing, action):
             if 0 <= px < w and 0 <= py < h and not solid[py, px]:
                 out[py, px] = [*colour * (1 - .08 * step), 255]
     return out
+
+
+# ---- which side of the cape we see ----------------------------------------------------
+CAPELET_ROWS = 11              # the top of the cape goes over the shoulders: always its outside
+
+
+def anim_inside(solid, grey, neck, facing, action):
+    """The pixels of an original cape frame that are the inside of the cloth.
+
+    We only see it from the front, with the cape hanging (or lying under someone fallen backwards): running,
+    riding and fallen forwards, and from the side and the back, everything seen is the outside. Facing us,
+    the inside is all but the turned outer edges. At three quarters the near half of the cape shows its
+    outside, from the lit fold of the original outwards, and the inside lies between that fold and the body."""
+    inner = np.zeros(solid.shape, bool)
+    flying = action.startswith("Run") or action.startswith("OnmountRide")
+    if action == "Die1" and facing == 2:                   # half of it turned over: the shadowed part
+        return solid & (grey < 62)
+    if facing not in (0, 1) or flying or action == "Die2":
+        return inner
+    rows = np.nonzero(solid.any(1))[0]
+    low = rows[0] + (CAPELET_ROWS - (2 if facing == 0 else 0))
+    xs_all = np.nonzero(solid)[1]
+    away = 1 if xs_all.mean() + .5 >= neck[0] else -1
+    for y in rows[rows >= low] if action != "Die1" else rows:
+        xs = np.nonzero(solid[y])[0]
+        if facing == 0:                                    # two pixels of turned edge on each side
+            left, right = xs[xs + .5 < neck[0]], xs[xs + .5 >= neck[0]]
+            inner[y, left[2:]] = True
+            inner[y, right[:-2]] = True
+            continue
+        inner[y, xs] = True
+        lit = grey[y, xs]
+        if action != "Die1" and lit.max() >= 80:
+            peaks = xs[lit >= lit.max() - 8]
+            fold = peaks.max() if away > 0 else peaks.min()
+            inner[y, xs[(xs - fold) * away >= 0]] = False
+        elif action == "Die1":
+            inner[y, xs[-2:] if away > 0 else xs[:2]] = False
+    return inner
+
+
+def gump_outside(solid, grey):
+    """The pixels of the original paperdoll cape that are the outside: the shoulder tabs, and on each side the
+    lit fold that turns outwards together with everything beyond it. The rest is the inside."""
+    outside = np.zeros(solid.shape, bool)
+    for group in A.groups_of(solid):
+        xs_, ys_ = group[:, 0], group[:, 1]
+        if ys_.max() < 100:
+            outside[ys_, xs_] = True
+            continue
+        side = -1 if xs_.mean() < 75 else 1 if xs_.mean() > 102 else 0
+        if not side:
+            continue                                       # between the legs
+        for y in np.unique(ys_):
+            xs = np.sort(xs_[ys_ == y])[::-side]            # from the outer edge inwards
+            lit = grey[y, xs]
+            if lit.max() < 41:
+                continue
+            end = int(np.argmax(lit))
+            while end < len(xs) and lit[end] >= 41:
+                end += 1
+            outside[y, xs[:end]] = True
+    return outside
 
 
 # ---- paperdoll pictures -------------------------------------------------------------
@@ -219,13 +273,14 @@ def cape_gump(original):
     grey = original[..., 0].astype(float)
     out = np.zeros_like(original)
     yy, xx = np.mgrid[:solid.shape[0], :solid.shape[1]]
-    edge = solid & (grey >= 28)                              # the turned outer side, lit in the original
+    edge = gump_outside(solid, grey)                         # the turned outer side
     inside = solid & ~edge
-    folds = .36 + .17 * np.sin(xx * .50 + yy * .055) + .09 * np.sin(xx * .21 - yy * .02) \
-        - .20 * np.clip((115 - yy) / 40, 0, 1)
-    paint(out, inside, LINING, folds, .16)
+    # dim, never black: the original's own folds, and darker still towards the middle, behind the body
+    near = np.clip(np.abs(xx - GUMP_CENTRE) / 34, 0, 1)
+    folds = .19 + np.clip((grey - 16) / 70, 0, .36) * (.35 + .65 * near)
+    paint(out, inside, LINING, folds)
     paint(out, edge, INDIGO, np.clip((grey - 22) / 105, 0, 1))
-    value = np.where(edge, np.clip((grey - 22) / 105, 0, 1), folds + .12)
+    value = np.where(edge, np.clip((grey - 22) / 105, 0, 1), folds)
 
     for x in range(solid.shape[1]):
         rows = np.nonzero(solid[:, x])[0]
