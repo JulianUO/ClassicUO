@@ -45,12 +45,23 @@ el brillo de la punta nueva con el de la original.
 
 ## Armaduras
 
-Quitina, Rohan y Mordor (`armor_build.py`). Solo las piezas distintivas tienen dibujo propio (`NEW`); las
-comunes son la prenda original con un tono propio (`HUES`). Julian las rechazó por ser adaptaciones pobres:
-se rehacen de a un set, como el nómade.
+Rohan y Mordor (`armor_build.py`). Solo las piezas distintivas tienen dibujo propio (`NEW`); las comunes son la
+prenda original con un tono propio (`HUES`). Julian las rechazó por ser adaptaciones pobres: se rehacen de a un
+set, como el nómade y la quitina.
 
     python3 armor.py --uo "C:\Games\Ascension UO" --base base.json --out muestra.png        # lámina
     python3 armor_build.py --uo "C:\Games\Ascension UO" --base base.json --out armaduras    # juego
+
+## Set de quitina
+
+    python3 chitin_build.py --uo "C:\Games\Ascension UO" --base base.json --out quitina
+
+Deja `uoa-custom/quitina` (anim 2048-2050 y 2063-2065; ítems 0x3403-0x3405 y 0x3412-0x3414; hue 2911) y
+`sphere/iQuitina.scp` (`.set_quitina`). `chitin.py` pinta sobre arte original: yelmo y brazales samurái (los
+cuernos y las hombreras en láminas ya son de escarabajo), peto, guantes y grebas de dragón, y la capa como dos
+élitros. El caparazón va en grises (teñible); púas, articulaciones e interior de la capa quedan fijos. Los
+dibujos femeninos del cliente para el yelmo y el dragón son otra armadura, así que el paperdoll de mujer usa
+los masculinos salvo en los brazales.
 
 ## Set nómade
 

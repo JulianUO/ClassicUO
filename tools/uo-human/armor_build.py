@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: BSD-2-Clause
-"""Builds the armor sets (the nomad one has its own build, nomad_build.py) of armor.py for <game folder>/uoa-custom, plus the server script.
+"""Builds the Rohan and Mordor sets of armor.py for <game folder>/uoa-custom, plus the server script.
+(The nomad and chitin sets were redone and have their own builds, nomad_build.py and chitin_build.py.)
 
     python3 armor_build.py --uo <game folder> --base base.json --out <folder>
 
-<folder>/uoa-custom/armaduras gets the ten new pieces (animation, paperdoll, ground art) and the hues;
+<folder>/uoa-custom/armaduras gets their new pieces (animation, paperdoll, ground art) and the hues;
 <folder>/sphere gets one script with the new items, the hued originals and a .set_<name> command per set.
 """
 import argparse
@@ -19,6 +20,7 @@ from base import pair_points
 from uofiles import DIRECTIONS, PEOPLE_ACTIONS, Frame
 
 FOLDER = "armaduras"
+REDONE = ("nomade", "quitina")                  # their numbers stay taken; these entries are no longer built
 FIRST_ANIM, FIRST_ITEM = 2048, 0x3403          # handed out in the project's list of numbers
 LAYER_HELM, LAYER_ARMS, LAYER_CLOAK = 6, 19, 20
 
@@ -260,19 +262,21 @@ def ground(poses, draw, donor, item):
 
 # ---- the server's script ------------------------------------------------------
 def sphere_script():
-    lines = ["// Armaduras quitina, nomade, Rohan y Mordor: generado por tools/uo-human/armor_build.py",
-             "// En el juego: .set_quitina  .set_rohan  .set_mordor  (o .add i_<pieza>)", ""]
+    lines = ["// Armaduras de Rohan y Mordor: generado por tools/uo-human/armor_build.py",
+             "// En el juego: .set_rohan  .set_mordor  (o .add i_<pieza>)", ""]
     for n, (kit, piece, _, _, _, layer, defname, name, props, hits) in enumerate(PIECES):
-        if kit == "nomade":
+        if kit in REDONE:
             continue
         lines += [f"[ITEMDEF 0{FIRST_ITEM + n:x}]", f"DEFNAME={defname}", f"NAME={name}", f"LAYER={layer}", *props,
                   "CATEGORY=Provisions - Armor", "SUBSECTION=Sets UOA", f"DESCRIPTION={name}", "",
                   "ON=@Create", f"HITPOINTS={hits}", ""]
     for kit, base, defname, name, hue, props, hits in HUED:
+        if kit == "quitina":                          # the old nomad garments stay defined for saved items
+            continue
         lines += [f"[ITEMDEF {defname}]", f"ID={base}", f"NAME={name}", *props, "CATEGORY=Provisions - Armor",
                   "SUBSECTION=Sets UOA", f"DESCRIPTION={name}", "", "ON=@Create", f"HITPOINTS={hits}",
                   f"COLOR=0{A.HUES[hue][0]:x}", ""]
-    for kit in ("quitina", "rohan", "mordor"):
+    for kit in ("rohan", "mordor"):
         lines.append(f"[FUNCTION set_{kit}]")
         for defname in [p[6] for p in PIECES if p[0] == kit] + [h[2] for h in HUED if h[0] == kit]:
             lines += [f"SERV.NEWITEM {defname}", "NEW.CONT=<SRC.FINDLAYER.21.UID>"]
@@ -300,7 +304,7 @@ def build(base, out, log=print):
     manifest = {"animations": [], "items": [], "gumps": [], "hues": hues}
     previews = {}
     for n, (kit, piece, draw, donor, item, *_rest) in enumerate(PIECES):
-        if kit == "nomade":                           # redesigned: nomad_build.py makes it now
+        if kit in REDONE:
             continue
         anim, new_item, slug = FIRST_ANIM + n, FIRST_ITEM + n, f"{kit}-{piece}"
         blocks, previews[slug] = animate(poses, draw, donor)
