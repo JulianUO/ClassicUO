@@ -161,7 +161,7 @@ def garment_frame(piece, base, pose, a, i, j, d):
     view = View(d, 1.0, ANCHOR)
     marks = prendas.sprite_marks(base, a, pose["name"], j, view)
     if piece == "capa":
-        img = prendas.cape_frame(on_canvas(originals[i]), marks, d)
+        img = prendas.cape_frame(on_canvas(originals[i]), marks, d, pose["name"])
     else:
         gloves = A.uo.block(GLOVES, a, d)
         tips = None
@@ -222,9 +222,12 @@ LIGHTNESS = np.array([.3, .59, .11])
 CLOTH = np.array([(0, 0, 0), *N.MATERIALS[N.INDIGO]["ramp"], (190, 205, 230)], float)
 SAFFRON = np.array([(0, 0, 0), (22, 15, 3), (54, 38, 6), (96, 70, 10), (140, 106, 16), (182, 142, 28),
                     (214, 178, 52), (238, 212, 98), (255, 244, 180)], float)
+SAND = np.array([(0, 0, 0), (30, 22, 14), (66, 50, 33), (106, 84, 56), (146, 120, 84), (180, 154, 112),
+                 (208, 185, 140), (230, 211, 168), (250, 240, 214)], float)
 LEVELS = np.array([1, *np.linspace(4, 28, len(CLOTH) - 2), 31])    # the grey (5 bits) of each cloth tone
-HUES = {"azul": (2906, CLOTH), "amarillo": (2907, SAFFRON)}
-DEFAULT_HUE = HUES["azul"][0]
+HUES = {"azul": (2906, CLOTH), "amarillo": (2907, SAFFRON), "arena": (2908, SAND)}
+# what each piece is created with: the set is blue and its robe sand
+DEFAULT_HUE = {row[0]: HUES["arena" if row[0] == "robe" else "azul"][0] for row in PIECES}
 
 
 def dyeable(img):
@@ -284,6 +287,8 @@ def folded(robe):
         mat = np.where((u > .45) & (u < .75), N.OCHRE, N.INDIGO)
         mat = np.where(((u > .39) & (u < .45)) | ((u > .75) & (u < .80)), N.IVORY, mat)
         mat = np.where((u > .54) & (u < .66) & (np.abs((v * 6) % 1 - .5) < np.abs(u - .6) * 5), N.INDIGO, mat)
+        if not robe and not layer:                   # the red inside shows along the bottom fold
+            mat = np.where(mat == N.INDIGO, N.LINING, mat)
         if robe and layer:
             mat = np.where(np.abs(v - .5) < .13, N.LINING, mat)
             mat = np.where(np.abs(v - .5) < .03, N.OCHRE, mat)
@@ -326,7 +331,7 @@ def sphere_script():
     for piece, _, item, _, layer, defname, name, props, hits in PIECES:
         lines += [f"[ITEMDEF 0{item:x}]", f"DEFNAME={defname}", f"NAME={name}", f"LAYER={layer}", *CLOTHES, *props,
                   "CATEGORY=Provisions - Armor", "SUBSECTION=Sets UOA", f"DESCRIPTION={name}", "",
-                  "ON=@Create", f"HITPOINTS={hits}", f"COLOR=0{DEFAULT_HUE:x}", ""]
+                  "ON=@Create", f"HITPOINTS={hits}", f"COLOR=0{DEFAULT_HUE[piece]:x}", ""]
     for function, hue in (("set_nomade", None), ("set_nomade_amarillo", HUES["amarillo"][0])):
         lines.append(f"[FUNCTION {function}]")
         for row in PIECES:

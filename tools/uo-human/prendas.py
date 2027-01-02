@@ -100,7 +100,7 @@ def robe_frame(cloth, marks, hands, facing):
     gap, lane, length = far_edge(solid, middle, down)
     hem = solid & (t > 6) & (length > 9) & (gap < 4.6)
     paint(out, hem, OCHRE, value, .06)
-    paint(out, hem & (gap >= 1.6) & (gap < 3.4) & (lane % 4 < 2), INDIGO, value, -.1)
+    paint(out, hem & (gap >= 1.6) & (gap < 3.4) & (lane % 4 < 2), LINING, value, .14)
     paint(out, solid & (t > 6) & (length > 9) & (gap >= 4.6) & (gap < 5.6), IVORY, value)
 
     sash = belt | (solid & (np.abs(t) < 1.6))
@@ -116,8 +116,11 @@ def robe_frame(cloth, marks, hands, facing):
     return out
 
 
-def cape_frame(cloth, marks, facing):
-    """cloth: the original cape's frame on the canvas (RGBA)."""
+def cape_frame(cloth, marks, facing, action):
+    """cloth: the original cape's frame on the canvas (RGBA). action: its name in base.json.
+
+    The inside is red. We look at it when the character faces us and the cape hangs behind (or lies under
+    them, falling backwards); running, riding and fallen forwards we look at the outside from above."""
     solid = cloth[..., 3] > 0
     out = np.zeros_like(cloth)
     if not solid.any():
@@ -129,16 +132,24 @@ def cape_frame(cloth, marks, facing):
     value = np.clip((cloth[..., 0].astype(float) - 30) / 185, 0, 1)
     gold = solid & (np.abs(cloth[..., 0].astype(int) - cloth[..., 2]) > 24)
     paint(out, solid, INDIGO, value)
-    if facing in (0, 1):                                   # the inside of the cape looks at us
-        inner = solid & ~grow(~solid, 2)
-        paint(out, inner, LINING, value, -.05)
+    flying = action.startswith("Run") or action.startswith("OnmountRide")
+    inner = np.zeros(solid.shape, bool)
+    if facing in (0, 1) and not flying and action != "Die2":
+        inner = solid.copy()
+    elif action == "Die1" and facing == 2:                 # half of it turned over: the shadowed part
+        inner = solid & (cloth[..., 0] < 62)
+    paint(out, inner, LINING, value, .16)
     gap, lane, length = far_edge(solid, neck, along)
     long = solid & (length > 18)
     hem = long & (gap < 6.6)
     paint(out, hem, OCHRE, value, .05)
-    paint(out, hem & (gap >= 2.4) & (gap < 4.4) & (lane % 4 < 2), INDIGO, value, -.08)
+    paint(out, hem & (gap >= 2.4) & (gap < 4.4) & (lane % 4 < 2), LINING, value, .12)
     paint(out, hem & (gap >= 5.2), IVORY, value)
     paint(out, hem & (gap < 1.2), LINING, value, .1)
+    if flying and facing in (0, 1, 2):                     # a sliver of lining under the flying edge
+        under = solid.copy()
+        under[:-1] &= ~solid[1:]
+        paint(out, under, LINING, value, .16)
     paint(out, gold, BRASS, value, .1)
 
     fall = along * .35 + np.array([0.0, .65])
@@ -148,7 +159,7 @@ def cape_frame(cloth, marks, facing):
         k = lane[y, x]
         if k % 2:
             continue
-        colour = dye((OCHRE, IVORY, INDIGO, OCHRE)[(k // 2) % 4], .6)
+        colour = dye((OCHRE, IVORY, LINING, OCHRE)[(k // 2) % 4], .6)
         for step in range(1, 5 if k % 4 else 4):
             px, py = int(x + .5 + fall[0] * step), int(y + .5 + fall[1] * step)
             if 0 <= px < w and 0 <= py < h and not solid[py, px]:
@@ -173,7 +184,7 @@ def robe_gump(original):
         column = solid[:, x] & (gap >= 0)
         paint(out[:, x], column & (gap >= 2) & (gap < 12), OCHRE, value[:, x], .04)
         diamond = np.abs(gap - 7) + np.abs((x % 10) - 5) * 1.0
-        paint(out[:, x], column & (gap >= 2) & (gap < 12) & (diamond <= 4), INDIGO, value[:, x], -.12)
+        paint(out[:, x], column & (gap >= 2) & (gap < 12) & (diamond <= 4), LINING, value[:, x], .1)
         paint(out[:, x], column & (gap >= 13) & (gap < 15), IVORY, value[:, x])
 
     for x in range(79, 107):                                 # trim round the neck opening
@@ -212,8 +223,7 @@ def cape_gump(original):
     inside = solid & ~edge
     folds = .36 + .17 * np.sin(xx * .50 + yy * .055) + .09 * np.sin(xx * .21 - yy * .02) \
         - .20 * np.clip((115 - yy) / 40, 0, 1)
-    paint(out, inside, LINING, folds)
-    paint(out, inside & grow(~solid, 2), INDIGO, folds, -.12)
+    paint(out, inside, LINING, folds, .16)
     paint(out, edge, INDIGO, np.clip((grey - 22) / 105, 0, 1))
     value = np.where(edge, np.clip((grey - 22) / 105, 0, 1), folds + .12)
 
@@ -227,11 +237,11 @@ def cape_gump(original):
         paint(out[:, x], column & (gap < 15), OCHRE, value[:, x], .04)
         paint(out[:, x], column & (gap < 2), LINING, value[:, x], .1)
         diamond = np.abs(gap - 7) * .8 + np.abs((x % 10) - 5)
-        paint(out[:, x], column & (gap >= 3) & (gap < 12) & (diamond <= 4), INDIGO, value[:, x], -.1)
+        paint(out[:, x], column & (gap >= 3) & (gap < 12) & (diamond <= 4), LINING, value[:, x], .1)
         paint(out[:, x], column & ((gap == 13) | (gap == 14)), IVORY, value[:, x])
         paint(out[:, x], column & (gap >= 15) & (gap < 17), LINING, value[:, x], .15)
         if x % 2 == 0:
-            colour = dye((OCHRE, IVORY, INDIGO, OCHRE)[(x // 2) % 4], .6)
+            colour = dye((OCHRE, IVORY, LINING, OCHRE)[(x // 2) % 4], .6)
             for step in range(1, 10 if x % 4 else 8):
                 y = bottom + step
                 if y < solid.shape[0] and not solid[y, x]:

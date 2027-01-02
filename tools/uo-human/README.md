@@ -65,8 +65,11 @@ Deja `uoa-custom/nomade` (anim 2051, 2052, 2058-2060; ítems 0x3406, 0x3407, 0x3
   flecos. Dos intentos dibujados desde cero (recorte del cuerpo y tela simulada) fueron rechazados: para
   ropa que cae, partir del original.
 - Teñible como la GM Robe: la tela se guarda en grises y el ítem lleva el flag partial hue (manifest `flags`);
-  dorado, marfil, turquesa, faja y forro quedan en color. Tonos propios 2906 (azul, el de creación) y 2907
-  (amarillo, `.set_nomade_amarillo`); las tinas usan los tonos comunes del juego.
+  dorado, marfil, turquesa y los rojos (faja, forro, rombos de la guarda) quedan en color. Tonos propios:
+  2906 azul y 2908 arena (la robe se crea arena y el resto azul), 2907 amarillo (`.set_nomade_amarillo`); las
+  tinas usan los tonos comunes del juego.
+- El interior de la capa es rojo donde se ve: mirando al frente con la capa colgando y al caer de espaldas.
+  Corriendo, montado en marcha o caído de frente se ve el exterior (`prendas.cape_frame`).
 
 ## Entregar al juego
 
