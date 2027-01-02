@@ -588,13 +588,6 @@ HORSE = ["..........w....",
          "..ww......ww...",
          "..w........w...",
          ".ww.......ww..."]
-EYE = ["....ooooo....",
-       "..ooyykyyoo..",
-       ".oyyyykyyyyo.",
-       "oyyyyykyyyyyo",
-       ".oyyyykyyyyo.",
-       "..ooyykyyoo..",
-       "....ooooo...."]
 
 
 def chitin_cape(d):
@@ -675,15 +668,13 @@ def rohan_cape(d):
 
 
 def mordor_cape(d):
-    """A torn dark-red cape with the Eye."""
+    """A torn dark-red cape."""
     cloak = mold(468, d)
     if cloak is None or not cloak.img.size:
         return cloak
     m, u, v = cape_uv(cloak)
-    shade = shade_of(468, cloak)
     img = recolor(468, cloak, "red", 1.1).img
-    out = emblem(Frame(img, cloak.cx, cloak.cy), d, EYE,
-                 {"o": (150, 52, 8), "y": (220, 150, 36), "k": (14, 6, 4)}, shade, at=.34)
+    out = Frame(img, cloak.cx, cloak.cy)
     tooth = 1 - np.abs(2 * ((u * 4.3 + .15) % 1) - 1)            # 0..1 triangle wave
     keep = v <= .66 + .34 * tooth ** 1.4
     for hu, hv, r in ((.24, .62, .05), (.72, .52, .04), (.56, .70, .035)):

@@ -119,7 +119,7 @@ def robe_frame(cloth, marks, hands, facing):
 def cape_frame(cloth, marks, facing, action):
     """cloth: the original cape's frame on the canvas (RGBA). action: its name in base.json.
 
-    The inside is red. We look at it when the character faces us and the cape hangs behind (or lies under
+    The inside is burgundy. We look at it when the character faces us and the cape hangs behind (or lies under
     them, falling backwards); running, riding and fallen forwards we look at the outside from above."""
     solid = cloth[..., 3] > 0
     out = np.zeros_like(cloth)
@@ -138,7 +138,7 @@ def cape_frame(cloth, marks, facing, action):
         inner = solid.copy()
     elif action == "Die1" and facing == 2:                 # half of it turned over: the shadowed part
         inner = solid & (cloth[..., 0] < 62)
-    paint(out, inner, LINING, value, .16)
+    paint(out, inner, LINING, value, .12)
     gap, lane, length = far_edge(solid, neck, along)
     long = solid & (length > 18)
     hem = long & (gap < 6.6)
