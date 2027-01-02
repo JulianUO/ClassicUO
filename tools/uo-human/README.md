@@ -45,25 +45,25 @@ el brillo de la punta nueva con el de la original.
 
 ## Armaduras
 
-Quitina, nómade, Rohan y Mordor. Solo las piezas distintivas tienen dibujo propio (`NEW`: yelmos y turbante,
-capas, hombreras). Las comunes son la prenda original con un tono propio (`HUES`), sin animación ni ítem nuevos.
+Quitina, Rohan y Mordor (`armor_build.py`). Solo las piezas distintivas tienen dibujo propio (`NEW`); las
+comunes son la prenda original con un tono propio (`HUES`). Julian las rechazó por ser adaptaciones pobres:
+se rehacen de a un set, como el nómade.
 
     python3 armor.py --uo "C:\Games\Ascension UO" --base base.json --out muestra.png        # lámina
     python3 armor_build.py --uo "C:\Games\Ascension UO" --base base.json --out armaduras    # juego
 
-`armor_build.py` deja en `uoa-custom/armaduras` las 10 piezas nuevas (anim 2048-2057, las 35 acciones, gumps
-de hombre y mujer, ítems 0x3403-0x340C) y los tonos 2900-2905, y en `sphere/iArmadurasSets.scp` los ítems,
-las comunes teñidas y `.set_quitina`, `.set_nomade`, `.set_rohan`, `.set_mordor`. Cómo se arma cada pieza:
-`armor.py` repinta la prenda original y le suma partes chicas ancladas en 3D a la pose de cada cuadro; los
-hombros se resuelven en 3D contra el arte de los brazos (`solve_shoulders`).
+## Set nómade
 
-## Nómade modelado de cero (muestra)
+    python3 nomad_build.py --uo "C:\Games\Ascension UO" --base base.json --out nomade
 
-    python3 nomad.py --uo "C:\Games\Ascension UO" --out nomade.png
+Deja `uoa-custom/nomade` (anim 2051, 2052, 2058-2060; ítems 0x3406, 0x3407, 0x340D-0x340F) y
+`sphere/iNomade.scp` (`.set_nomade`).
 
-Turbante (layer 6), máscara (18), cuello (10) y capa con flecos (20) como mallas 3D propias, sin partir de una
-prenda original; la tela cae por simulación. `cloth.py` tiene las mallas, la simulación y el pintado a pixel.
-Por ahora solo parado: falta animarlo, después de la aprobación.
+- Turbante (layer 6), máscara (18, la de aros) y cuello (10) son mallas 3D propias (`nomad.py`, `cloth.py`).
+- Robe (22) y capa (20) toman la silueta, los pliegues y el movimiento de la robe (anim 469) y la capa (468)
+  originales: `prendas.py` angosta la robe, pasa sus grises a los tintes del set y pinta faja, guarda y
+  flecos. Dos intentos dibujados desde cero (recorte del cuerpo y tela simulada) fueron rechazados: para
+  ropa que cae, partir del original.
 
 ## Entregar al juego
 

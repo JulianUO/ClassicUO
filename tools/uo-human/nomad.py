@@ -1,16 +1,10 @@
 # SPDX-License-Identifier: BSD-2-Clause
-"""The nomad set, modelled from scratch: wrapped turban, fringed cape, face mask, neck wrap.
-
-    python3 nomad.py --uo <game folder> --out sample.png
-"""
-import argparse
-
+"""The nomad set's own pieces, modelled from scratch: wrapped turban, face mask, neck wrap."""
 import numpy as np
-from PIL import Image, ImageDraw
 
 import armor as A
-from cloth import Capsule, Mesh, View, cropped, drape, paint, unit
-from uofiles import Frame
+from base import pair_points
+from cloth import Capsule, Mesh, drape, unit
 
 # ---- the standing body, in body units -------------------------------------------
 HEAD = np.array([-.5, 58.9, .4])
@@ -31,12 +25,9 @@ def body_capsules():
     return parts
 
 
-def dummy(skirt=False):
-    """The body as a mesh, only to hide what is behind it. skirt fills the space between the legs."""
+def dummy():
+    """The body as a mesh, only to hide what is behind it."""
     m = Mesh()
-    if skirt:
-        path = np.array([[-.5, y, 0] for y in np.linspace(28, 6, 6)])
-        m.tube(path, np.linspace(5.5, 5.0, 6), 0, sides=12)
     m.ellipsoid(HEAD, HEAD_R, 0, 11, 16)
     for c in body_capsules():
         d = c.b - c.a
@@ -252,189 +243,17 @@ def mask():
 
 
 # ---- cape -------------------------------------------------------------------------
-def cape(spread=False):
-    """spread: the paperdoll draws it opened out behind the body, as the original cloaks are."""
-    rows, cols = 40, 49
-    u, v = np.meshgrid(np.linspace(-1, 1, cols), np.linspace(0, 1, rows))
-    # where it hangs from: round the back of the neck and forward over both shoulders
-    line = np.array([[-8.6, 50.6, 3.4], [-10.0, 52.0, .2], [-7.0, 52.8, -3.3], [-3.0, 53.2, -4.6], [-.5, 53.0, -4.9],
-                     [2.0, 53.2, -4.6], [6.0, 52.8, -3.3], [9.0, 52.0, .2], [7.6, 50.6, 3.4]])
-    hold = resample(line, cols)
-    width = 36 + 40 * v ** .8                           # cut wider than it hangs, so it falls in folds
-    length = 43.0
-    flat = np.stack([u * width / 2, v * length], -1)
-    fall = np.stack([u * (12 + 7 * v), np.full(u.shape, 0.0),
-                     -5.5 - 5.0 * v + (2.2 * np.sin(u * np.pi * 4.5)) * np.minimum(v * 3, 1)], -1)
-    start = fall.copy()
-    start[..., 1] = hold[None, :, 1] - v * length
-    blend = np.clip(1 - v * 4, 0, 1)[..., None]
-    start = start * (1 - blend) + (hold[None] + start * [0, 1, 0] - hold[None] * [0, 1, 0]) * blend
-    start[0] = hold
-    pinned = np.zeros((rows, cols), bool)
-    pinned[0] = True
-    wind = np.zeros((rows, cols, 3))
-    if spread:
-        wind[..., 0] = .0085 * np.sign(u) * np.abs(u) ** .7 * np.clip(v * 1.5, 0, 1)
-    else:
-        wind[..., 2] = -.012 * v                        # a light breeze from the front
-    cloth = drape(start, flat, pinned, body_capsules(), steps=520, wind=wind)
-
-    m = Mesh()
-    band_ = (v > .80) & (v < .90)
-    step = ((np.floor(u * 22) + np.floor(v * 60)) % 2 == 0)
-    mat = np.where(band_, OCHRE, CAPECLOTH)
-    mat = np.where(((v > .775) & (v < .80)) | ((v > .90) & (v < .925)), IVORY, mat)
-    mat = np.where((v > .828) & (v < .872) & (np.abs((u * 11) % 2 - 1) < np.abs(v - .85) * 38), CAPECLOTH, mat)
-    mat = np.where((v > .945) & (v < .975), OCHRE, mat)
-    tone = np.where(band_ & step, -.05, 0) + np.where(v > .985, -.1, 0)
-    m.grid(cloth, mat, tone)
-    m.tube(cloth[0], .75, INDIGO, sides=8, tone=.04)            # the rolled collar it hangs from
-    m.tube(cloth[0] + [0, .45, 0], .3, OCHRE, sides=6)
-    hem = cloth[-1]
-    fringe(m, resample(hem, 40), 7.0, .42, [IVORY, OCHRE, CAPECLOTH, OCHRE], seed=23)
-    for end in (cloth[0, 0], cloth[0, -1]):                      # brass discs and tassels on the shoulders
-        m.ellipsoid(end + [0, 0, .6], np.array([1.4, 1.4, .8]), BRASS, 8, 12)
-        fringe(m, end + np.array([[-.5, -1.2, .6], [.1, -1.4, .8], [.6, -1.2, .6]]), 4.5, .3,
-               [OCHRE, INDIGO, OCHRE], seed=31, knot=False)
-    return m
-
-
-PIECES = {"turbante": (turban, 6), "mascara": (mask, 18), "cuello": (neck_wrap, 10), "capa": (cape, 20)}
-
-
-# ---- drawing ------------------------------------------------------------------------
+# The robe and the cape are not here: they follow the original ones (prendas.py).
 GUMP_SCALE, GUMP_ORIGIN = 2.62, (92.9, 221.0)
 
 
-def gump_picture(mesh, behind=False):
-    """On the paperdoll's canvas. The cloak is drawn behind the body by the client, so it needs no hiding."""
-    return paint(mesh, View(0, GUMP_SCALE, GUMP_ORIGIN, elevation=0.0), (260, 237), MATERIALS,
-                 occluder=None if behind else dummy(), grain=.04, outline=.68, levels=24)
-
-
-def sprite(mesh, d, body, skirt=False):
-    """On the animation, hidden by the body as the client's body art has it."""
-    size, anchor = (96, 104), (48, 84)
-    view = View(d, 1.0, anchor)
-    depth = np.full(size[::-1], -np.inf)
-    mask_ = np.zeros(size[::-1], bool)
-    x, y = anchor[0] + body.left, anchor[1] + body.top
-    mask_[y:y + body.img.shape[0], x:x + body.img.shape[1]] = body.img[..., 3] > 0
-    chest = view(np.array([[-.5, 45, 0]]))[0, 2]
-    depth[mask_] = chest
-    small = list(MATERIALS)
-    small[BRASS] = dict(small[BRASS], ramp=small[BRASS]["ramp"][1:] + [(236, 220, 172)])
-    img = paint(mesh, view, size, small, occluder=dummy(skirt), occluder_depth=depth, grain=.035,
-                outline=.6, levels=12)
-    return cropped(img, anchor)
-
-
-# ---- the sample sheet ---------------------------------------------------------------
-BG = (96, 86, 66)
-
-
-def put(canvas, img):
-    m = img[..., 3] > 0
-    canvas[m] = img[..., :3][m]
-
-
-def paperdoll(uo, gumps, wear, robe):
-    c = np.zeros((237, 260, 3), np.uint8)
-    c[:] = BG
-    if "capa" in wear:
-        put(c, gumps["capa"])
-    body = uo.gump(12)
-    put(c, A.skin(Frame(body, 0, -237)).img)
-    if robe is not None:
-        put(c, robe)
-    for name in ("cuello", "mascara", "turbante"):
-        if name in wear:
-            put(c, gumps[name])
-    return c[30:232, 36:150]
-
-
-def figure(uo, sprites, wear, d, robe):
-    c = np.zeros((88, 66, 3), np.uint8)
-    c[:] = BG
-    order = ["body", "robe", "cuello", "mascara", "capa", "turbante"]
-    if d == 0:                                   # the client's order facing the camera: cloak first
-        order = ["capa", "body", "robe", "cuello", "mascara", "turbante"]
-    for name in order:
-        if name == "body":
-            frame = A.skin(uo.block(400, 4, d)[0])
-        elif name == "robe":
-            frame = robe(d) if robe else None
-        else:
-            frame = sprites[name, d] if name in wear else None
-        if frame is not None:
-            A.blit(c, frame, 33, 74)
-    return c
-
-
-def sheet(uo, path):
-    A.uo, A.MODE, A.ACTION, A.INDEX = uo, "anim", 4, 0
-    gumps = {name: gump_picture(cape(spread=True) if name == "capa" else make(), behind=name == "capa")
-             for name, (make, _) in PIECES.items()}
-    sprites = {}
-    for name, (make, _) in PIECES.items():
-        mesh = make()
-        for d in range(5):
-            sprites[name, d] = sprite(mesh, d, uo.block(400, 4, d)[0], skirt=name == "capa" and d in (1, 2))
-
-    # a plain original robe, dyed sand, to show the pieces the way they would be worn
-    sand = [(20, 15, 10), (60, 46, 30), (108, 86, 56), (150, 126, 86), (186, 164, 120), (212, 194, 154)]
-
-    def dye(img):
-        out = img.copy()
-        m = img[..., 3] > 0
-        grey = img[..., :3].astype(float) @ [.3, .59, .11]
-        low, high = np.percentile(grey[m], [2, 98])
-        from cloth import ramp_colors
-        out[..., :3][m] = ramp_colors(sand, (grey[m] - low) / (high - low))
-        return out
-
-    robe_gump = dye(uo.gump(50469))
-
-    def robe(d):
-        f = uo.block(469, 4, d)[0]
-        return Frame(dye(f.img), f.cx, f.cy)
-
-    every = list(PIECES)
-    dolls = [("el set completo", every, True), ("turbante", ["turbante"], False), ("máscara", ["mascara"], False),
-             ("cuello", ["cuello"], False), ("capa", ["capa"], False), ("las cuatro, sin túnica", every, False)]
-    top = np.hstack([paperdoll(uo, gumps, wear, robe_gump if r else None) for _, wear, r in dolls])
-    top = Image.fromarray(top).resize((top.shape[1] * 3, top.shape[0] * 3), Image.NEAREST)
-    rows = [("puesto, con túnica", every, robe), ("sin túnica", every, None),
-            ("cuello y turbante solos", ["cuello", "turbante"], None)]
-    grids = []
-    for _, wear, r in rows:
-        grids.append(np.hstack([figure(uo, sprites, wear, d, r) for d in range(5)]))
-    low = np.vstack(grids)
-    low = Image.fromarray(low).resize((low.shape[1] * 5, low.shape[0] * 5), Image.NEAREST)
-    w = max(top.width, low.width)
-    out = Image.new("RGB", (w, 44 + top.height + 44 + low.height), BG)
-    draw = ImageDraw.Draw(out)
-    font = A.load_font(22)
-    for i, (label, _, _) in enumerate(dolls):
-        cell = top.width / len(dolls)
-        x = (w - top.width) / 2 + i * cell + (cell - draw.textlength(label, font=font)) / 2
-        draw.text((x, 10), label, fill=(245, 238, 220), font=font)
-    out.paste(top, ((w - top.width) // 2, 44))
-    y = 44 + top.height
-    draw.text((20, y + 10), "En el juego, parado, las 5 direcciones: con túnica, sin túnica, sin capa ni máscara",
-              fill=(245, 238, 220), font=font)
-    out.paste(low, ((w - low.width) // 2, y + 44))
-    out.save(path)
-    return gumps, sprites
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--uo", required=True, help="game folder (read only)")
-    parser.add_argument("--out", required=True)
-    args = parser.parse_args()
-    sheet(A.Files(args.uo), args.out)
-
-
-if __name__ == "__main__":
-    main()
+def stand_shoulders(base):
+    """The two shoulders standing, found on the original arm art."""
+    pose = base["actions"]["Stand"][0]
+    A.HEAD, A.CHEST = np.array(pose["head"]["xyz"][0]), np.array(pose["chest"]["xyz"][0])
+    views = {}
+    for d in range(5):
+        tips = A.shoulder_tips(d, A.standing(528, d))
+        if len(tips) == 2:
+            views[d] = [np.array(t[:2]) for t in tips]
+    return sorted(pair_points(views)[0], key=lambda p: p[0])
