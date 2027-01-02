@@ -68,6 +68,19 @@ Deja `uoa-custom/nomade` (anim 2051, 2052, 2058-2060; ítems 0x3406, 0x3407, 0x3
   dorado, marfil, turquesa, faja y forro quedan en color. Tonos propios 2906 (azul, el de creación) y 2907
   (amarillo, `.set_nomade_amarillo`); las tinas usan los tonos comunes del juego.
 
+## Capa élfica
+
+    python3 elven_cloak.py --uo "C:\Games\Ascension UO" --base base.json --out capa
+
+Deja `uoa-custom/capa-elfica` (anim 2061 y 2062; ítems 0x3410 y 0x3411) y `sphere/iCapaElfica.scp`
+(`.set_capa_elfica`, `.set_capa_elfica_gris`).
+
+- Son dos ítems porque el cliente dibuja la capa detrás del cuerpo cuando el personaje mira a la cámara: lo que
+  va sobre los hombros (esclavina, capucha baja y broche de hoja) va en el cuello (layer 10).
+- La capa sigue la silueta de la original (anim 468); la esclavina se recorta de la parte de arriba de la robe
+  original (anim 469). La tela es una sarga en espiga en grises (teñible), igual por dentro y por fuera.
+- En las otras orientaciones la capa va encima del cuerpo, así que sus cuadros también llevan la esclavina.
+
 ## Entregar al juego
 
     python3 build.py weapons/lanza-gemela.json --uo "C:\Games\Ascension UO" --base base.json --out lanza-gemela
