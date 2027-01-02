@@ -73,13 +73,13 @@ Deja `uoa-custom/nomade` (anim 2051, 2052, 2058-2060; ítems 0x3406, 0x3407, 0x3
     python3 elven_cloak.py --uo "C:\Games\Ascension UO" --base base.json --out capa
 
 Deja `uoa-custom/capa-elfica` (anim 2061 y 2062; ítems 0x3410 y 0x3411) y `sphere/iCapaElfica.scp`
-(`.set_capa_elfica`, `.set_capa_elfica_gris`).
+(`.set_capa_elfica`, `.set_capa_elfica_verde`).
 
-- Son dos ítems porque el cliente dibuja la capa detrás del cuerpo cuando el personaje mira a la cámara: lo que
-  va sobre los hombros (esclavina, capucha baja y broche de hoja) va en el cuello (layer 10).
-- La capa sigue la silueta de la original (anim 468); la esclavina se recorta de la parte de arriba de la robe
-  original (anim 469). La tela es una sarga en espiga en grises (teñible), igual por dentro y por fuera.
-- En las otras orientaciones la capa va encima del cuerpo, así que sus cuadros también llevan la esclavina.
+- La capa es la original (anim 468) con su silueta y movimiento; la tela es una sarga en espiga en grises
+  (teñible) y la cadena pasa a ser un doblez de tela sobre los hombros con un broche de hoja. Una esclavina
+  recortada de la robe fue rechazada: muy parecida a la capa de UO, con detalles.
+- Son dos ítems porque el cliente dibuja la capa detrás del cuerpo cuando el personaje mira a la cámara: el
+  broche solo va además en el cuello (layer 10).
 
 ## Entregar al juego
 

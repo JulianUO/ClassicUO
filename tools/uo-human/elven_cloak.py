@@ -3,11 +3,10 @@
 
     python3 elven_cloak.py --uo <game folder> --base base.json --out <folder>
 
-Two items. The cloak (layer 20) keeps the shape and motion of the original cape (anim 468). The client draws
-a cloak behind the body when the character faces the viewer, so what has to lie over the shoulders there is a
-second item on the neck layer: the shoulder wrap with the lowered hood and the leaf brooch, cut from the top
-of the original robe (anim 469). In the other facings the cloak is drawn on top, so its frames carry the wrap
-too. The original art is read at build time and never stored here.
+Two items. The cloak (layer 20) is the original cape (anim 468) with its shape and motion, woven and with its
+chain turned into a cloth strap and a leaf brooch. The client draws a cloak behind the body when the character
+faces the viewer, so the brooch is also a small item of its own on the neck layer. The original art is read at
+build time and never stored here.
 """
 import argparse
 import json
@@ -25,7 +24,7 @@ from cloth import Mesh, View, cropped, hash_noise, paint
 from uofiles import DIRECTIONS, PEOPLE_ACTIONS, Frame
 
 FOLDER = "capa-elfica"
-CAPE_ANIM, ROBE_ANIM = 468, 469                  # the originals the shapes come from
+CAPE_ANIM = 468                                  # the original the shape comes from
 SIZE, ANCHOR = NB.SIZE, NB.ANCHOR
 PARTIAL_HUE = NB.PARTIAL_HUE
 CLOTHES = ["TYPE=t_clothing", "CANUSE=CAN_U_HUMAN", "TEVENTS=t_equipitem"]
@@ -43,7 +42,7 @@ HUES = {
     "gris": (2910, [(0, 0, 0), (11, 12, 11), (24, 27, 24), (41, 46, 40), (61, 67, 58), (84, 91, 79),
                     (111, 118, 103), (143, 150, 131), (188, 193, 173)]),
 }
-DEFAULT_HUE = HUES["verde"][0]
+DEFAULT_HUE = HUES["gris"][0]
 
 # the leaf of Lorien. s silver, w bright silver, g green, d dark green
 BROOCH_COLOURS = {"s": (150, 164, 172), "w": (220, 230, 238), "g": (74, 140, 66), "d": (40, 88, 44),
@@ -146,75 +145,40 @@ def joints(base, pose, a, j, d):
                 shoulders=view(np.array(pose["shoulders"]))[:, :2])
 
 
-def wrap_frame(robe, at):
-    """The shoulder wrap and lowered hood: the top of the original robe, open under the brooch."""
-    solid = robe[..., 3] > 0
-    out = np.zeros_like(robe)
-    if not solid.any():
-        return out
-    neck = at["neck"]
-    t, s, down = body_axes(solid.shape, neck, at["waist"])
-    across = np.array([down[1], -down[0]])
-    half = max(np.abs((at["shoulders"] - neck) @ across).max(), 4.0)
-    side = np.clip(np.abs(s) / half, 0, 1)
-    if at["facing"] < -.2:                                      # the back: the hood hangs to a point
-        length = 13.0 - 4.5 * side
-    else:
-        length = 6.5 + 4.0 * side
-    keep = solid & (t < length) & (np.abs(s) < half + 3.5)
-
-    if at["facing"] > -.2:                                      # opening from the brooch downwards
-        throat, breast = at["throat"], at["breast"]
-        line = breast - throat
-        span = max(np.linalg.norm(line), 1e-6)
-        line = line / span
-        yy, xx = np.mgrid[:solid.shape[0], :solid.shape[1]]
-        rx, ry = xx + .5 - throat[0], yy + .5 - throat[1]
-        along = rx * line[0] + ry * line[1]
-        off = np.abs(rx * line[1] - ry * line[0])
-        keep &= ~((along > 1.0) & (off < (along - 1.0) * .55))
-
-    value = np.clip((robe[..., 0].astype(float) - 40) / 225, 0, 1)
-    value = value + weave(s, t, 3, .055) + .02
-    low = keep & ~grow_down(keep, down)                         # the hem of the wrap
-    value = np.where(low, value * .45, value)
-    cloth_pixels(out, keep, value)
-
+def brooch_frame(shape, at):
+    """The brooch alone, at the throat, while we can see the front."""
+    out = np.zeros(shape, np.uint8)
     if at["facing"] > .35:
-        stamp(out, BROOCH_SMALL, at["throat"][0], at["throat"][1] + 1)
+        stamp(out, BROOCH_SMALL, at["throat"][0], at["throat"][1] + 1, outline=True)
     elif at["facing"] > -.2:
-        stamp(out, BROOCH_SIDE, at["throat"][0], at["throat"][1] + 1)
+        stamp(out, BROOCH_SIDE, at["throat"][0], at["throat"][1] + 1, outline=True)
     return out
 
 
-def grow_down(mask, down):
-    """True where the pixel one step further down the body is also in the mask."""
-    dy, dx = int(round(down[1])), int(round(down[0]))
-    return np.roll(mask, (-dy, -dx), (0, 1))
-
-
-def cape_frame(cape, wrap, at, d):
+def cape_frame(cape, at):
+    """The original frame, woven, with a sewn hem; its chain becomes a cloth strap with the brooch."""
     solid = cape[..., 3] > 0
     out = np.zeros_like(cape)
-    if solid.any():
-        neck = at["neck"]
-        t, s, _ = body_axes(solid.shape, neck, at["waist"])
-        value = np.clip((cape[..., 0].astype(float) - 30) / 185, 0, 1) * .92 + weave(s, t, 3, .045)
-        value = np.where(cape[..., 0] < 24, .04, value)             # the original's own dark outline
-        cloth_pixels(out, solid, value)
+    if not solid.any():
+        return out
+    neck = at["neck"]
+    t, s, _ = body_axes(solid.shape, neck, at["waist"])
+    chain = solid & (np.abs(cape[..., 0].astype(int) - cape[..., 2]) > 24)
+    value = np.clip((cape[..., 0].astype(float) - 30) / 185, 0, 1) * .92 + .06 + weave(s, t, 3, .055)
+    value = np.where(cape[..., 0] < 24, .04, value)             # the original's own dark outline
+    value = np.where(chain, .46 + weave(s, t, 3, .045), value)
+    cloth_pixels(out, solid, value)
 
-        ys, xs = np.nonzero(solid)
-        away = np.array([xs.mean() + .5, ys.mean() + .5]) - neck
-        along = away / np.linalg.norm(away) if np.linalg.norm(away) > 4 else np.array([0.0, 1.0])
-        gap, _, length = prendas.far_edge(solid, neck, along)
-        hem = solid & (length > 18)
-        cloth_pixels(out, hem & (gap < 1.3), value * .55)           # a plain sewn hem
-        cloth_pixels(out, hem & (gap >= 1.3) & (gap < 2.4), value + .10)
-    if d > 0:                                                       # drawn over the body: wrap goes on top
-        worn = wrap[..., 3] > 0
-        shadow = solid & ~worn & np.roll(worn, 1, 0)
-        cloth_pixels(out, shadow, (out[..., 0].astype(float) * 31 / 255 - 3) / 25 * .6)
-        out[worn] = wrap[worn]
+    ys, xs = np.nonzero(solid)
+    away = np.array([xs.mean() + .5, ys.mean() + .5]) - neck
+    along = away / np.linalg.norm(away) if np.linalg.norm(away) > 4 else np.array([0.0, 1.0])
+    gap, _, length = prendas.far_edge(solid, neck, along)
+    hem = solid & (length > 18)
+    cloth_pixels(out, hem & (gap < 1.3), value * .55)
+    cloth_pixels(out, hem & (gap >= 1.3) & (gap < 2.4), value + .10)
+    if at["facing"] > -.2:
+        brooch = brooch_frame(out.shape, at)
+        out[brooch[..., 3] > 0] = brooch[brooch[..., 3] > 0]
     return out
 
 
@@ -224,14 +188,12 @@ def job(a):
     result = {"capa": {}, "broche": {}}
     for d in range(DIRECTIONS):
         result["capa"][d], result["broche"][d] = [], []
-        capes, robes = A.uo.block(CAPE_ANIM, a, d), A.uo.block(ROBE_ANIM, a, d)
+        capes = A.uo.block(CAPE_ANIM, a, d)
         for i in range(len(A.uo.block(400, a, d))):
             j = min(i, len(base["actions"][PEOPLE_ACTIONS[a]]) - 1)
             at = joints(base, posed[a, j], a, j, d)
-            robe = NB.on_canvas(robes[i] if i < len(robes) else None)
             cape = NB.on_canvas(capes[i] if i < len(capes) else None)
-            wrap = wrap_frame(robe, at)
-            for piece, img in (("broche", wrap), ("capa", cape_frame(cape, wrap, at, d))):
+            for piece, img in (("broche", brooch_frame(cape.shape, at)), ("capa", cape_frame(cape, at))):
                 frame = cropped(img, ANCHOR) if img[..., 3].any() else Frame(B.EMPTY.copy(), 0, 0)
                 result[piece][d].append(frame)
     return a, result
@@ -266,52 +228,54 @@ def cape_gump(female):
             cloth_pixels(out[:, x], solid[:, x] & (yy[:, x] > bottom - 2), value[:, x] * .5)
             cloth_pixels(out[:, x], solid[:, x] & (yy[:, x] >= bottom - 4) & (yy[:, x] <= bottom - 2),
                          value[:, x] + .14)
+    straps(out, female)
+    stamp(out, BROOCH_GUMP, CLASP[0] + 1, CLASP[1] + 2, outline=True)
     return out
 
 
-def smooth(values, mask, times=3):
-    """Average each pixel with its neighbours inside the mask."""
-    for _ in range(times):
-        total, count = np.where(mask, values, 0.0), mask.astype(float)
-        for shift in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            total = total + np.roll(np.where(mask, values, 0.0), shift, (0, 1))
-            count = count + np.roll(mask.astype(float), shift, (0, 1))
-        values = np.where(mask, total / np.maximum(count, 1), values)
-    return values
-
-
-def wrap_gump(female):
-    original = np.array(A.uo.gump((60000 if female else 50000) + ROBE_ANIM))
-    middle = prendas.GUMP_CENTRE + .5
-    original = prendas.narrow(original, middle, 86, 14, .06)
-    solid = original[..., 3] > 0
-    out = np.zeros_like(original)
-    yy, xx = np.mgrid[:solid.shape[0], :solid.shape[1]]
-    side = np.abs(xx + .5 - middle)
-    throat = 93
-    # the front edge falls from the clasp outwards, over the chest and down past the upper arm
-    lower = 101 + .45 * np.clip(side, 0, 34) + .8 * np.sin(xx * .35)
-    opening = (yy > throat) & (side < (yy - throat) * .95)
-    keep = solid & (yy < lower) & (side < 37) & ~opening
-    shape = smooth(original[..., 0].astype(float), solid, 6)
-    angle = np.arctan2(xx + .5 - middle, yy - (throat - 14))
-    folds = .10 * np.sin(angle * 11 + np.sin(yy * .19)) + .05 * np.sin(angle * 23)
-    value = np.clip((shape - 20) / 165, 0, 1) * .7 + .17 + folds * np.clip((yy - throat + 8) / 14, 0, 1)
-    value = value + weave(xx, yy, 5, .06)
-    for depth, factor in ((1, .42), (2, .7)):
-        below = np.zeros(keep.shape, bool)
-        below[:-depth] = keep[depth:]
-        value = np.where(keep & ~below, value * factor, value)
-    rim = keep & (np.roll(opening, 1, 1) | np.roll(opening, -1, 1))
-    value = np.where(rim, value * .55, value)
-    value = np.where(keep & ~prendas.grow(~solid, 1), value, value * .55)
-    cloth_pixels(out, keep, value)
-    stamp(out, BROOCH_GUMP, middle + 1, throat + 2, outline=True)
+def brooch_gump(female):
+    out = np.zeros_like(np.array(A.uo.gump((60000 if female else 50000) + CAPE_ANIM)))
+    stamp(out, BROOCH_GUMP, CLASP[0] + 1, CLASP[1] + 2, outline=True)
     return out
+
+
+CLASP = (92, 91)                                 # where the two edges meet, on the paperdoll
+STRAPS = (((68, 91), (72, 87), (78, 84), (84, 86), CLASP),
+          ((114, 91), (110, 87), (104, 84), (99, 86), CLASP))
+WIDTHS = (3.5, 8.0, 10.0, 9.0, 6.0)              # thin where the cloth ends on the arm
+
+
+def strap(shape, points, widths):
+    """Distance-based band along a line, its width given at each point. -> mask, position across (-1 .. 1)."""
+    yy, xx = np.mgrid[:shape[0], :shape[1]]
+    best, side = np.full(shape, np.inf), np.zeros(shape)
+    for n, (a, b) in enumerate(zip(points, points[1:])):
+        a, b = np.array(a, float), np.array(b, float)
+        ab = b - a
+        t = np.clip(((xx - a[0]) * ab[0] + (yy - a[1]) * ab[1]) / (ab @ ab), 0, 1)
+        dx, dy = xx - a[0] - t * ab[0], yy - a[1] - t * ab[1]
+        half = (widths[n] + (widths[n + 1] - widths[n]) * t) / 2
+        d = np.hypot(dx, dy) / np.maximum(half, 1)
+        closer = d < best
+        best = np.where(closer, d, best)
+        side = np.where(closer, dy / np.maximum(half, 1), side)
+    return best <= 1, side
+
+
+def straps(out, female):
+    """The cloth that comes over each shoulder to the clasp, kept on the body's own outline."""
+    body = prendas.grow(np.array(A.uo.gump(13 if female else 12))[..., 3] > 0, 1)
+    yy, xx = np.mgrid[:out.shape[0], :out.shape[1]]
+    for points in STRAPS:
+        band, side = strap(out.shape[:2], points, WIDTHS)
+        band &= body
+        value = .42 - .17 * side + .07 * np.sin(side * 5.0) + weave(xx, yy, 5, .05)
+        value = np.where(np.abs(side) > .74, value * .5, value)
+        cloth_pixels(out, band, value)
 
 
 def paperdoll(piece, female):
-    return (cape_gump if piece == "capa" else wrap_gump)(female)
+    return (cape_gump if piece == "capa" else brooch_gump)(female)
 
 
 # ---- the items on the ground ----------------------------------------------------------
@@ -352,12 +316,12 @@ def ground(piece):
 # ---- the server's script ------------------------------------------------------------
 def sphere_script():
     lines = ["// Capa elfica: generada por tools/uo-human/elven_cloak.py",
-             "// En el juego: .set_capa_elfica (verde)  .set_capa_elfica_gris (la de la pelicula)", ""]
+             "// En el juego: .set_capa_elfica (gris, la de la pelicula)  .set_capa_elfica_verde", ""]
     for piece, _, item, _, layer, defname, name, props, hits in PIECES:
         lines += [f"[ITEMDEF 0{item:x}]", f"DEFNAME={defname}", f"NAME={name}", f"LAYER={layer}", *CLOTHES, *props,
                   "CATEGORY=Provisions - Armor", "SUBSECTION=Sets UOA", f"DESCRIPTION={name}", "",
                   "ON=@Create", f"HITPOINTS={hits}", f"COLOR=0{DEFAULT_HUE:x}", ""]
-    for function, hue in (("set_capa_elfica", None), ("set_capa_elfica_gris", HUES["gris"][0])):
+    for function, hue in (("set_capa_elfica", None), ("set_capa_elfica_verde", HUES["verde"][0])):
         lines.append(f"[FUNCTION {function}]")
         for row in PIECES:
             lines.append(f"SERV.NEWITEM {row[5]}")
