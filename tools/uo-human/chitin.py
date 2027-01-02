@@ -186,6 +186,10 @@ def cape_frame(cloth, marks, facing, action):
     return out
 
 
+SPLIT_ROW = 112                      # paperdoll row where the two wing cases start to part
+SPLIT_COLUMN = 90.5                  # and the column, between the legs
+
+
 def cape_gump(original, body, female):
     """The paperdoll: the inside is the folded flight wing, the turned edges and shoulders are shell."""
     solid = original[..., 3] > 0
@@ -199,6 +203,13 @@ def cape_gump(original, body, female):
     holes = closed & ~union & prendas.grow(solid & ~edge, 4) & (yy > 100) & (yy < 214)
     solid = solid | holes
     grey = np.where(holes, 16, grey)
+    # two wing cases, as on the character's back: they part below the waist, each ending in its own point
+    off = np.abs(xx + .5 - SPLIT_COLUMN)
+    half = np.clip((yy - SPLIT_ROW) * .06, 0, 2.6)
+    solid &= ~((yy > SPLIT_ROW) & (off < half))
+    bottom = np.where(solid.any(0), solid.shape[0] - 1 - solid[::-1].argmax(0), 0)
+    solid &= ~((yy > 180) & (yy > bottom[None, :] - np.clip(9 - (off - half), 0, None)))
+    edge = edge & solid
     inside = solid & ~edge
     near = np.clip(np.abs(xx - prendas.GUMP_CENTRE) / 34, 0, 1)
     folds = .14 + np.clip((grey - 16) / 70, 0, .36) * (.35 + .65 * near)
@@ -213,6 +224,13 @@ def cape_gump(original, body, female):
 
     lit = np.clip((grey - 22) / 105, 0, 1)
     shell(out, edge, gloss(lit * .85 + .05))
+
+    gap = off - half                                              # the inner edge of each wing turns out too
+    turned = inside & (yy > SPLIT_ROW) & (gap < 4.6)
+    shell(out, turned, gloss(np.interp(gap, (0, 1.6, 3, 4.6), (.62, .9, .6, .06))))
+    seam = inside & (yy <= SPLIT_ROW) & (off < 1)
+    fixed(out, seam, MEMBRANE, np.zeros(solid.shape))
+    fixed(out, turned & (gap < 1), IVORY, .28 + np.clip(1 - (yy - SPLIT_ROW) / 110, 0, 1) * .2)
 
     p = np.pad(solid, 1)
     rim = edge & ~(p[1:-1, :-2] & p[1:-1, 2:] & p[2:, 1:-1])
