@@ -5,6 +5,7 @@ The client's own art gives the silhouette and the shading (read at build time, n
 file narrows the robe, maps its greys onto the set's dyes and paints the sash, the woven hem and the
 fringe."""
 import numpy as np
+from PIL import Image, ImageDraw
 
 import armor as A
 from nomad import BRASS, INDIGO, IVORY, LINING, MATERIALS, OCHRE
@@ -13,6 +14,17 @@ ROBE_ITEM_ANIM, CAPE_ITEM_ANIM = 469, 468
 GUMP_CENTRE, GUMP_WAIST = 92.0, (118, 127)
 GUMP_CUFFS = ((58, 128), (127, 135))
 GUMP_CLASPS = ((84, 83), (101, 83))
+# the cloth resting on the shoulders, by sex: left and right outlines in gump pixels
+GUMP_SHOULDERS = {
+    False: ([(84, 79), (76, 81), (69, 83), (64, 87), (61, 93), (60, 101), (60, 109), (63, 102), (66, 97),
+             (70, 92), (76, 88), (85, 86)],
+            [(100, 79), (108, 80), (115, 82), (119, 86), (122, 92), (123, 101), (123, 110), (120, 103),
+             (117, 98), (113, 92), (108, 88), (99, 86)]),
+    True: ([(83, 80), (77, 82), (71, 85), (67, 90), (65, 97), (64, 106), (67, 100), (70, 96), (75, 91),
+            (79, 88), (85, 86)],
+           [(99, 80), (105, 81), (111, 84), (115, 89), (118, 96), (120, 106), (116, 101), (113, 96), (108, 91),
+            (104, 88), (98, 86)]),
+}
 
 
 def dye(material, value):
@@ -268,12 +280,20 @@ def cuffs(solid, xx, yy):
     return solid & near
 
 
-def cape_gump(original):
+def cape_gump(original, body, female):
+    """body: the paperdoll body the cape is drawn over."""
     solid = original[..., 3] > 0
     grey = original[..., 0].astype(float)
     out = np.zeros_like(original)
     yy, xx = np.mgrid[:solid.shape[0], :solid.shape[1]]
     edge = gump_outside(solid, grey)                         # the turned outer side
+    # the original stops a pixel or two short of some edges of the body: the cloth goes right up to them
+    skin = body[:solid.shape[0], :solid.shape[1], 3] > 0
+    union = solid | skin
+    closed = ~grow(~grow(union, 3), 3)
+    holes = closed & ~union & grow(solid & ~edge, 4) & (yy > 100) & (yy < 214)
+    solid = solid | holes
+    grey = np.where(holes, 16, grey)
     inside = solid & ~edge
     # dim, never black: the original's own folds, and darker still towards the middle, behind the body
     near = np.clip(np.abs(xx - GUMP_CENTRE) / 34, 0, 1)
@@ -302,11 +322,34 @@ def cape_gump(original):
                 if y < solid.shape[0] and not solid[y, x]:
                     out[y, x] = [*colour * (1 - .035 * step), 255]
 
+    for side, outline in zip((-1, 1), GUMP_SHOULDERS[female]):
+        shoulder(out, outline, side)
     for cx, cy in GUMP_CLASPS:
         d = np.hypot(xx - cx, yy - cy)
         paint(out, d < 2.3, BRASS, np.full(d.shape, .25))
         paint(out, d < 1.3, BRASS, .6 - .18 * ((xx - cx) + (yy - cy)))
     return out
+
+
+def shoulder(out, outline, side):
+    """One shoulder of the cape: the outer cloth (dyeable) with a gold thread along its inner edge."""
+    picture = Image.new("1", (out.shape[1], out.shape[0]), 0)
+    ImageDraw.Draw(picture).polygon(outline, fill=1)
+    cloth = np.array(picture, bool)
+    yy, xx = np.mgrid[:out.shape[0], :out.shape[1]]
+    top = np.where(cloth.any(0), cloth.argmax(0), 0)
+    depth = yy - top[None, :]
+    value = np.clip(.80 - .075 * depth + .09 * np.sin(xx * .75 + side * yy * .35), .26, .86)
+    paint(out, cloth, INDIGO, value)
+    below = np.zeros_like(cloth)
+    below[:-1] = cloth[1:]
+    inward = np.roll(cloth, side, axis=1)                    # the neighbour towards the middle
+    above = np.zeros_like(cloth)
+    above[1:] = cloth[:-1]
+    outward = np.roll(cloth, -side, axis=1)
+    paint(out, cloth & (~above | ~outward), INDIGO, np.full(cloth.shape, .12))
+    thread = cloth & above & outward & (~below | ~inward)
+    paint(out, thread, OCHRE, value, .1)
 
 
 # ---- where the body is in one animation frame ---------------------------------------

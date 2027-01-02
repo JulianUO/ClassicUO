@@ -267,7 +267,9 @@ def painted_doll(piece, female):
     if piece in ("robe", "capa"):
         anim = prendas.ROBE_ITEM_ANIM if piece == "robe" else prendas.CAPE_ITEM_ANIM
         original = np.array(A.uo.gump((60000 if female else 50000) + anim))
-        return (prendas.robe_gump if piece == "robe" else prendas.cape_gump)(original)
+        if piece == "robe":
+            return prendas.robe_gump(original)
+        return prendas.cape_gump(original, np.array(A.uo.gump(13 if female else 12)), female)
     mesh = {"turbante": N.turban, "mascara": N.mask, "cuello": N.neck_wrap}[piece]()
     scale, origin = FEMALE_VIEW if female else (N.GUMP_SCALE, N.GUMP_ORIGIN)
     return paint(mesh, View(0, scale, origin, elevation=0.0), (260, 237), N.MATERIALS,
