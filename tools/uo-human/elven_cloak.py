@@ -265,9 +265,11 @@ def brooch_gump(female):
 
 CLASP = (92, 89)                                 # where the two edges meet, on the paperdoll
 # each side: the cloth lying on the shoulder, from the neck over the top of the arm and back to the clasp
-SHOULDERS = (
-    [(86, 80), (78, 81), (71, 83), (67, 86), (66, 92), (70, 93), (75, 91), (81, 89), (87, 89), (92, 89)],
-    [(98, 80), (106, 81), (112, 83), (116, 86), (118, 92), (114, 93), (109, 91), (103, 89), (97, 89), (92, 89)])
+SHOULDERS = (                                     # wider than the body: its outline trims the cloth
+    [(86, 80), (78, 80), (64, 82), (58, 90), (59, 99), (65, 99), (69, 97), (73, 94), (78, 91), (84, 89), (92, 89)],
+    [(98, 80), (106, 80), (119, 82), (126, 90), (125, 100), (119, 100), (115, 98), (111, 95), (106, 91), (100, 89),
+     (92, 89)])
+RIDGE = (((82, 82), (70, 85), (65, 93)), ((102, 82), (114, 85), (120, 93)))
 # and what falls from the shoulder behind the arm down to the sides of the original cape
 DRAPES = (
     [(69, 86), (65, 93), (63, 104), (62, 122), (63, 130), (74, 126), (76, 100)],
@@ -307,11 +309,12 @@ def shoulders(out, female):
         value = .21 + .07 * np.sin(xx * .55 + yy * .06) + grain(xx, yy)
         cloth_pixels(out, drape, value)
 
-    for points in SHOULDERS:
+    for side, points in enumerate(SHOULDERS):
         cover = polygon(shape, points) & prendas.grow(body, 1)
         # light along the ridge of the shoulder, shade towards the hem and the neck
-        ridge = np.minimum(distance(shape, points[1], points[2]), distance(shape, points[2], points[3]))
-        value = .48 - .028 * ridge - .08 * np.clip((np.abs(xx - CLASP[0]) - 20) / 7, 0, 1)
+        ridge = np.minimum(distance(shape, RIDGE[side][0], RIDGE[side][1]),
+                           distance(shape, RIDGE[side][1], RIDGE[side][2]))
+        value = .48 - .020 * np.minimum(ridge, 9) - .08 * np.clip((np.abs(xx - CLASP[0]) - 20) / 7, 0, 1)
         for crease in FOLDS:
             near = np.minimum(*[distance(shape, *part) for part in crease])
             value = value - .15 * np.clip(1.6 - near, 0, 1) + .07 * np.clip(1.6 - np.abs(near - 2.2), 0, 1)
@@ -354,7 +357,7 @@ def ground(piece):
     part = big[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
     yy, xx = np.mgrid[:part.shape[0], :part.shape[1]]
     solid = part[..., 3] > 0
-    value = part[..., 0] / 255 * .9 + weave(xx, yy, 4, .06)
+    value = part[..., 0] / 255 * .9 + grain(xx, yy)
     out = np.zeros_like(part)
     cloth_pixels(out, solid, value)
     stamp(out, BROOCH_DOLL, part.shape[1] * .36, part.shape[0] * .45, outline=True)
